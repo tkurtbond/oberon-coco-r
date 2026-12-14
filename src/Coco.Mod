@@ -39,10 +39,15 @@ IMPORT Args, Oberon, Texts, CRS, CRP, CRT, CRF;
 
 CONST minErrDist = 8;
 
+TYPE
+	(* writes CRP's syntax messages to w, for Error (PLAN.md D3.4) *)
+	Messages = POINTER TO RECORD (CRP.ErrorsDesc) END;
+
 VAR
 	w: Texts.Writer; lastErrPos: LONGINT;
 	src: CRS.Buffer;  (* the grammar (PLAN.md D3.2) *)
 	srcName: ARRAY CRF.pathLength OF CHAR;
+	msgs: Messages;
 
 
 (* line and col (both from 1) of the character at pos in src *)
@@ -59,6 +64,10 @@ BEGIN
 		INC(i)
 	END
 END LineCol;
+
+PROCEDURE (m: Messages) Error* (line, col: LONGINT; msg: ARRAY OF CHAR);
+BEGIN Texts.WriteString(w, msg)
+END Error;
 
 PROCEDURE Error (n: INTEGER; pos: LONGINT);
 	VAR line, col: LONGINT;
@@ -77,65 +86,8 @@ BEGIN
 	Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
 	Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": ");
 	IF n < 200 THEN
-		CASE n OF
-  |  0: Msg("EOF expected")
-  |  1: Msg("ident expected")
-  |  2: Msg("string expected")
-  |  3: Msg("badString expected")
-  |  4: Msg("number expected")
-  |  5: Msg("'COMPILER' expected")
-  |  6: Msg("'IMPORT' expected")
-  |  7: Msg("';' expected")
-  |  8: Msg("'PRODUCTIONS' expected")
-  |  9: Msg("'=' expected")
-  | 10: Msg("'.' expected")
-  | 11: Msg("'END' expected")
-  | 12: Msg("'CHARACTERS' expected")
-  | 13: Msg("'TOKENS' expected")
-  | 14: Msg("'PRAGMAS' expected")
-  | 15: Msg("'COMMENTS' expected")
-  | 16: Msg("'FROM' expected")
-  | 17: Msg("'TO' expected")
-  | 18: Msg("'NESTED' expected")
-  | 19: Msg("'IGNORE' expected")
-  | 20: Msg("'CASE' expected")
-  | 21: Msg("'+' expected")
-  | 22: Msg("'-' expected")
-  | 23: Msg("'CHR' expected")
-  | 24: Msg("'(' expected")
-  | 25: Msg("')' expected")
-  | 26: Msg("'ANY' expected")
-  | 27: Msg("'|' expected")
-  | 28: Msg("'WEAK' expected")
-  | 29: Msg("'[' expected")
-  | 30: Msg("']' expected")
-  | 31: Msg("'{' expected")
-  | 32: Msg("'}' expected")
-  | 33: Msg("'SYNC' expected")
-  | 34: Msg("'CONTEXT' expected")
-  | 35: Msg("'<' expected")
-  | 36: Msg("'>' expected")
-  | 37: Msg("'<.' expected")
-  | 38: Msg("'.>' expected")
-  | 39: Msg("'(.' expected")
-  | 40: Msg("'.)' expected")
-  | 41: Msg("??? expected")
-  | 42: Msg("invalid TokenFactor")
-  | 43: Msg("invalid Factor")
-  | 44: Msg("invalid Factor")
-  | 45: Msg("invalid Term")
-  | 46: Msg("invalid Symbol")
-  | 47: Msg("invalid SimSet")
-  | 48: Msg("this symbol not expected in TokenDecl")
-  | 49: Msg("invalid TokenDecl")
-  | 50: Msg("invalid Attribs")
-  | 51: Msg("invalid Declaration")
-  | 52: Msg("invalid Declaration")
-  | 53: Msg("invalid Declaration")
-  | 54: Msg("this symbol not expected in CR")
-  | 55: Msg("invalid CR")
-		ELSE Texts.WriteString(w, "error "); Texts.WriteInt(w, n, 0)
-		END
+		(* the parser's messages, which CRX generates (PLAN.md D3.4) *)
+		msgs.SynErr(line, col, n)
 	ELSE
 		CASE n OF
 	  |  201: Msg("unexpected end of file");
@@ -232,6 +184,6 @@ BEGIN
 END Compile;
 
 BEGIN
-	Texts.OpenWriter(w);
+	Texts.OpenWriter(w); NEW(msgs);
 	Compile
 END Coco.

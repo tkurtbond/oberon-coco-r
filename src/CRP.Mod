@@ -13,6 +13,12 @@ CONST
 TYPE
 	SymbolSet = ARRAY nSets OF SET;
 
+	(*The scanner module's Errors, with the parser's messages (PLAN.md
+	  D3.4). Extend it and override Error and Warning to report them
+	  some other way.*)
+	Errors* = POINTER TO ErrorsDesc;
+	ErrorsDesc* = RECORD (CRS.ErrorsDesc) END;
+
 VAR
 	sym:     INTEGER;   (* current input symbol *)
 	symSet:  ARRAY nrSets OF SymbolSet;
@@ -80,6 +86,80 @@ END FixString;
 
 (*-------------------------------------------------------------------------*)
 
+
+(*A semantic error at line and col*)
+PROCEDURE (e: Errors) SemErr*(line, col: LONGINT; msg: ARRAY OF CHAR);
+BEGIN e.Error(line, col, msg)
+END SemErr;
+
+(*Syntax error n at line and col, with the message Coco made for it*)
+PROCEDURE (e: Errors) SynErr*(line, col: LONGINT; n: INTEGER);
+BEGIN
+	CASE n OF
+	| 0: e.Error(line, col, "EOF expected")
+	| 1: e.Error(line, col, "ident expected")
+	| 2: e.Error(line, col, "string expected")
+	| 3: e.Error(line, col, "badString expected")
+	| 4: e.Error(line, col, "number expected")
+	| 5: e.Error(line, col, "'COMPILER' expected")
+	| 6: e.Error(line, col, "'IMPORT' expected")
+	| 7: e.Error(line, col, "';' expected")
+	| 8: e.Error(line, col, "'PRODUCTIONS' expected")
+	| 9: e.Error(line, col, "'=' expected")
+	| 10: e.Error(line, col, "'.' expected")
+	| 11: e.Error(line, col, "'END' expected")
+	| 12: e.Error(line, col, "'CHARACTERS' expected")
+	| 13: e.Error(line, col, "'TOKENS' expected")
+	| 14: e.Error(line, col, "'PRAGMAS' expected")
+	| 15: e.Error(line, col, "'COMMENTS' expected")
+	| 16: e.Error(line, col, "'FROM' expected")
+	| 17: e.Error(line, col, "'TO' expected")
+	| 18: e.Error(line, col, "'NESTED' expected")
+	| 19: e.Error(line, col, "'IGNORE' expected")
+	| 20: e.Error(line, col, "'CASE' expected")
+	| 21: e.Error(line, col, "'+' expected")
+	| 22: e.Error(line, col, "'-' expected")
+	| 23: e.Error(line, col, "'CHR' expected")
+	| 24: e.Error(line, col, "'(' expected")
+	| 25: e.Error(line, col, "')' expected")
+	| 26: e.Error(line, col, "'ANY' expected")
+	| 27: e.Error(line, col, "'|' expected")
+	| 28: e.Error(line, col, "'WEAK' expected")
+	| 29: e.Error(line, col, "'[' expected")
+	| 30: e.Error(line, col, "']' expected")
+	| 31: e.Error(line, col, "'{' expected")
+	| 32: e.Error(line, col, "'}' expected")
+	| 33: e.Error(line, col, "'SYNC' expected")
+	| 34: e.Error(line, col, "'CONTEXT' expected")
+	| 35: e.Error(line, col, "'<' expected")
+	| 36: e.Error(line, col, "'>' expected")
+	| 37: e.Error(line, col, "'<.' expected")
+	| 38: e.Error(line, col, "'.>' expected")
+	| 39: e.Error(line, col, "'(.' expected")
+	| 40: e.Error(line, col, "'.)' expected")
+	| 41: e.Error(line, col, "??? expected")
+	| 42: e.Error(line, col, "invalid TokenFactor")
+	| 43: e.Error(line, col, "invalid Factor")
+	| 44: e.Error(line, col, "invalid Factor")
+	| 45: e.Error(line, col, "invalid Term")
+	| 46: e.Error(line, col, "invalid Symbol")
+	| 47: e.Error(line, col, "invalid SimSet")
+	| 48: e.Error(line, col, "this symbol not expected in TokenDecl")
+	| 49: e.Error(line, col, "invalid TokenDecl")
+	| 50: e.Error(line, col, "invalid Attribs")
+	| 51: e.Error(line, col, "invalid Declaration")
+	| 52: e.Error(line, col, "invalid Declaration")
+	| 53: e.Error(line, col, "invalid Declaration")
+	| 54: e.Error(line, col, "this symbol not expected in CR")
+	| 55: e.Error(line, col, "invalid CR")
+	ELSE e.Error(line, col, "syntax error")
+	END
+END SynErr;
+
+PROCEDURE NewErrors*(): Errors;
+	VAR e: Errors;
+BEGIN NEW(e); e.count := 0; e.fileName := NIL; RETURN e
+END NewErrors;
 
 PROCEDURE Error (n: INTEGER);
 BEGIN CRS.Error(n, CRS.nextPos)
@@ -673,59 +753,3 @@ BEGIN
   symSet[19, 1] := {7};
 
 END CRP.
-  |  0: Msg("EOF expected")
-  |  1: Msg("ident expected")
-  |  2: Msg("string expected")
-  |  3: Msg("badString expected")
-  |  4: Msg("number expected")
-  |  5: Msg("'COMPILER' expected")
-  |  6: Msg("'IMPORT' expected")
-  |  7: Msg("';' expected")
-  |  8: Msg("'PRODUCTIONS' expected")
-  |  9: Msg("'=' expected")
-  | 10: Msg("'.' expected")
-  | 11: Msg("'END' expected")
-  | 12: Msg("'CHARACTERS' expected")
-  | 13: Msg("'TOKENS' expected")
-  | 14: Msg("'PRAGMAS' expected")
-  | 15: Msg("'COMMENTS' expected")
-  | 16: Msg("'FROM' expected")
-  | 17: Msg("'TO' expected")
-  | 18: Msg("'NESTED' expected")
-  | 19: Msg("'IGNORE' expected")
-  | 20: Msg("'CASE' expected")
-  | 21: Msg("'+' expected")
-  | 22: Msg("'-' expected")
-  | 23: Msg("'CHR' expected")
-  | 24: Msg("'(' expected")
-  | 25: Msg("')' expected")
-  | 26: Msg("'ANY' expected")
-  | 27: Msg("'|' expected")
-  | 28: Msg("'WEAK' expected")
-  | 29: Msg("'[' expected")
-  | 30: Msg("']' expected")
-  | 31: Msg("'{' expected")
-  | 32: Msg("'}' expected")
-  | 33: Msg("'SYNC' expected")
-  | 34: Msg("'CONTEXT' expected")
-  | 35: Msg("'<' expected")
-  | 36: Msg("'>' expected")
-  | 37: Msg("'<.' expected")
-  | 38: Msg("'.>' expected")
-  | 39: Msg("'(.' expected")
-  | 40: Msg("'.)' expected")
-  | 41: Msg("??? expected")
-  | 42: Msg("invalid TokenFactor")
-  | 43: Msg("invalid Factor")
-  | 44: Msg("invalid Factor")
-  | 45: Msg("invalid Term")
-  | 46: Msg("invalid Symbol")
-  | 47: Msg("invalid SimSet")
-  | 48: Msg("this symbol not expected in TokenDecl")
-  | 49: Msg("invalid TokenDecl")
-  | 50: Msg("invalid Attribs")
-  | 51: Msg("invalid Declaration")
-  | 52: Msg("invalid Declaration")
-  | 53: Msg("invalid Declaration")
-  | 54: Msg("this symbol not expected in CR")
-  | 55: Msg("invalid CR")

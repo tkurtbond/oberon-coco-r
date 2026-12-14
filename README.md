@@ -51,7 +51,13 @@ file (NIL if it cannot) and `XS.OpenString(s)` takes a string.
 closed, through its `errors` (`XS.Errors`, which writes
 `file:line:col: message` to standard error). The parser frame still
 uses V2.2's interface, `XS.Reset(buffer, errorProc)` and `XS.Get`, until
-PLAN.md D3.6. Input may contain any byte, `0X` included. Lines may end in LF,
+PLAN.md D3.6. Input may contain any byte, `0X` included. The parser module `XP`
+has `XP.Errors`, which extends `XS.Errors` with `SynErr(line, col, n)`,
+giving the message Coco made for syntax error `n`, and
+`SemErr(line, col, msg)`; `XP.NewErrors()` makes one. Until the parser
+is an object (PLAN.md D3.5), it reports a syntax error through the
+error procedure given to `XS.Reset`, which can pass it on to `SynErr`
+as `examples/calc/CalcMain.Mod` does. Lines may end in LF,
 CR LF or CR. A lone CR reaches the grammar as LF, but a CR LF as CR
 then LF, so a grammar declares `eol = CHR(10)` and ignores CHR(13).
 `examples/calc/` shows a complete program: a grammar, a main module,

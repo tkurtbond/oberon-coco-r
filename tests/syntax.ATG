@@ -1,0 +1,6 @@
+COMPILER X
+CHARACTERS
+  a = "a" + 5.
+PRODUCTIONS
+  X = "a".
+END X.

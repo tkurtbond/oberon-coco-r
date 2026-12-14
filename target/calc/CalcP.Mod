@@ -48,23 +48,21 @@ END SemErr;
 
 (* Syntax error n, with the message Coco made for it. *)
 PROCEDURE (e: Errors) SynErr*(line, col: LONGINT; n: INTEGER);
-	VAR s: ARRAY 64 OF CHAR;
 BEGIN
 	CASE n OF
 	(* grammar: *)
-	| 0: s := "EOF expected"
-	| 1: s := "number expected"
-	| 2: s := "';' expected"
-	| 3: s := "'+' expected"
-	| 4: s := "'-' expected"
-	| 5: s := "'*' expected"
-	| 6: s := "'(' expected"
-	| 7: s := "')' expected"
-	| 8: s := "??? expected"
-	| 9: s := "invalid Factor"
-	ELSE s := "syntax error"
-	END;
-	e.Error(line, col, s)
+	| 0: e.Error(line, col, "EOF expected")
+	| 1: e.Error(line, col, "number expected")
+	| 2: e.Error(line, col, "';' expected")
+	| 3: e.Error(line, col, "'+' expected")
+	| 4: e.Error(line, col, "'-' expected")
+	| 5: e.Error(line, col, "'*' expected")
+	| 6: e.Error(line, col, "'(' expected")
+	| 7: e.Error(line, col, "')' expected")
+	| 8: e.Error(line, col, "??? expected")
+	| 9: e.Error(line, col, "invalid Factor")
+	ELSE e.Error(line, col, "syntax error")
+	END
 END SynErr;
 
 PROCEDURE NewErrors*(): Errors;

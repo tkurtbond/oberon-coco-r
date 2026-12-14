@@ -48,13 +48,17 @@ test: $(BUILDDIR)/coco test-target
 	for f in in in-crlf in-cr; do \
 	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
 	done
-	$(BUILDDIR)/calc/calcmain examples/calc/in-nul.txt | diff examples/calc/expected-nul.txt -
-	$(BUILDDIR)/calc/calcmain examples/calc/open.txt | diff examples/calc/expected-open.txt -
+	for f in in-nul open bad; do \
+	  ($(BUILDDIR)/calc/calcmain examples/calc/$$f.txt 2>&1; echo "status $$?") \
+	    | diff examples/calc/expected-$$f.txt - || exit 1; \
+	done
 	ln -sf ../../$(TARGET)/PeekTest.Mod $(BUILDDIR)/calc/
 	cd $(BUILDDIR)/calc && $(POC) -o peektest PeekTest.Mod
 	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -
-	($(BUILDDIR)/coco -frames src -o $(BUILDDIR) tests/open-comment.ATG; echo "status $$?") 2>&1 \
-	  | diff tests/expected-open-comment.txt -
+	for g in open-comment syntax; do \
+	  ($(BUILDDIR)/coco -frames src -o $(BUILDDIR) tests/$$g.ATG; echo "status $$?") 2>&1 \
+	    | diff tests/expected-$$g.txt - || exit 1; \
+	done
 	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
 	cd $(BUILDDIR)/context && ../coco -frames ../../src Ctx.ATG > /dev/null
 	cd $(BUILDDIR)/context && $(POC) -o ctxmain CtxMain.Mod

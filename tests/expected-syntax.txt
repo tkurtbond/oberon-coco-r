@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler V2.2
+tests/syntax.ATG
+tests/syntax.ATG:3:13: invalid SimSet
+
+status 1

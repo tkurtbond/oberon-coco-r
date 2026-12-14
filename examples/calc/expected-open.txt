@@ -1,2 +1,3 @@
 3
-error 300 at 7
+examples/calc/open.txt: comment not closed
+status 1

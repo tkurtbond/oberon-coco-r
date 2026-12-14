@@ -170,14 +170,16 @@ BEGIN
 	INC (errorNr); errNr := errorNr;
 	CRT.GetSym (errSym, sn); COPY(sn.name, name);
 	i := 0; WHILE name[i] # 0X DO IF name[i] = CHR(34) THEN name[i] := "'" END ; INC(i) END ;
-	Texts.WriteString(err, "  |");
-	Texts.WriteInt (err, errNr, 3); Texts.WriteString (err, ": Msg("); Texts.Write(err, CHR(34));
+	(*a case of SynErr in the parser frame (PLAN.md D3.4)*)
+	IF errNr > 0 THEN Texts.WriteLn(err) END;  (*the frame ends the last line*)
+	Texts.Write(err, 9X); Texts.WriteString(err, "| ");
+	Texts.WriteInt (err, errNr, 0); Texts.WriteString (err, ": e.Error(line, col, "); Texts.Write(err, CHR(34));
 	CASE errTyp OF
 	| tErr   : Texts.WriteString (err, name); Texts.WriteString (err, " expected")
 	| altErr : Texts.WriteString (err, "invalid "); Texts.WriteString (err, name)
 	| syncErr: Texts.WriteString (err, "this symbol not expected in "); Texts.WriteString (err, name)
 	END ;
-	Texts.Write(err, CHR(34)); Texts.Write(err, ")"); Texts.WriteLn(err)
+	Texts.Write(err, CHR(34)); Texts.Write(err, ")")
 END GenErrorMsg;
 
 PROCEDURE NewCondSet (set: CRT.Set): INTEGER;
@@ -417,7 +419,7 @@ PROCEDURE GenCompiler*;
 	VAR errNr, i: INTEGER; checked: CRT.Set;
 			gn: CRT.GraphNode; sn: CRT.SymbolNode;
 			parser: ARRAY 32 OF CHAR;
-			t: Texts.Text; pos: LONGINT;
+			t: Texts.Text; pos, msgPos: LONGINT;
 			ch1, ch2: CHAR;
 BEGIN
 	CRT.GetNode(CRT.root, gn); CRT.GetSym(gn.p1, sn);
@@ -426,7 +428,7 @@ BEGIN
 
 	NEW(t); CRF.OpenFrame(t, "Parser.FRM"); Texts.OpenReader(fram, t, 0);
 
-	Texts.OpenWriter(err); Texts.WriteLn(err);
+	Texts.OpenWriter(err);
 	i := 0;
 	WHILE i <= CRT.maxT DO GenErrorMsg(tErr, i, errNr); INC(i) END ;
 
@@ -440,7 +442,9 @@ BEGIN
 	PutS("maxP        = "); PutI(CRT.maxP); PutS(";$");
 	PutS("  maxT        = "); PutI(CRT.maxT); PutS(";$");
 	PutS("  nrSets = ;$"); Texts.Append(t, syn.buf); pos := t.len - 2;
+	CopyFramePart("-->baseErrors"); PutS(scanner);  (* PLAN.md D3.4 *)
 	CopyFramePart("-->declarations"); CopySourcePart(CRT.semDeclPos, 0);
+	CopyFramePart("-->messages"); Texts.Append(t, syn.buf); msgPos := t.len;
 	CopyFramePart("-->errors"); PutS(scanner); PutS(".Error(n, "); PutS(scanner); PutS(".nextPos)");
 	CopyFramePart("-->scanProc");
 	IF CRT.maxT = CRT.maxP THEN PutS(scanner); PutS(".Get(sym)")
@@ -456,7 +460,7 @@ BEGIN
 	CopyFramePart("-->parseRoot"); Sets.Clear(checked); GenCode (CRT.root, 2, checked);
 	CopyFramePart("-->initialization"); InitSets;
 	CopyFramePart("-->modulename"); PutS(parser); Texts.Write(syn, ".");
-	Texts.Append(t, syn.buf); Texts.Append(t, err.buf);
+	Texts.Append(t, syn.buf); Texts.Insert(t, msgPos, err.buf);
 	PutI(maxSS+1); (*if no set, maxSS = -1*) Texts.Insert(t, pos, syn.buf);
 	i := Length(parser); parser[i] := "."; parser[i+1] := "M"; parser[i+2] := "o"; parser[i+3] := "d"; parser[i+4] := 0X;
 	CRF.StoreOutput(t, parser)

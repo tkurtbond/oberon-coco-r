@@ -216,14 +216,32 @@ count from 1.
 
 #### Phase D3.4: Errors
 
-Open. An `Errors` object with `count`, `SynErr(line, col, n)`,
-`SemErr(line, col, msg)`, `Error` and `Warning`: the parser module's,
-extending the scanner module's base `Errors` of D3.3. Coco generates the
-syntax messages into the parser at `-->errors` as a CASE on `n`, rather
-than leaving them as a comment for the user to copy. By default messages
-go to standard error as `file:line:col: message`, and a program can
-replace that with its own handler. This covers E3 and the generated
-compilers' half of E2.
+Done. `Parser.FRM` generates the `Errors` of `target/calc/CalcP.Mod`:
+`ErrorsDesc` extends the scanner module's (D3.3), which has `count`,
+`fileName`, `Error`, `Warning` and `WritePos`, and adds
+`SemErr(line, col, msg)` and `SynErr(line, col, n)`, with
+`NewErrors`. By default messages go to standard error as
+`file:line:col: message`; a program extends `Errors` and overrides
+`Error` and `Warning` to report them some other way.
+
+- `SynErr` is a CASE on `n`, one `e.Error(line, col, "...")` for each
+  message, which CRX writes at the frame's new `-->messages` marker. The
+  list of messages no longer trails the generated module for the user
+  to copy. `-->baseErrors` names the scanner module.
+- Coco uses the generated messages: `Coco.Error` gets the text of a
+  syntax error from `CRP`'s `SynErr`, through an `Errors` that writes
+  to its log, so its hand-copied list of them is gone. Its own messages
+  (200 and up) and its output on standard output are unchanged (E2's
+  half for Coco is D6.3).
+- Until D3.5, the generated parser still reports a syntax error through
+  V2.2's error procedure (`XS.Error(n, XS.nextPos)`). A program's
+  procedure passes it on to `SynErr` with `XS.nextLine` and
+  `XS.nextCol + 1`, as `examples/calc/CalcMain.Mod` now does. An
+  unclosed comment comes there with only its position, so the calc
+  example reports it without a line.
+- `make test` also runs the calc example on input with syntax errors
+  (`examples/calc/bad.txt`) and Coco on a grammar with an invalid
+  alternative (`tests/syntax.ATG`).
 
 #### Phase D3.5: Parser
 
@@ -598,14 +616,18 @@ Open. Everything goes to `Oberon.Log`, which is standard output. Errors
 (Coco's `Error`, CRT's grammar checks) would go to standard error, as
 poc's do; the progress line (`checking +parser +scanner done`) and the
 traces stay on standard output. D3.4 does this for generated compilers,
-D6.3 for Coco.
+D6.3 for Coco. The generated compilers' half is done (D3.4).
 
 ### Enhancement E3: Line and column in generated compilers' errors
 
-Open. A generated parser calls its error procedure with a position
+Done (D3.3, D3.4). A generated parser calls its error procedure with a position
 only. A helper in CRF (`LineCol(t, pos, line, col)`, as in Coco.Mod)
 would let a compiler report `file:line:col`, and `examples/calc` would
 show it. D3.4 replaces this: tokens carry their line and column.
+
+Tokens carry their line and column, the
+generated `Errors` writes `file:line:col: message`, and
+`examples/calc` shows it.
 
 ### Enhancement E4: Size model
 

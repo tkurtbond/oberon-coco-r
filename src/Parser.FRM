@@ -10,11 +10,36 @@ CONST
 TYPE
 	SymbolSet = ARRAY nSets OF SET;
 
+	(*The scanner module's Errors, with the parser's messages (PLAN.md
+	  D3.4). Extend it and override Error and Warning to report them
+	  some other way.*)
+	Errors* = POINTER TO ErrorsDesc;
+	ErrorsDesc* = RECORD (-->baseErrors.ErrorsDesc) END;
+
 VAR
 	sym:     INTEGER;   (* current input symbol *)
 	symSet:  ARRAY nrSets OF SymbolSet;
 
 -->declarations
+
+(*A semantic error at line and col*)
+PROCEDURE (e: Errors) SemErr*(line, col: LONGINT; msg: ARRAY OF CHAR);
+BEGIN e.Error(line, col, msg)
+END SemErr;
+
+(*Syntax error n at line and col, with the message Coco made for it*)
+PROCEDURE (e: Errors) SynErr*(line, col: LONGINT; n: INTEGER);
+BEGIN
+	CASE n OF
+-->messages
+	ELSE e.Error(line, col, "syntax error")
+	END
+END SynErr;
+
+PROCEDURE NewErrors*(): Errors;
+	VAR e: Errors;
+BEGIN NEW(e); e.count := 0; e.fileName := NIL; RETURN e
+END NewErrors;
 
 PROCEDURE Error (n: INTEGER);
 BEGIN -->errors
