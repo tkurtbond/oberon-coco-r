@@ -32,6 +32,9 @@ make clean
   command line).
 - `src/Parser.FRM`, `src/Scanner.FRM`: the frames the generated modules
   are copied from; `-->name` marks where CRX and CRA insert code.
+- `target/calc`: the reentrant scanner and parser that D3's new frames
+  are to generate, written by hand (PLAN.md D3.1). `make test` builds
+  and runs them. "grammar:" comments mark the parts made per grammar.
 
 ## Things to know
 

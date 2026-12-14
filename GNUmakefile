@@ -2,8 +2,10 @@
 #
 #   make          build build/coco
 #   make test     check that coco regenerates its own scanner and parser
-#                 (CRS.Mod, CRP.Mod from CR.ATG) unchanged, and that the
-#                 example in examples/calc generates, compiles and runs
+#                 (CRS.Mod, CRP.Mod from CR.ATG) unchanged, that the
+#                 example in examples/calc generates, compiles and runs,
+#                 and that the hand-written target in target/calc (PLAN.md
+#                 D3.1) compiles and runs
 #   make clean
 #
 # poc writes its .sym, .ll and .o files beside the sources it compiles, so
@@ -14,7 +16,7 @@ BUILDDIR = build
 MODULES = Sets CRS CRT CRA CRX CRP CRF Coco
 SOURCES = $(addprefix src/,$(addsuffix .Mod,$(MODULES)))
 
-.PHONY: all test clean
+.PHONY: all test test-target clean
 
 all: $(BUILDDIR)/coco
 
@@ -23,7 +25,7 @@ $(BUILDDIR)/coco: $(SOURCES)
 	cd $(BUILDDIR) && for m in $(MODULES); do ln -sf ../src/$$m.Mod .; done
 	cd $(BUILDDIR) && $(POC) -o coco Coco.Mod
 
-test: $(BUILDDIR)/coco
+test: $(BUILDDIR)/coco test-target
 	rm -rf $(BUILDDIR)/boot $(BUILDDIR)/calc
 	mkdir -p $(BUILDDIR)/boot $(BUILDDIR)/calc
 	$(BUILDDIR)/coco -o $(BUILDDIR)/boot src/CR.ATG
@@ -35,6 +37,18 @@ test: $(BUILDDIR)/coco
 	cd $(BUILDDIR)/calc && $(POC) -o calcmain CalcMain.Mod
 	$(BUILDDIR)/calc/calcmain examples/calc/in.txt | diff examples/calc/expected.txt -
 	@echo "all tests passed"
+
+# PLAN.md D3.1: the scanner and parser the new frames are to generate,
+# written by hand
+TARGET = target/calc
+test-target:
+	rm -rf $(BUILDDIR)/target
+	mkdir -p $(BUILDDIR)/target
+	cd $(BUILDDIR)/target && for m in CalcS CalcP CalcMain PeekTest; do ln -sf ../../$(TARGET)/$$m.Mod .; done
+	cd $(BUILDDIR)/target && $(POC) -o calcmain CalcMain.Mod && $(POC) -o peektest PeekTest.Mod
+	cd $(TARGET) && ../../$(BUILDDIR)/target/calcmain in.txt crlf.txt cr.txt | diff expected.txt -
+	cd $(TARGET) && (../../$(BUILDDIR)/target/calcmain bad.txt 2>&1; echo "status $$?") | diff expected-bad.txt -
+	$(BUILDDIR)/target/peektest | diff $(TARGET)/expected-peek.txt -
 
 clean:
 	rm -rf $(BUILDDIR)

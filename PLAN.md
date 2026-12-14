@@ -81,7 +81,7 @@ reentrant. D4 then makes Coco's internals reentrant.
 
 #### Phase D3.1: The target, written by hand
 
-Open. Write `examples/calc`'s scanner and parser by hand in the shape
+Done. Write `examples/calc`'s scanner and parser by hand in the shape
 the frames will produce, and compile and run them with poc, before
 changing the generator.
 
@@ -100,6 +100,45 @@ Decided (2026-12-14):
   program read the results after `Parse` returns.
 - Token constants take a `Sym` suffix: `identSym`, `numberSym`.
 
+The result is in `target/calc`: `CalcS.Mod` and `CalcP.Mod` as the
+frames should produce them, with comments marking the parts generated
+for each grammar; `Calc.ATG`, the grammar they stand for, in the new
+notation; a main module; and `PeekTest.Mod`. `make test` builds and
+runs them (`test-target`). What it settled:
+
+- The scanner module holds `Token`, `Buffer` and `Scanner`, and the
+  parser module holds `Errors` and `Parser`, as in C#. A generated
+  compiler needs no runtime module from Coco.
+- `Buffer` reads the whole file into memory (`OpenFile`, which returns
+  NIL if the file cannot be read), or a string (`OpenString`, as in
+  C++). Reading from a stream is left for later.
+- Characters are LONGINT, and `EOF` is -1. The generated tests are
+  written as `ORD("0")` comparisons. The start table covers 0 to 255.
+- `Token.val` is a `POINTER TO ARRAY OF CHAR` ending in 0X, so actions
+  write `t.val[i]` or `t.val^`.
+- `Errors` has `count`, `fileName`, `Error`, `Warning`, `SemErr` and
+  `SynErr`. Messages go to standard error as `file:line:col: message`.
+  Oberon has no format strings, so a program changes the format by
+  extending `Errors` and overriding `Error` and `Warning`, rather than
+  through C#'s `errMsgFormat`. There are no exceptions either: where C#
+  throws `FatalError`, the Oberon code returns NIL or halts.
+- `Parse` is a type-bound procedure of `Parser`. Its locals are `t`,
+  `la`, `errDist` and `scanner`, and its nested procedures are `Get`,
+  `Expect`, `ExpectWeak`, `WeakSeparator`, `StartOf`, `SynErr`,
+  `SemErr` and `Warning`, followed by the productions. A grammar's own
+  names must avoid all of these, and `p` (D3.5b).
+- The grammar's fields are set by the start symbol's first action;
+  `NewParser` does not touch them.
+- As in C#, `t` and `la` cannot be reached once `Parse` returns.
+- As in C#, an unterminated comment silently ends the input. Decided
+  (2026-12-14): the scanner reports "comment not closed" at the
+  comment's start instead (D3.3).
+- Decided (2026-12-14): the grammar's declarations (after `COMPILER`
+  and its `IMPORT`) are copied inside `Parse`, before the productions,
+  so helper procedures can use `t`, `la`, `SemErr` and `p` as C#'s
+  helper methods do. Declarations that must be at module level, such as
+  exported procedures, go in a section of their own (D3.5c).
+
 #### Phase D3.2: Buffer
 
 Open. A `Buffer` object that reads a file through `Files.Rider`
@@ -116,7 +155,9 @@ Open. A `Token` record with `kind`, `pos`, `col`, `line`, `val` and
 `next`, where `val` is `POINTER TO ARRAY OF CHAR` and grows as needed,
 without the 127-character `maxLexLen`. A `Scanner` object with `Scan`,
 and with `Peek` and `ResetPeek`, which look ahead through a token list
-and skip pragmas. The start table, literal table and character classes
+and skip pragmas. An unterminated comment is reported as "comment not
+closed" at the comment's start, unlike C#, which ends the input
+silently. The start table, literal table and character classes
 stay as module variables, filled in once by the module body and only
 read after that.
 
@@ -143,7 +184,20 @@ the scanner's `pos` and `len`.
 ##### D3.5a: The parser-state section
 
 Open. Pick the section's keyword, add it to CR.ATG, and have CRX copy
-its field declarations into the parser record type.
+its field declarations into the parser record type. Decided
+(2026-12-14): the keyword is `FIELDS`, as `target/calc` uses.
+
+##### D3.5b: Reserved names
+
+Open. CRX reports an error for a production or symbol named after one
+of `Parse`'s locals or helpers (D3.1), rather than leaving poc to
+report it in the generated module.
+
+##### D3.5c: Declarations inside Parse
+
+Open. CRX copies the grammar's declarations inside `Parse`, ahead of
+the productions (D3.1), and a new section, its keyword still to be
+picked, holds declarations for module level.
 
 #### Phase D3.6: Coco's front end on the new frames
 

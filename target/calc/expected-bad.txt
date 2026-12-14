@@ -1,0 +1,6 @@
+bad.txt:2:3: invalid Factor
+1
+bad.txt:3:1: number too large
+2000000
+2 results
+status 1

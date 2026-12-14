@@ -1,0 +1,31 @@
+(* PLAN.md D3.1: the grammar CalcS.Mod and CalcP.Mod stand for, in the
+   notation D3 to D5 plan. FIELDS is a placeholder name for the
+   parser-state section (D3.5a). Coco cannot read this file yet. *)
+COMPILER Calc
+IMPORT Out;
+FIELDS
+  results*: LONGINT;
+CHARACTERS
+  digit = '0' .. '9'.
+  cr = '\r'.
+  lf = '\n'.
+  tab = '\t'.
+TOKENS
+  number = digit {digit}.
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE cr + lf + tab
+PRODUCTIONS
+  Calc                    (. VAR v: LONGINT; .)
+  =                       (. p.results := 0 .)
+    { Expr <v>            (. Out.Int(v, 0); Out.Ln; INC(p.results) .)
+      ";" }.
+  Expr <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Term <v> { "+" Term <w> (. v := v + w .) | "-" Term <w> (. v := v - w .) }.
+  Term <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Factor <v> { "*" Factor <w> (. v := v * w .) }.
+  Factor <VAR v: LONGINT> (. VAR i: INTEGER; .)
+  = number                (. v := 0; i := 0;
+                             WHILE t.val[i] # 0X DO v := v * 10 + ORD(t.val[i]) - ORD("0"); INC(i) END;
+                             IF v > 1000000 THEN SemErr("number too large") END .)
+  | "(" Expr <v> ")".
+END Calc.
