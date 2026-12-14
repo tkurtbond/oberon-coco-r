@@ -1,0 +1,57 @@
+# AGENTS.md
+
+Working notes for an agent in this repo: Coco/R V2.2, the ETH Oberon
+version of the compiler generator, ported to build with poc, the
+Peaseblossom Oberon-2 compiler (`~/Repos/Oberon/Peaseblossom`, installed
+as `/usr/bin/poc`). `README.md` says what it is and how to use it;
+`PLAN.md` holds the work, numbered D (development), E (enhancements),
+B (bug fixes). Cite the ID in commit messages.
+
+## Build / test
+
+```sh
+make           # build/coco
+make test      # bootstrap check and examples/calc; ends "all tests passed"
+make clean
+```
+
+- poc writes `.sym`, `.ll` and `.o` beside the sources it compiles, so
+  the `GNUmakefile` symlinks the sources into `build/` and runs poc
+  there. A new module goes in `MODULES`.
+- `make test` is the specification: `coco` run on `src/CR.ATG` must
+  regenerate `src/CRS.Mod` and `src/CRP.Mod` byte for byte.
+
+## Layout and what may change
+
+- `Coco.Cod`, `oberon-text/`: the distribution as it came. Never edit.
+- `src/`: the sources, plain text with LF line ends. The first commit
+  holds them unported; `git diff <first commit> HEAD -- src` is the
+  port. Keep changes to the ETH modules small and marked, so that diff
+  stays readable.
+- `src/CRF.Mod`, `src/Coco.Mod`: the port's own code (files, the
+  command line).
+- `src/Parser.FRM`, `src/Scanner.FRM`: the frames the generated modules
+  are copied from; `-->name` marks where CRX and CRA insert code.
+
+## Things to know
+
+- **CRS.Mod and CRP.Mod are generated** from `CR.ATG` with
+  `Scanner.FRM` and `Parser.FRM`. Change the grammar or the frames,
+  then regenerate them (`build/coco -o src src/CR.ATG`, or into a
+  scratch directory and copy) and commit them together. A change made
+  only by hand in CRP.Mod or CRS.Mod fails `make test`.
+- **Line ends are CR in memory.** CRS, the generated scanners
+  (`EOL = 0DX`), CR.ATG (`eol = CHR(13)`) and CRX's copying of source
+  text all assume Oberon texts. `CRF.Open` makes every LF or CR LF a CR
+  as it reads; `CRF.Store` makes CRs LFs as it writes. Read every file
+  through CRF, never with `Texts.Open` on a plain file.
+- **Texts.WriteLn writes a CR**; the code generators' `$` in `PutS`
+  strings is a line end too. Both become LF on output.
+- Generated code must compile with poc: test a change to the code
+  generators (CRA, CRX) or the frames with `make test`, whose
+  `examples/calc` covers a grammar other than Coco's own.
+- `Oberon.Log` echoes to standard output; `Oberon.Par` and selections
+  do not apply. `HALT(n)` exits with status n.
+- The size model is poc's default, `-O2` (INTEGER 16 bits), matching
+  the Oberon system's (PLAN.md E4).
+- Temporary files go in `/usr/local/sw/tmp`, not `/tmp`.
