@@ -35,6 +35,8 @@ make clean
 - `target/calc`: the reentrant scanner and parser that D3's new frames
   are to generate, written by hand (PLAN.md D3.1). `make test` builds
   and runs them. "grammar:" comments mark the parts made per grammar.
+- `tests/`: grammars Coco is run on to check its messages, with the
+  output expected.
 
 ## Things to know
 
@@ -51,6 +53,15 @@ make clean
   which makes every line end a CR, and output written with
   `CRF.Store`, which makes CRs LFs: read them through CRF, never with
   `Texts.Open` on a plain file.
+- **A frame change that the running coco cannot generate** (new
+  `-->` markers, say) needs a bootstrap: in a scratch directory, build a
+  coco from the committed `CRS.Mod` and the new CRA/CRX/Coco, generate
+  the new `CRS.Mod` with it, copy that to `src`, then `make` and check
+  the fixed point with `make test`.
+- **The scanner frame has two interfaces until D3.6**: the `Scanner`
+  object (`NewScanner`, `Scan`, `Peek`) and, over one module-level
+  scanner, V2.2's `Reset`, `Get` and globals, which `Parser.FRM` and
+  Coco's own parser still use.
 - **Texts.WriteLn writes a CR**; the code generators' `$` in `PutS`
   strings is a line end too. Both become LF on output.
 - Generated code must compile with poc: test a change to the code

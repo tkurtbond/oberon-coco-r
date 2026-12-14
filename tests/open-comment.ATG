@@ -1,0 +1,4 @@
+COMPILER X
+(* not closed
+
+PRODUCTIONS X = "a". END X.

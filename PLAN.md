@@ -172,20 +172,53 @@ lines, columns and lengths are still INTEGER.
 
 #### Phase D3.3: Token and Scanner
 
-Open. A `Token` record with `kind`, `pos`, `col`, `line`, `val` and
-`next`, where `val` is `POINTER TO ARRAY OF CHAR` and grows as needed,
-without the 127-character `maxLexLen`. A `Scanner` object with `Scan`,
-and with `Peek` and `ResetPeek`, which look ahead through a token list
-and skip pragmas. An unterminated comment is reported as "comment not
-closed" at the comment's start, unlike C#, which ends the input
-silently. The start table, literal table and character classes
-stay as module variables, filled in once by the module body and only
-read after that.
+Done. `Scanner.FRM` generates the `Scanner` object of
+`target/calc/CalcS.Mod`. `NewScanner(buffer)` makes one; `Scan`
+returns the next `Token`, and `Peek` and `ResetPeek` look ahead through
+a token list, skipping pragmas (kinds above `maxT`). A `Token` has
+`kind`, `pos`, `col`, `line`, `val` and `next`; `val` is a
+`POINTER TO ARRAY OF CHAR`, and the scanner's text buffer doubles as
+needed, so there is no 127-character `maxLexLen`. Lines and columns
+count from 1.
+
+- `ch` is a LONGINT and the end of input is `EOF = -1`, so a `0X` byte
+  is an ordinary character: it no longer ends the input.
+- The start table has 256 entries, filled in once by the module body:
+  CRA fills 0..127, the frame zeroes 128..255. Characters with no
+  start state, and characters past 255, give `noSym`. The literals are
+  a CASE in `CheckLiteral`, as before; there is no literal table.
+- An unclosed comment is reported as "comment not closed" at the
+  comment's start, and the next token is `EOF`. C# ends the input
+  silently.
+- CRA's code generators write the scanner as methods on `s: Scanner`:
+  `CommentN(): BOOLEAN`, the IGNORE loop at `-->scan1` and the states
+  at `-->scan2`.
+- A base `Errors` type (`count`, `fileName`, `WritePos`, `Error`,
+  `Warning`, `NewErrors`) lives in the scanner module, since the scanner
+  must report the unclosed comment. Each scanner gets one from
+  `NewScanner`. The parser module's `Errors` is to extend it, adding
+  `SynErr` and `SemErr`, and `NewParser` to give the scanner the
+  parser's. `target/calc` now does that, in place of D3.1's `Errors`
+  in the parser module only.
+- Until D3.6 moves Coco's front end to the new frames, the frame keeps
+  V2.2's interface as a layer over one module-level scanner: `Reset`,
+  `Get`, `GetName`, `pos`, `len`, `line`, `col` (from 0, as V2.2
+  counted), `nextPos` and the rest, `errors` and `Error`. An unclosed
+  comment there calls `Error(commentNotClosed, pos)`, with
+  `commentNotClosed = 300`, which `Coco.Mod` reports. Those globals stay
+  INTEGER until D3.6. `Parser.FRM`, `CR.ATG` and `CRP.Mod` did not
+  change.
+- `make test` also runs the calc example on input with a `0X` in a
+  comment and with an unclosed comment, the generated calc scanner
+  against `target/calc/PeekTest.Mod`, Coco on a grammar with an
+  unclosed comment (`tests/open-comment.ATG`), and the hand-written
+  calc on an unclosed comment.
 
 #### Phase D3.4: Errors
 
 Open. An `Errors` object with `count`, `SynErr(line, col, n)`,
-`SemErr(line, col, msg)`, `Error` and `Warning`. Coco generates the
+`SemErr(line, col, msg)`, `Error` and `Warning`: the parser module's,
+extending the scanner module's base `Errors` of D3.3. Coco generates the
 syntax messages into the parser at `-->errors` as a CASE on `n`, rather
 than leaving them as a comment for the user to copy. By default messages
 go to standard error as `file:line:col: message`, and a program can

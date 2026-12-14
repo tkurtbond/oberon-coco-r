@@ -4,7 +4,7 @@
    grammar; the rest is the frame. *)
 MODULE CalcP;
 
-IMPORT Err, CalcS,
+IMPORT CalcS,
 	(* grammar: the grammar's IMPORT list *)
 	Out;
 
@@ -21,13 +21,11 @@ CONST
 TYPE
 	SymbolSet = ARRAY nSets OF SET;
 
-	(* Reports errors. Extend it and override Error and Warning to report
+	(* CalcS.Errors, which reports errors, with the parser's messages
+	   (PLAN.md D3.3). Extend it and override Error and Warning to report
 	   them some other way. *)
 	Errors* = POINTER TO ErrorsDesc;
-	ErrorsDesc* = RECORD
-		count*: LONGINT;          (* errors reported; warnings are not counted *)
-		fileName*: CalcS.String   (* NIL or the input's name, to begin each message *)
-	END;
+	ErrorsDesc* = RECORD (CalcS.ErrorsDesc) END;
 
 	Parser* = POINTER TO ParserDesc;
 	ParserDesc* = RECORD
@@ -43,26 +41,6 @@ VAR
 (* grammar: the grammar's declarations *)
 
 (* ---------- Errors ---------- *)
-
-PROCEDURE (e: Errors) WritePos(line, col: LONGINT);
-BEGIN
-	IF e.fileName # NIL THEN Err.String(e.fileName^); Err.Char(":") END;
-	IF line > 0 THEN Err.Int(line, 0); Err.Char(":"); Err.Int(col, 0); Err.Char(":") END;
-	IF (e.fileName # NIL) OR (line > 0) THEN Err.Char(" ") END
-END WritePos;
-
-(* An error at line and column (none if line is 0). *)
-PROCEDURE (e: Errors) Error*(line, col: LONGINT; msg: ARRAY OF CHAR);
-BEGIN
-	e.WritePos(line, col); Err.String(msg); Err.Ln;
-	INC(e.count)
-END Error;
-
-(* A warning at line and column (none if line is 0); not counted. *)
-PROCEDURE (e: Errors) Warning*(line, col: LONGINT; msg: ARRAY OF CHAR);
-BEGIN
-	e.WritePos(line, col); Err.String("warning: "); Err.String(msg); Err.Ln
-END Warning;
 
 PROCEDURE (e: Errors) SemErr*(line, col: LONGINT; msg: ARRAY OF CHAR);
 BEGIN e.Error(line, col, msg)
@@ -234,11 +212,12 @@ BEGIN
 	Expect(0)
 END Parse;
 
-(* A parser reading from s, reporting errors with a new Errors. *)
+(* A parser reading from s, reporting its errors and s's with a new Errors. *)
 PROCEDURE NewParser*(s: CalcS.Scanner): Parser;
 	VAR p: Parser;
 BEGIN
 	NEW(p); p.scanner := s; p.errors := NewErrors();
+	s.errors := p.errors;  (* one count for the scanner's errors and the parser's *)
 	(* the grammar's fields are set by the start symbol's first action *)
 	RETURN p
 END NewParser;

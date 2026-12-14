@@ -4,7 +4,7 @@
    grammar; the rest is the frame. *)
 MODULE CalcS;
 
-IMPORT Files;
+IMPORT Files, Err;
 
 CONST
 	EOF* = -1;      (* what Buffer.Read returns at the end of the input *)
@@ -36,9 +36,19 @@ TYPE
 		pos: LONGINT     (* position of the next byte to read *)
 	END;
 
+	(* Reports errors on standard error as file:line:col: message. Extend it
+	   and override Error and Warning to report them some other way; the
+	   parser module extends it with the parser's messages (PLAN.md D3.3). *)
+	Errors* = POINTER TO ErrorsDesc;
+	ErrorsDesc* = RECORD
+		count*: LONGINT;          (* errors reported; warnings are not counted *)
+		fileName*: String         (* NIL or the input's name, to begin each message *)
+	END;
+
 	Scanner* = POINTER TO ScannerDesc;
 	ScannerDesc* = RECORD
 		buffer*: Buffer;
+		errors*: Errors; (* where the scanner reports a comment left open *)
 		t: Token;        (* the token being scanned *)
 		ch: LONGINT;     (* current input character, or EOF *)
 		pos: LONGINT;    (* position of ch *)
@@ -131,6 +141,33 @@ BEGIN
 	RETURN s
 END GetString;
 
+(* ---------- Errors ---------- *)
+
+PROCEDURE (e: Errors) WritePos*(line, col: LONGINT);
+BEGIN
+	IF e.fileName # NIL THEN Err.String(e.fileName^); Err.Char(":") END;
+	IF line > 0 THEN Err.Int(line, 0); Err.Char(":"); Err.Int(col, 0); Err.Char(":") END;
+	IF (e.fileName # NIL) OR (line > 0) THEN Err.Char(" ") END
+END WritePos;
+
+(* An error at line and column (none if line is 0). *)
+PROCEDURE (e: Errors) Error*(line, col: LONGINT; msg: ARRAY OF CHAR);
+BEGIN
+	e.WritePos(line, col); Err.String(msg); Err.Ln;
+	INC(e.count)
+END Error;
+
+(* A warning at line and column (none if line is 0); not counted. *)
+PROCEDURE (e: Errors) Warning*(line, col: LONGINT; msg: ARRAY OF CHAR);
+BEGIN
+	e.WritePos(line, col); Err.String("warning: "); Err.String(msg); Err.Ln
+END Warning;
+
+PROCEDURE NewErrors*(): Errors;
+	VAR e: Errors;
+BEGIN NEW(e); e.count := 0; e.fileName := NIL; RETURN e
+END NewErrors;
+
 (* ---------- Scanner ---------- *)
 
 PROCEDURE (s: Scanner) NextCh;
@@ -177,7 +214,8 @@ BEGIN
 			ELSIF s.ch = ORD("(") THEN
 				s.NextCh;
 				IF s.ch = ORD("*") THEN INC(level); s.NextCh END
-			ELSIF s.ch = EOF THEN RETURN FALSE
+			ELSIF s.ch = EOF THEN (* PLAN.md D3.3 *)
+				s.errors.Error(line0, col0, "comment not closed"); RETURN TRUE
 			ELSE s.NextCh
 			END
 		END
@@ -273,7 +311,7 @@ END ResetPeek;
 PROCEDURE NewScanner*(b: Buffer): Scanner;
 	VAR s: Scanner;
 BEGIN
-	NEW(s); s.buffer := b;
+	NEW(s); s.buffer := b; s.errors := NewErrors();
 	s.pos := -1; s.line := 1; s.col := 0; s.oldEols := 0;
 	NEW(s.tval, 128); s.tlen := 0;
 	s.NextCh;

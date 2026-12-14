@@ -44,8 +44,14 @@ the trace switches with the pragma `$digits` (see the comment at the
 top of `src/Coco.Mod`).
 
 The generated scanner reads a `Buffer`: `XS.OpenFile(name)` reads a
-file (NIL if it cannot), `XS.OpenString(s)` takes a string, and
-`XS.Reset(buffer, errorProc)` starts scanning. Lines may end in LF,
+file (NIL if it cannot) and `XS.OpenString(s)` takes a string.
+`XS.NewScanner(buffer)` makes a scanner, whose `Scan` returns the next
+`Token` (`kind`, `pos`, `line`, `col`, `val`), and whose `Peek` and
+`ResetPeek` look ahead; it reports errors, such as a comment not
+closed, through its `errors` (`XS.Errors`, which writes
+`file:line:col: message` to standard error). The parser frame still
+uses V2.2's interface, `XS.Reset(buffer, errorProc)` and `XS.Get`, until
+PLAN.md D3.6. Input may contain any byte, `0X` included. Lines may end in LF,
 CR LF or CR. A lone CR reaches the grammar as LF, but a CR LF as CR
 then LF, so a grammar declares `eol = CHR(10)` and ignores CHR(13).
 `examples/calc/` shows a complete program: a grammar, a main module,

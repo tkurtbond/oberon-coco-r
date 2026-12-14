@@ -48,6 +48,13 @@ test: $(BUILDDIR)/coco test-target
 	for f in in in-crlf in-cr; do \
 	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
 	done
+	$(BUILDDIR)/calc/calcmain examples/calc/in-nul.txt | diff examples/calc/expected-nul.txt -
+	$(BUILDDIR)/calc/calcmain examples/calc/open.txt | diff examples/calc/expected-open.txt -
+	ln -sf ../../$(TARGET)/PeekTest.Mod $(BUILDDIR)/calc/
+	cd $(BUILDDIR)/calc && $(POC) -o peektest PeekTest.Mod
+	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -
+	($(BUILDDIR)/coco -frames src -o $(BUILDDIR) tests/open-comment.ATG; echo "status $$?") 2>&1 \
+	  | diff tests/expected-open-comment.txt -
 	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
 	cd $(BUILDDIR)/context && ../coco -frames ../../src Ctx.ATG > /dev/null
 	cd $(BUILDDIR)/context && $(POC) -o ctxmain CtxMain.Mod
@@ -64,6 +71,7 @@ test-target:
 	cd $(BUILDDIR)/target && $(POC) -o calcmain CalcMain.Mod && $(POC) -o peektest PeekTest.Mod
 	cd $(TARGET) && ../../$(BUILDDIR)/target/calcmain in.txt crlf.txt cr.txt | diff expected.txt -
 	cd $(TARGET) && (../../$(BUILDDIR)/target/calcmain bad.txt 2>&1; echo "status $$?") | diff expected-bad.txt -
+	cd $(TARGET) && (../../$(BUILDDIR)/target/calcmain open.txt 2>&1; echo "status $$?") | diff expected-open.txt -
 	$(BUILDDIR)/target/peektest | diff $(TARGET)/expected-peek.txt -
 
 clean:

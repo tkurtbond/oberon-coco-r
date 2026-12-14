@@ -2,5 +2,6 @@ bad.txt:2:3: invalid Factor
 1
 bad.txt:3:1: number too large
 2000000
+bad.txt:4:1: comment not closed
 2 results
 status 1

@@ -164,6 +164,7 @@ BEGIN
 	  | 224: Msg("tokens must not contain blanks")
 	  | 225: Msg("comment delimiter must not exceed 2 characters")
 	  | 226: Msg("character set contains more than one character")
+	  | CRS.commentNotClosed: Msg("comment not closed")  (* PLAN.md D3.3 *)
 		ELSE Texts.WriteString(w, "error "); Texts.WriteInt(w, n, 0)
 		END
 	END;

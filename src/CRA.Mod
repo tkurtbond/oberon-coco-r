@@ -88,6 +88,14 @@ BEGIN
 	END
 END PutC;
 
+(*ch as a number for comparing with the scanner's ch, a LONGINT (PLAN.md D3.3)*)
+PROCEDURE PutO(ch: CHAR);
+BEGIN
+	IF (ch < " ") OR (ch >= 7FX) OR (ORD(ch) = 34) THEN PutI(ORD(ch))
+	ELSE PutS("ORD("); Put(CHR(34)); Put(ch); Put(CHR(34)); Put(")")
+	END
+END PutO;
+
 PROCEDURE PutRange(s: CRT.Set);
 	VAR lo, hi: ARRAY 32 OF CHAR; top, i: INTEGER; s1: CRT.Set;
 BEGIN
@@ -103,15 +111,16 @@ BEGIN
 	END;
 	(*----- print ranges *)
 	IF (top = 1) & (lo[0] = 0X) & (hi[1] = 7FX) & (CHR(ORD(hi[0]) + 2) = lo[1]) THEN
-		Sets.Fill(s1); Sets.Differ(s1, s); PutS("~ "); PutRange(s1)
+		Sets.Fill(s1); Sets.Differ(s1, s); PutS("(s.ch # EOF) & ~ "); PutRange(s1)  (*PLAN.md D3.3*)
 	ELSE
 		PutS("(");
 		i := 0;
 		WHILE i <= top DO
-			IF hi[i] = lo[i] THEN   PutS("(ch="); PutC(lo[i])
-			ELSIF lo[i] = 0X THEN   PutS("(ch<="); PutC(hi[i])
-			ELSIF hi[i] = 7FX THEN PutS("(ch>="); PutC(lo[i])
-			ELSE PutS("(ch>="); PutC(lo[i]); PutS(") & (ch<="); PutC(hi[i])
+			(*PLAN.md D3.3: s.ch, a LONGINT, may be EOF*)
+			IF hi[i] = lo[i] THEN   PutS("(s.ch="); PutO(lo[i])
+			ELSIF lo[i] = 0X THEN   PutS("(s.ch>=0) & (s.ch<="); PutO(hi[i])
+			ELSIF hi[i] = 7FX THEN PutS("(s.ch>="); PutO(lo[i])
+			ELSE PutS("(s.ch>="); PutO(lo[i]); PutS(") & (s.ch<="); PutO(hi[i])
 			END;
 			Put(")");
 			IF i < top THEN PutS(" OR ") END;
@@ -123,7 +132,7 @@ END PutRange;
 
 PROCEDURE PutChCond(ch: CHAR);
 BEGIN
-	PutS("(ch ="); PutC(ch); Put(")")
+	PutS("(s.ch = "); PutO(ch); Put(")")  (*PLAN.md D3.3*)
 END PutChCond;
 
 PROCEDURE Length*(s: ARRAY OF CHAR): INTEGER;
@@ -691,6 +700,7 @@ BEGIN
 END PrintStates;
 
 
+(*PLAN.md D3.3: a method of the Scanner; a comment left open is reported*)
 PROCEDURE GenComment(com:Comment; i: INTEGER);
 
 	PROCEDURE GenBody;
@@ -699,48 +709,47 @@ PROCEDURE GenComment(com:Comment; i: INTEGER);
 		PutS("      IF "); PutChCond(com^.stop[0]); PutS(" THEN$");
 		IF Length(com^.stop) = 1 THEN
 			PutS("        DEC(level);$");
-			PutS("        IF level = 0 THEN oldEols := chLine - startLine; NextCh; RETURN TRUE END;$");
-			PutS("        NextCh;$");
+			PutS("        IF level = 0 THEN s.oldEols := s.line - line0; s.NextCh; RETURN TRUE END;$");
+			PutS("        s.NextCh$");
 		ELSE
-			PutS("        NextCh;$");
+			PutS("        s.NextCh;$");
 			PutS("        IF "); PutChCond(com^.stop[1]); PutS(" THEN$");
 			PutS("          DEC(level);$");
-			PutS("          IF level=0 THEN oldEols := chLine - startLine; NextCh; RETURN TRUE END;$");
-			PutS("          NextCh;$");
-			PutS("        END;$");
+			PutS("          IF level = 0 THEN s.oldEols := s.line - line0; s.NextCh; RETURN TRUE END;$");
+			PutS("          s.NextCh$");
+			PutS("        END$");
 		END;
 		IF com^.nested THEN
 			PutS("      ELSIF "); PutChCond(com^.start[0]); PutS(" THEN$");
 			IF Length(com^.start) = 1 THEN
-				PutS("        INC(level); NextCh;$");
+				PutS("        INC(level); s.NextCh$");
 			ELSE
-				PutS("        NextCh;$");
-				PutS("        IF "); PutChCond(com^.start[1]); PutS(" THEN$");
-				PutS("          INC(level); NextCh;$");
-				PutS("        END;$");
+				PutS("        s.NextCh;$");
+				PutS("        IF "); PutChCond(com^.start[1]); PutS(" THEN INC(level); s.NextCh END$");
 			END;
-			END;
-		PutS("      ELSIF ch = eofCh THEN RETURN FALSE$");
-		PutS("      ELSE NextCh END;$");
-		PutS("    END;$");
-		END GenBody;
-		
+		END;
+		PutS("      ELSIF s.ch = EOF THEN s.CommentNotClosed(pos0, line0, col0); RETURN TRUE$");
+		PutS("      ELSE s.NextCh$");
+		PutS("      END$");
+		PutS("    END$");
+	END GenBody;
+
 BEGIN
-	PutS("PROCEDURE Comment"); PutI(i); PutS("(): BOOLEAN;$");
-	PutS("  VAR level, startLine: INTEGER; oldLineStart: LONGINT;$");
+	PutS("PROCEDURE (s: Scanner) Comment"); PutI(i); PutS("(): BOOLEAN;$");
+	PutS("  VAR level, pos0, line0, col0: LONGINT;$");
 	PutS("BEGIN$");
-	PutS("  level := 1; startLine := chLine; oldLineStart := lineStart;$");
+	PutS("  level := 1; pos0 := s.pos; line0 := s.line; col0 := s.col;$");
 	IF Length(com^.start) = 1 THEN
-		PutS("  NextCh;$");
+		PutS("  s.NextCh;$");
 		GenBody;
 	ELSE
-		PutS("  NextCh;$");
+		PutS("  s.NextCh;$");
 		PutS("  IF "); PutChCond(com^.start[1]); PutS(" THEN$");
-		PutS("    NextCh;$");
+		PutS("    s.NextCh;$");
 		GenBody;
 		PutS("  ELSE$");
-		PutS("    IF ch = EOL THEN DEC(chLine); lineStart := oldLineStart END;$");
-		PutS("    buffer.SetPos(chPos - 1); NextCh; RETURN FALSE$");  (*PLAN.md D3.2*)
+		PutS("    s.buffer.SetPos(pos0); s.NextCh; s.line := line0; s.col := col0;$");
+		PutS("    RETURN FALSE$");
 		PutS("  END$");
 	END;
 	PutS("END Comment"); PutI(i); PutS(";$$$")
@@ -785,15 +794,15 @@ BEGIN
 	END;
 	(*-- print case statement*)
 	IF k > 0 THEN
-		PutS("    IF (lexeme[0] >= "); PutC(key[0, 1]); PutS(") & (lexeme[0] <= "); PutC(key[k-1, 1]); PutS(") THEN$");
-		PutS("      CASE lexeme[0] OF$");
+		PutS("    IF (s.tval[0] >= "); PutC(key[0, 1]); PutS(") & (s.tval[0] <= "); PutC(key[k-1, 1]); PutS(") THEN$");
+		PutS("      CASE s.tval[0] OF$");
 		i := 0;
 		WHILE i < k DO
 			ch := key[i, 1];  (*key[i, 0] = quote*)
 			PutS("      | "); PutC(ch); j := i;
 			REPEAT
-				IF i = j THEN PutS(": IF lexeme = ") ELSE PutS("        ELSIF lexeme = ") END;
-				PutS(key[i]); PutS(" THEN sym := "); PutI(knr[i]); Put(CHR(13));
+				IF i = j THEN PutS(": IF s.tval^ = ") ELSE PutS("        ELSIF s.tval^ = ") END;
+				PutS(key[i]); PutS(" THEN s.t.kind := "); PutI(knr[i]); PutS("$");
 				INC(i)
 			UNTIL (i = k) OR (key[i, 1] # ch);
 			PutS("        END$");
@@ -830,16 +839,16 @@ BEGIN
 		action := action^.next
 	END;
 	IF state.firstAction # NIL THEN PutS("          ELSE ") END;
-	IF endOf = CRT.noSym THEN PutS("sym := noSym; ")
+	IF endOf = CRT.noSym THEN PutS("t.kind := noSym; ")
 	ELSE (*final state*)
 		CRT.GetSym(endOf, sn);
 		IF ctxEnd THEN (*final context state: cut appendix*)
-			PutS("buffer.SetPos(chPos - apx); NextCh; DEC(nextLen, apx); ")  (*PLAN.md D3.2, B3*)
+			PutS("DEC(s.tlen, apx); s.SetScannerBehindT; ")  (*PLAN.md B3, D3.3*)
 		END;
-		PutS("sym := "); PutI(endOf); PutS("; ");
-		IF sn.struct = CRT.classLitToken THEN PutS("CheckLiteral; ") END
+		PutS("t.kind := "); PutI(endOf); PutS("; ");
+		IF sn.struct = CRT.classLitToken THEN PutS("s.CheckLiteral; ") END
 	END;
-	PutS("RETURN$");
+	PutS("EXIT$");
 	IF state.firstAction # NIL THEN PutS("          END;$") END
 END WriteState;
 
@@ -862,8 +871,7 @@ VAR
 	PROCEDURE FillStartTab;
 		VAR action: Action; i, targetState: INTEGER; class: CRT.Set;
 	BEGIN
-		startTab[0] := stateNr + 1; (*eof*)
-		i := 1; WHILE i < 128 DO startTab[i] := 0; INC(i) END;
+		i := 0; WHILE i < 128 DO startTab[i] := 0; INC(i) END;  (*the frame handles EOF (PLAN.md D3.3)*)
 		action := firstState.firstAction;
 		WHILE action # NIL DO
 			targetState := action.target.state.nr;
@@ -890,30 +898,30 @@ BEGIN
 	
 	(*------- *S.MOD -------*)
 	CopyFramePart("-->modulename"); PutS(scanner);
-	CopyFramePart("-->declarations"); PutS("  noSym = "); PutI(CRT.maxT); Put(";");
+	CopyFramePart("-->declarations"); PutS("  maxT = "); PutI(CRT.maxT); PutS("; noSym = "); PutI(CRT.maxT); Put(";");
 	CopyFramePart("-->comment");
 	com := firstComment; i := 0;
 	WHILE com # NIL DO GenComment(com, i); com := com^.next; INC(i) END;
 	CopyFramePart("-->literals"); GenLiterals;
 	
-	CopyFramePart("-->GetSy1");
-	PutS("  WHILE (ch=20X)");
+	CopyFramePart("-->scan1");  (*PLAN.md D3.3*)
+	PutS("    WHILE (s.ch = 32)");
 	IF ~ Sets.Empty(CRT.ignored) THEN PutS(" OR "); PutRange(CRT.ignored); END;
-	PutS(" DO NextCh END;");
+	PutS(" DO s.NextCh END;$");
 	IF firstComment # NIL THEN
-		PutS("$    IF "); com := firstComment; i := 0;
+		PutS("    IF ~ ("); com := firstComment; i := 0;
 		WHILE com # NIL DO
-			PutChCond(com^.start[0]);
-			PutS(" & Comment"); PutI(i); PutS("() ");
+			PutS("("); PutChCond(com^.start[0]);
+			PutS(" & s.Comment"); PutI(i); PutS("())");
 			IF com^.next # NIL THEN PutS(" OR ") END;
 			com := com^.next; INC(i)
 		END;
-		PutS(" THEN Get(sym); RETURN END;")
+		PutS(") THEN EXIT END")
+	ELSE PutS("    EXIT")
 	END;
-	CopyFramePart("-->GetSy2");
+	CopyFramePart("-->scan2");
 	state := firstState.next;
 	WHILE state # NIL DO WriteState(state); state := state.next END;
-	PutS("    | "); PutI2(stateNr + 1, 2); PutS(": sym := 0; ch := 0X; RETURN$");
 	
 	CopyFramePart("-->initialization");
 	i := 0;
