@@ -1,0 +1,15 @@
+Coco/R - Compiler-Compiler (PLAN.md D4)
+next/Coco.ATG checking
+status 0
+Coco/R - Compiler-Compiler (PLAN.md D4)
+src/CR.ATG checking
+status 0
+Coco/R - Compiler-Compiler (PLAN.md D4)
+examples/calc/Calc.ATG checking
+status 0
+Coco/R - Compiler-Compiler (PLAN.md D4)
+examples/context/Ctx.ATG checking
+status 0
+Coco/R - Compiler-Compiler (PLAN.md D4)
+examples/include/Incl.ATG checking
+status 0

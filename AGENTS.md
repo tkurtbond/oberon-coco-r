@@ -37,6 +37,14 @@ make clean
   and runs them. "grammar:" comments mark the parts made per grammar.
 - `tests/`: grammars Coco is run on to check its messages, with the
   output expected.
+- `next/`: the new Coco, the C# design (PLAN.md D4). `make next` builds
+  `build/next/coco`: `build/coco` generates `CocoS.Mod` and `CocoP.Mod`
+  from `next/Coco.ATG` into `build/next` (not committed), and poc
+  compiles them with `next/*.Mod` and `src/CRF.Mod`. A new module goes
+  in `NEXT_MODULES`. `make test-next` (part of `make test`) checks its
+  messages against `next/tests/expected-*.txt`. Its modules are GPL
+  (`COPYING`): each starts with a comment naming its C# origin and the
+  license; keep that in new ones.
 
 ## Things to know
 

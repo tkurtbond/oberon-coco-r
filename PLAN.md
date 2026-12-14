@@ -370,18 +370,43 @@ no limits but memory. D4 ports that design to Oberon-2 as new modules,
 using V2.2 Coco to bootstrap them.
 
 Decided (2026-12-14): port the C# design rather than evolve V2.2. The
-C# sources are GPL v2 or later, with an exception for the code Coco
-generates, so Coco itself becomes GPL once the port lands. D4.1 adds
-the license file and says so in the README; generated compilers stay
-free of that license, as in C#.
+C# sources (and the Java and C++ ones) are GPL v2 or later, with two
+exceptions: an extension used as a plugin may be non-free, and code
+Coco generates is not covered. So Coco itself becomes GPL as the port
+lands; generated compilers stay free of that license, as in C#.
 
 #### Phase D4.1: Bootstrap
 
-Open. Tag the last commit of the V2.2 design (`v2.2-poc`). Write the new
-grammar, `Coco.ATG`, in the notation V2.2 accepts, generate its scanner
-and parser with V2.2 Coco, and build the new Coco from them. Once the
-new Coco reproduces its own scanner and parser, `make test` checks that
-fixed point instead, and the V2.2 modules are deleted (D4.7).
+Done. The last commit of the V2.2 design is tagged `v2.2-poc`. The new
+Coco is built in `next/`, into `build/next/coco` (`make next`); D4.7
+moves it into `src/`.
+
+- `next/Coco.ATG` is C#'s `Coco.atg` with its actions in Oberon, in
+  the notation V2.2 accepts, which it also describes until D5. C#'s
+  parts that V2.2's notation has no syntax for (char tokens, ranges,
+  `IGNORECASE`, option pragmas, resolvers) wait for D5 and D6.1;
+  V2.2's `IMPORT`, `GLOBAL`, `FIELDS`, `CHR(n)` and `IGNORE CASE`
+  stay. The parser's `FIELDS` are `tab`, `dfa` and `pgen`.
+- `build/coco` generates `CocoS.Mod` and `CocoP.Mod` from it into
+  `build/next`, with `src/`'s frames; they are not committed.
+- `Tab`, `DFA` and `ParserGen` are stand-ins with the operations the
+  actions call. `Tab` keeps its symbols and character classes in
+  lists, so that the actions find what they declared; everything else
+  does nothing, and `GrammarOk` is FALSE. D4.3 to D4.5 fill them in.
+  `CharSet` is a stand-in too, a bit set of `0X`–`0FFX` (D4.2a).
+- `next/Coco.Mod` has V2.2's command line and reuses `src/CRF.Mod`.
+- `make test` runs `test-next`: the grammars here that read without
+  errors still do, and those in `tests/` and `next/tests/errors.ATG`
+  give the messages in `next/tests/`. The semantic messages are C#'s
+  (for example "GLOBAL given twice", "attribute mismatch between
+  declaration and use of this symbol"); the error in an attribute or
+  action string (`badString`), D5.3's, comes with them.
+- License: `COPYING` (GPL v2) and a README section, which quotes the
+  exceptions and says that the V2.2 sources came with no license. Each
+  module in `next/` names its origin and license in its first comment.
+
+The fixed point, the new Coco regenerating `CocoS.Mod` and `CocoP.Mod`,
+needs D4.3 to D4.5.
 
 #### Phase D4.2: Sets and lists
 

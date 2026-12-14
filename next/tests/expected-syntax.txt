@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (PLAN.md D4)
+tests/syntax.ATG
+tests/syntax.ATG:3:13: (pos 34) invalid SimSet
+
+status 1

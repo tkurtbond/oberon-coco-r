@@ -1,0 +1,24 @@
+(* Semantic errors that Coco.ATG's actions report (PLAN.md D4.1) *)
+COMPILER Errors
+CHARACTERS
+  letter = "abc".
+  letter = "def".
+  none = "a" - "a".
+  big = CHR(70000).
+TOKENS
+  ident = letter {letter}.
+  ident = letter.
+  "lit" = letter.
+  tok = undefinedClass.
+  blank = "a b".
+  act = letter. (. .)
+PRAGMAS
+  prag = "$" letter.
+PRODUCTIONS
+  Errors = A<x> B "x"<y> WEAK B prag C<z>.
+  A = "a".
+  A = "b".
+  B<x> = "b".
+  C = "c".
+  ident = "i".
+END Wrong.

@@ -1,0 +1,422 @@
+(* Coco.ATG: the grammar of Coco/R's grammars, with the actions of Coco/R
+   for C#'s Coco.atg in Oberon-2 (PLAN.md D4.1).
+
+   Derived from Coco/R for C#, Copyright (c) 1990, 2004 Hanspeter
+   Moessenboeck, University of Linz, extended by M. Loeberbauer and
+   A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
+   Coco/R exceptions: see COPYING and README.md.
+
+   It is written in, and describes, the notation of V2.2's CR.ATG, so
+   that V2.2 Coco can generate its scanner and parser; D5 adds C#'s
+   notation. The parts of C#'s grammar that V2.2's notation has no
+   syntax for (char tokens, ranges, IGNORECASE, option pragmas,
+   resolvers) are left out; IMPORT, GLOBAL, FIELDS, CHR(n) and
+   IGNORE CASE are V2.2's. *)
+
+COMPILER Coco
+
+IMPORT Tab, DFA, ParserGen, CharSet, Texts, Oberon;
+
+CONST
+  id = 0; str = 1;  (* symbol kind *)
+
+VAR
+  w: Texts.Writer;
+  genScanner: BOOLEAN;
+  tokenString: CocoS.String;  (* the literal a token is declared as, NIL, or noString *)
+  noString: CocoS.String;  (* the token is not a single literal *)
+
+PROCEDURE Log(s: ARRAY OF CHAR);
+BEGIN Texts.WriteString(w, s); Texts.Append(Oberon.Log, w.buf)
+END Log;
+
+(* name, which is a string in single or double quotes, in double quotes,
+   unless it holds a double quote *)
+PROCEDURE FixString(VAR name: CocoS.String);
+  VAR double: BOOLEAN; i, len: LONGINT;
+BEGIN
+  len := 0; WHILE name[len] # 0X DO INC(len) END;
+  double := FALSE;
+  FOR i := 1 TO len - 2 DO
+    IF name[i] = '"' THEN double := TRUE END
+  END;
+  IF ~double THEN name[0] := '"'; name[len-1] := '"' END
+END FixString;
+
+(* name in lower case *)
+PROCEDURE ToLower(VAR name: CocoS.String);
+  VAR i: LONGINT;
+BEGIN
+  i := 0;
+  WHILE name[i] # 0X DO
+    IF (name[i] >= "A") & (name[i] <= "Z") THEN name[i] := CHR(ORD(name[i]) + 32) END;
+    INC(i)
+  END
+END ToLower;
+
+FIELDS
+  tab*: Tab.Tab;
+  dfa*: DFA.DFA;
+  pgen*: ParserGen.ParserGen;
+
+(*-------------------------------------------------------------------------*)
+CHARACTERS
+  letter   = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".
+  digit    = "0123456789".
+  eol      = CHR(10).
+  cr       = CHR(13).
+  tab      = CHR(9).
+  noQuote1 = ANY - '"' - eol.
+  noQuote2 = ANY - "'" - eol.
+
+IGNORE eol + cr + tab + CHR(28)
+
+
+TOKENS
+  ident     = letter {letter | digit}.
+  string    = '"' {noQuote1} '"' | "'" {noQuote2} "'".
+  badString = '"' {noQuote1} eol | "'" {noQuote2} eol.
+  number    = digit {digit}.
+
+
+PRAGMAS
+  ddtSym   = "$" {digit}.        (. p.tab.SetDDT(la.val^) .)
+
+
+COMMENTS FROM "(*" TO "*)" NESTED
+
+(*-------------------------------------------------------------------------*)
+PRODUCTIONS
+
+Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: CocoS.String;
+                                       beg, line: LONGINT; undef, noAttrs: BOOLEAN; .)
+=
+  "COMPILER"                    (. Texts.OpenWriter(w);
+                                   genScanner := TRUE; noString := CocoS.NewString("-none-") .)
+  ident                         (. gramName := t.val;
+                                   beg := la.pos; line := la.line .)
+  { "IMPORT"                    (. beg := la.pos .)
+    {ANY} ";"                   (. p.pgen.importPos := Tab.NewPosition(beg, t.pos, 0, line);
+                                   beg := la.pos; line := la.line .)
+  | ANY
+  }                             (. p.tab.semDeclPos := Tab.NewPosition(beg, la.pos, 0, line) .)
+  { "GLOBAL"                    (. IF p.pgen.globalPos # NIL THEN SemErr("GLOBAL given twice") END;
+                                   beg := la.pos; line := la.line;
+                                   p.pgen.globalPos := Tab.NewPosition(beg, beg, la.col, line) .)
+    {ANY}                       (. IF t.pos > beg THEN p.pgen.globalPos.end := t.pos + LEN(t.val^) - 1 END .)
+  | "FIELDS"                    (. IF p.pgen.fieldsPos # NIL THEN SemErr("FIELDS given twice") END;
+                                   beg := la.pos; line := la.line;
+                                   p.pgen.fieldsPos := Tab.NewPosition(beg, beg, la.col, line) .)
+    {ANY}                       (. IF t.pos > beg THEN p.pgen.fieldsPos.end := t.pos + LEN(t.val^) - 1 END .)
+  }
+  { Declaration }
+                                SYNC
+  "PRODUCTIONS"                 (. IF genScanner THEN p.dfa.MakeDeterministic END;
+                                   p.tab.DeleteNodes .)
+  { ident                       (. IF ParserGen.Reserved(t.val^) THEN
+                                     SemErr("name reserved by the generated parser")
+                                   END;
+                                   sym := p.tab.FindSym(t.val^);
+                                   undef := sym = NIL;
+                                   IF undef THEN sym := p.tab.NewSym(Tab.nt, t.val^, t.line)
+                                   ELSE
+                                     IF sym.typ = Tab.nt THEN
+                                       IF sym.graph # NIL THEN SemErr("name declared twice") END
+                                     ELSE SemErr("this symbol kind not allowed on left side of production")
+                                     END;
+                                     sym.line := t.line
+                                   END;
+                                   noAttrs := sym.attrPos = NIL;
+                                   sym.attrPos := NIL .)
+    [ AttrDecl <sym> ]          (. IF ~undef & (noAttrs # (sym.attrPos = NIL)) THEN
+                                     SemErr("attribute mismatch between declaration and use of this symbol")
+                                   END .)
+    [ SemText <sym.semPos> ]
+    WEAK "="
+    Expression <g>              (. sym.graph := g.l;
+                                   p.tab.Finish(g) .)
+    WEAK "."
+  }
+  "END" ident                   (. IF gramName^ # t.val^ THEN
+                                     SemErr("name does not match grammar name")
+                                   END;
+                                   p.tab.gramSy := p.tab.FindSym(gramName^);
+                                   IF p.tab.gramSy = NIL THEN
+                                     SemErr("missing production for grammar name")
+                                   ELSIF p.tab.gramSy.attrPos # NIL THEN
+                                     SemErr("grammar symbol must not have attributes")
+                                   END;
+                                   p.tab.noSym := p.tab.NewSym(Tab.t, "???", 0);  (* noSym gets the highest number *)
+                                   p.tab.SetupAnys;
+                                   p.tab.RenumberPragmas;
+                                   IF p.tab.ddt[2] THEN p.tab.PrintNodes END;
+                                   IF p.errors.count = 0 THEN
+                                     Log(" checking");
+                                     p.tab.CompSymbolSets;
+                                     IF p.tab.ddt[7] THEN p.tab.XRef END;
+                                     IF p.tab.GrammarOk() THEN
+                                       Log(" +parser");
+                                       p.pgen.WriteParser;
+                                       IF genScanner THEN
+                                         Log(" +scanner");
+                                         p.dfa.WriteScanner;
+                                         IF p.tab.ddt[0] THEN p.dfa.PrintStates END
+                                       END;
+                                       Log(" generated");
+                                       IF p.tab.ddt[8] THEN p.pgen.WriteStatistics END
+                                     END
+                                   END;
+                                   IF p.tab.ddt[6] THEN p.tab.PrintSymbolTable END;
+                                   Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf) .)
+  ".".
+(*------------------------------------------------------------------------------------*)
+Declaration                     (. VAR g1, g2: Tab.Graph; nested: BOOLEAN; s: CharSet.Set; .)
+=
+  "CHARACTERS" { SetDecl }
+| "TOKENS"     { TokenDecl <Tab.t> }
+| "PRAGMAS"    { TokenDecl <Tab.pr> }
+| "COMMENTS"
+  "FROM" TokenExpr <g1>
+  "TO" TokenExpr <g2>
+  ( "NESTED"                    (. nested := TRUE .)
+  |                             (. nested := FALSE .)
+  )                             (. p.dfa.NewComment(g1.l, g2.l, nested) .)
+| "IGNORE"
+  ( "CASE"                      (. p.dfa.ignoreCase := TRUE .)
+  | Set <s>                     (. p.tab.ignored.Or(s) .)
+  )
+.
+(*------------------------------------------------------------------------------------*)
+SetDecl                         (. VAR s: CharSet.Set; name: CocoS.String; c: Tab.CharClass; .)
+=
+  ident                         (. name := t.val;
+                                   c := p.tab.FindCharClass(name^);
+                                   IF c # NIL THEN SemErr("name declared twice") END .)
+  "=" Set <s>                   (. IF s.Elements() = 0 THEN SemErr("character set must not be empty") END;
+                                   c := p.tab.NewCharClass(name^, s) .)
+  ".".
+(*------------------------------------------------------------------------------------*)
+Set <VAR s: CharSet.Set>        (. VAR s2: CharSet.Set; .)
+=
+  SimSet <s>
+  { "+" SimSet <s2>             (. s.Or(s2) .)
+  | "-" SimSet <s2>             (. s.Subtract(s2) .)
+  }.
+(*------------------------------------------------------------------------------------*)
+SimSet <VAR s: CharSet.Set>     (. VAR c: Tab.CharClass; n, i: LONGINT; ch: CHAR; .)
+=                               (. s := CharSet.New() .)
+( ident                         (. c := p.tab.FindCharClass(t.val^);
+                                   IF c = NIL THEN SemErr("undefined name") ELSE s.Or(c.set) END .)
+| string                        (. i := 1;
+                                   WHILE t.val[i] # t.val[0] DO
+                                     ch := t.val[i];
+                                     IF p.dfa.ignoreCase & (ch >= "A") & (ch <= "Z") THEN
+                                       ch := CHR(ORD(ch) + 32)
+                                     END;
+                                     s.Set(ORD(ch)); INC(i)
+                                   END .)
+| "CHR" "(" number              (. n := 0; i := 0;
+                                   WHILE t.val[i] # 0X DO
+                                     IF n <= 10000H THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
+                                     INC(i)
+                                   END;
+                                   IF n > 0FFFFH THEN SemErr("character value too large"); n := 0 END;
+                                   IF p.dfa.ignoreCase & (n >= ORD("A")) & (n <= ORD("Z")) THEN INC(n, 32) END;
+                                   s.Set(n) .)
+  ")"
+| "ANY"                         (. s.Fill .)
+).
+(*------------------------------------------------------------------------------------*)
+TokenDecl <typ: INTEGER>        (. VAR name: CocoS.String; kind: INTEGER; sym: Tab.Symbol;
+                                       g: Tab.Graph; .)
+=
+  Sym <name, kind>              (. sym := p.tab.FindSym(name^);
+                                   IF sym # NIL THEN SemErr("name declared twice")
+                                   ELSE
+                                     sym := p.tab.NewSym(typ, name^, t.line);
+                                     sym.tokenKind := Tab.fixedToken
+                                   END;
+                                   tokenString := NIL .)
+  SYNC
+  ( "=" TokenExpr <g> "."       (. IF kind = str THEN SemErr("a literal must not be declared with a structure") END;
+                                   p.tab.Finish(g);
+                                   IF (tokenString = NIL) OR (tokenString = noString) THEN
+                                     p.dfa.ConvertToStates(g.l, sym)
+                                   ELSE  (* TokenExpr is a single string *)
+                                     IF p.tab.FindLiteral(tokenString^) # NIL THEN
+                                       SemErr("token string declared twice")
+                                     END;
+                                     p.tab.NewLiteral(tokenString^, sym);
+                                     p.dfa.MatchLiteral(tokenString^, sym)
+                                   END .)
+  |                             (. IF kind = id THEN genScanner := FALSE
+                                   ELSE p.dfa.MatchLiteral(sym.name^, sym)
+                                   END .)
+  )
+  [ SemText <sym.semPos>        (. IF typ # Tab.pr THEN SemErr("semantic action not allowed here") END .)
+  ].
+(*------------------------------------------------------------------------------------*)
+AttrDecl <sym: Tab.Symbol>      (. VAR beg, col, line: LONGINT; .)
+=
+  "<"                           (. beg := la.pos; col := la.col; line := la.line .)
+  { ANY
+  | badString                   (. SemErr("bad string in attributes") .)
+  }
+  ">"                           (. IF t.pos > beg THEN sym.attrPos := Tab.NewPosition(beg, t.pos, col, line) END .)
+| "<."                          (. beg := la.pos; col := la.col; line := la.line .)
+  { ANY
+  | badString                   (. SemErr("bad string in attributes") .)
+  }
+  ".>"                          (. IF t.pos > beg THEN sym.attrPos := Tab.NewPosition(beg, t.pos, col, line) END .)
+.
+(*------------------------------------------------------------------------------------*)
+Expression <VAR g: Tab.Graph>   (. VAR g2: Tab.Graph; first: BOOLEAN; .)
+=
+  Term <g>                      (. first := TRUE .)
+  { WEAK "|"
+    Term <g2>                   (. IF first THEN p.tab.MakeFirstAlt(g); first := FALSE END;
+                                   p.tab.MakeAlternative(g, g2) .)
+  }.
+(*------------------------------------------------------------------------------------*)
+Term <VAR g: Tab.Graph>         (. VAR g2: Tab.Graph; .)
+=                               (. g := NIL .)
+( Factor <g>
+  { Factor <g2>                 (. p.tab.MakeSequence(g, g2) .)
+  }
+|                               (. g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0)) .)
+)                               (. IF g = NIL THEN  (* invalid start of Term *)
+                                     g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
+                                   END .)
+.
+(*------------------------------------------------------------------------------------*)
+Factor <VAR g: Tab.Graph>       (. VAR name: CocoS.String; kind, typ: INTEGER; pos: Tab.Position;
+                                       weak, undef: BOOLEAN; sym: Tab.Symbol; n: Tab.Node; .)
+=                               (. g := NIL; weak := FALSE .)
+( [ "WEAK"                      (. weak := TRUE .)
+  ]
+  Sym <name, kind>              (. sym := p.tab.FindSym(name^);
+                                   IF (sym = NIL) & (kind = str) THEN sym := p.tab.FindLiteral(name^) END;
+                                   undef := sym = NIL;
+                                   IF undef THEN
+                                     IF kind = id THEN
+                                       sym := p.tab.NewSym(Tab.nt, name^, 0)  (* forward nt *)
+                                     ELSIF genScanner THEN
+                                       sym := p.tab.NewSym(Tab.t, name^, t.line);
+                                       p.dfa.MatchLiteral(sym.name^, sym)
+                                     ELSE  (* undefined string in production *)
+                                       SemErr("undefined string in production");
+                                       sym := p.tab.eofSy  (* dummy *)
+                                     END
+                                   END;
+                                   typ := sym.typ;
+                                   IF (typ # Tab.t) & (typ # Tab.nt) THEN
+                                     SemErr("this symbol kind is not allowed in a production")
+                                   END;
+                                   IF weak THEN
+                                     IF typ = Tab.t THEN typ := Tab.wt
+                                     ELSE SemErr("only terminals may be weak")
+                                     END
+                                   END;
+                                   n := p.tab.NewNode(typ, sym, t.line);
+                                   g := Tab.NewGraph(n) .)
+  [ Attribs <n>                 (. IF kind # id THEN SemErr("a literal must not have attributes") END .)
+  ]                             (. IF undef THEN
+                                     sym.attrPos := n.pos  (* dummy *)
+                                   ELSIF (n.pos = NIL) # (sym.attrPos = NIL) THEN
+                                     SemErr("attribute mismatch between declaration and use of this symbol")
+                                   END .)
+| "(" Expression <g> ")"
+| "[" Expression <g> "]"        (. p.tab.MakeOption(g) .)
+| "{" Expression <g> "}"        (. p.tab.MakeIteration(g) .)
+| SemText <pos>                 (. n := p.tab.NewNode(Tab.sem, NIL, 0);
+                                   n.pos := pos;
+                                   g := Tab.NewGraph(n) .)
+| "ANY"                         (. n := p.tab.NewNode(Tab.any, NIL, 0);  (* n.set is set in SetupAnys *)
+                                   g := Tab.NewGraph(n) .)
+| "SYNC"                        (. n := p.tab.NewNode(Tab.sync, NIL, 0);
+                                   g := Tab.NewGraph(n) .)
+)                               (. IF g = NIL THEN  (* invalid start of Factor *)
+                                     g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
+                                   END .)
+.
+(*------------------------------------------------------------------------------------*)
+TokenExpr <VAR g: Tab.Graph>    (. VAR g2: Tab.Graph; first: BOOLEAN; .)
+=
+  TokenTerm <g>                 (. first := TRUE .)
+  { WEAK "|"
+    TokenTerm <g2>              (. IF first THEN p.tab.MakeFirstAlt(g); first := FALSE END;
+                                   p.tab.MakeAlternative(g, g2) .)
+  }.
+(*------------------------------------------------------------------------------------*)
+TokenTerm <VAR g: Tab.Graph>    (. VAR g2: Tab.Graph; .)
+=
+  TokenFactor <g>
+  { TokenFactor <g2>            (. p.tab.MakeSequence(g, g2) .)
+  }
+  [ "CONTEXT"
+    "(" TokenExpr <g2>          (. p.tab.SetContextTrans(g2.l); p.dfa.hasCtxMoves := TRUE;
+                                   p.tab.MakeSequence(g, g2) .)
+    ")"
+  ].
+(*------------------------------------------------------------------------------------*)
+TokenFactor <VAR g: Tab.Graph>  (. VAR name: CocoS.String; kind: INTEGER; c: Tab.CharClass; n: Tab.Node; .)
+=                               (. g := NIL .)
+( Sym <name, kind>              (. IF kind = id THEN
+                                     c := p.tab.FindCharClass(name^);
+                                     IF c = NIL THEN
+                                       SemErr("undefined name");
+                                       c := p.tab.NewCharClass(name^, CharSet.New())
+                                     END;
+                                     n := p.tab.NewNode(Tab.clas, NIL, 0); n.val := c.n;
+                                     g := Tab.NewGraph(n);
+                                     tokenString := noString
+                                   ELSE  (* str *)
+                                     g := p.tab.StrToGraph(name^);
+                                     IF tokenString = NIL THEN tokenString := name
+                                     ELSE tokenString := noString
+                                     END
+                                   END .)
+| "(" TokenExpr <g> ")"
+| "[" TokenExpr <g> "]"         (. p.tab.MakeOption(g); tokenString := noString .)
+| "{" TokenExpr <g> "}"         (. p.tab.MakeIteration(g); tokenString := noString .)
+)                               (. IF g = NIL THEN  (* invalid start of TokenFactor *)
+                                     g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
+                                   END .)
+.
+(*------------------------------------------------------------------------------------*)
+Sym <VAR name: CocoS.String; VAR kind: INTEGER>  (. VAR i: LONGINT; .)
+=                               (. name := CocoS.NewString("???"); kind := id .)
+( ident                         (. kind := id; name := t.val .)
+| string                        (. kind := str; name := CocoS.NewString(t.val^);
+                                   FixString(name);
+                                   IF p.dfa.ignoreCase THEN ToLower(name) END;
+                                   i := 0;
+                                   WHILE (name[i] # 0X) & (name[i] # " ") DO INC(i) END;
+                                   IF name[i] = " " THEN SemErr("literal tokens must not contain blanks") END .)
+).
+(*------------------------------------------------------------------------------------*)
+Attribs <n: Tab.Node>           (. VAR beg, col, line: LONGINT; .)
+=
+  "<"                           (. beg := la.pos; col := la.col; line := la.line .)
+  { ANY
+  | badString                   (. SemErr("bad string in attributes") .)
+  }
+  ">"                           (. IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END .)
+| "<."                          (. beg := la.pos; col := la.col; line := la.line .)
+  { ANY
+  | badString                   (. SemErr("bad string in attributes") .)
+  }
+  ".>"                          (. IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END .)
+.
+(*------------------------------------------------------------------------------------*)
+SemText <VAR pos: Tab.Position> (. VAR beg, col, line: LONGINT; .)
+=
+  "(."                          (. beg := la.pos; col := la.col; line := la.line .)
+  { ANY
+  | badString                   (. SemErr("bad string in semantic action") .)
+  | "(."                        (. SemErr("missing end of previous semantic action") .)
+  }
+  ".)"                          (. pos := Tab.NewPosition(beg, t.pos, col, line) .)
+.
+
+END Coco.

@@ -6,7 +6,10 @@
 #                 examples in examples/calc, examples/context (PLAN.md
 #                 B3) and examples/include (D3.7) generate, compile and run,
 #                 and that the hand-written target in target/calc (PLAN.md
-#                 D3.1) compiles and runs
+#                 D3.1) compiles and runs; and test-next
+#   make next     build build/next/coco, the C# design (PLAN.md D4), from
+#                 next/: build/coco generates its scanner and parser
+#   make test-next  check build/next/coco's messages on the grammars here
 #   make clean
 #
 # poc writes its .sym, .ll and .o files beside the sources it compiles, so
@@ -17,7 +20,7 @@ BUILDDIR = build
 MODULES = Sets CRS CRT CRA CRX CRP CRF Coco
 SOURCES = $(addprefix src/,$(addsuffix .Mod,$(MODULES)))
 
-.PHONY: all test test-target clean
+.PHONY: all next test test-target test-next clean
 
 all: $(BUILDDIR)/coco
 
@@ -26,9 +29,40 @@ $(BUILDDIR)/coco: $(SOURCES)
 	cd $(BUILDDIR) && for m in $(MODULES); do ln -sf ../src/$$m.Mod .; done
 	cd $(BUILDDIR) && $(POC) -o coco Coco.Mod
 
+# PLAN.md D4.1: the new Coco, built in build/next from next/, with the
+# scanner and parser that V2.2 Coco generates from next/Coco.ATG, and
+# src/CRF.Mod
+NEXTDIR = $(BUILDDIR)/next
+NEXT_MODULES = CharSet Tab DFA ParserGen Coco
+NEXT_SOURCES = $(addprefix next/,$(addsuffix .Mod,$(NEXT_MODULES)))
+
+next: $(NEXTDIR)/coco
+
+$(NEXTDIR)/coco: $(BUILDDIR)/coco next/Coco.ATG $(NEXT_SOURCES) src/CRF.Mod src/Parser.FRM src/Scanner.FRM
+	rm -rf $(NEXTDIR)
+	mkdir -p $(NEXTDIR)
+	$(BUILDDIR)/coco -frames src -o $(NEXTDIR) next/Coco.ATG > /dev/null
+	cd $(NEXTDIR) && for m in $(NEXT_MODULES); do ln -sf ../../next/$$m.Mod .; done
+	cd $(NEXTDIR) && ln -sf ../../src/CRF.Mod . && $(POC) -o coco Coco.Mod
+
+# The grammars that must read without errors, and those with errors
+NEXT_GOOD = next/Coco.ATG src/CR.ATG examples/calc/Calc.ATG \
+	examples/context/Ctx.ATG examples/include/Incl.ATG
+NEXT_BAD = tests/open-comment.ATG tests/sections.ATG tests/syntax.ATG \
+	next/tests/errors.ATG
+
+test-next: $(NEXTDIR)/coco
+	rm -rf $(NEXTDIR)/out && mkdir -p $(NEXTDIR)/out
+	for g in $(NEXT_GOOD); do $(NEXTDIR)/coco -o $(NEXTDIR)/out $$g; echo "status $$?"; done 2>&1 \
+	  | diff next/tests/expected-good.txt -
+	for g in $(NEXT_BAD); do \
+	  ($(NEXTDIR)/coco -o $(NEXTDIR)/out $$g; echo "status $$?") 2>&1 \
+	    | diff next/tests/expected-`basename $$g .ATG`.txt - || exit 1; \
+	done
+
 # PLAN.md D3.2: CR.ATG is also run with CR LF and with CR line ends, and
 # must give the same modules.
-test: $(BUILDDIR)/coco test-target
+test: $(BUILDDIR)/coco test-target test-next
 	rm -rf $(BUILDDIR)/boot $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
 	mkdir -p $(BUILDDIR)/boot $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
 	$(BUILDDIR)/coco -o $(BUILDDIR)/boot src/CR.ATG

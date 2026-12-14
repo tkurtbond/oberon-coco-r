@@ -1,0 +1,6 @@
+Coco/R - Compiler-Compiler (PLAN.md D4)
+tests/open-comment.ATG
+tests/open-comment.ATG:2:1: (pos 11) comment not closed
+tests/open-comment.ATG:5:1: (pos 54) 'PRODUCTIONS' expected
+
+status 1
