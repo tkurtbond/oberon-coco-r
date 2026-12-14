@@ -3,7 +3,8 @@
 #   make          build build/coco
 #   make test     check that coco regenerates its own scanner and parser
 #                 (CRS.Mod, CRP.Mod from CR.ATG) unchanged, that the
-#                 example in examples/calc generates, compiles and runs,
+#                 examples in examples/calc and examples/context (PLAN.md
+#                 B3) generate, compile and run,
 #                 and that the hand-written target in target/calc (PLAN.md
 #                 D3.1) compiles and runs
 #   make clean
@@ -28,8 +29,8 @@ $(BUILDDIR)/coco: $(SOURCES)
 # PLAN.md D3.2: CR.ATG is also run with CR LF and with CR line ends, and
 # must give the same modules.
 test: $(BUILDDIR)/coco test-target
-	rm -rf $(BUILDDIR)/boot $(BUILDDIR)/calc
-	mkdir -p $(BUILDDIR)/boot $(BUILDDIR)/calc
+	rm -rf $(BUILDDIR)/boot $(BUILDDIR)/calc $(BUILDDIR)/context
+	mkdir -p $(BUILDDIR)/boot $(BUILDDIR)/calc $(BUILDDIR)/context
 	$(BUILDDIR)/coco -o $(BUILDDIR)/boot src/CR.ATG
 	cmp src/CRS.Mod $(BUILDDIR)/boot/CRS.Mod
 	cmp src/CRP.Mod $(BUILDDIR)/boot/CRP.Mod
@@ -47,6 +48,10 @@ test: $(BUILDDIR)/coco test-target
 	for f in in in-crlf in-cr; do \
 	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
 	done
+	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
+	cd $(BUILDDIR)/context && ../coco -frames ../../src Ctx.ATG > /dev/null
+	cd $(BUILDDIR)/context && $(POC) -o ctxmain CtxMain.Mod
+	$(BUILDDIR)/context/ctxmain examples/context/in.txt | diff examples/context/expected.txt -
 	@echo "all tests passed"
 
 # PLAN.md D3.1: the scanner and parser the new frames are to generate,

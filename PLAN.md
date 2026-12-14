@@ -614,9 +614,9 @@ written.
 
 ### Bug B3: A CONTEXT token's length includes its context
 
-Open. For `number = digit {digit} CONTEXT("..")`, the scanner backs up
-to the end of the number but leaves `len` (`nextLen`) counting the
-`..`, so `GetName` on `1..2` gives `1..`. The original V2.2 does the
-same. C# subtracts the appendix (`tlen -= apx`); CRA's code for a final
-context state should emit `DEC(nextLen, apx)` as well. Found while
-testing D3.2.
+Fixed. For `number = digit {digit} CONTEXT("..")`, the scanner backed up
+to the end of the number but left `len` (`nextLen`) counting the
+`..`, so `GetName` on `1..2` gave `1..`. The original V2.2 does the
+same. As C# subtracts the appendix (`tlen -= apx`), CRA's code for a
+final context state now emits `DEC(nextLen, apx)`. Found while testing
+D3.2; `examples/context` tests it.

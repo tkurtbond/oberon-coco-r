@@ -13,7 +13,8 @@ named `X`, `XS.Mod` (the scanner) and `XP.Mod` (the parser).
 ```sh
 make          # build build/coco
 make test     # coco regenerates its own scanner and parser unchanged,
-              # and examples/calc generates, compiles and runs
+              # and examples/calc and examples/context generate,
+              # compile and run
 make clean
 ```
 
@@ -60,6 +61,8 @@ and the input it is tested on.
   them as they came, so `git diff <first commit> HEAD -- src` shows
   the port.
 - `examples/calc/`: a small grammar, used by `make test`.
+- `examples/context/`: a grammar with a `CONTEXT` token (B3), used by
+  `make test`.
 - `PLAN.md`: what was done and what is left.
 
 `src/Coco.Tool` is the original's tool text, which describes how Coco

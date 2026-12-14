@@ -1,0 +1,20 @@
+COMPILER Ctx
+(* PLAN.md B3: a number followed by ".." is a number, not the start of a
+   real, and its text does not include the ".." *)
+IMPORT Out;
+CHARACTERS
+  digit = "0123456789".
+  eol = CHR(10).
+  cr = CHR(13).
+TOKENS
+  number = digit {digit} | digit {digit} CONTEXT("..").
+  real = digit {digit} "." {digit}.
+IGNORE eol + cr + CHR(9) + CHR(32)
+PRODUCTIONS
+  Ctx = { Item }.
+  Item                    (. VAR s: ARRAY 32 OF CHAR; .)
+  = ( number              (. CtxS.GetName(CtxS.pos, CtxS.len, s); Out.String("number "); Out.String(s); Out.Ln .)
+    | real                (. CtxS.GetName(CtxS.pos, CtxS.len, s); Out.String("real "); Out.String(s); Out.Ln .)
+    | ".."                (. Out.String(".."); Out.Ln .)
+    ).
+END Ctx.

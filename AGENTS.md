@@ -11,7 +11,7 @@ B (bug fixes). Cite the ID in commit messages.
 
 ```sh
 make           # build/coco
-make test      # bootstrap check and examples/calc; ends "all tests passed"
+make test      # bootstrap check and examples/; ends "all tests passed"
 make clean
 ```
 
@@ -55,7 +55,8 @@ make clean
   strings is a line end too. Both become LF on output.
 - Generated code must compile with poc: test a change to the code
   generators (CRA, CRX) or the frames with `make test`, whose
-  `examples/calc` covers a grammar other than Coco's own.
+  `examples/calc` and `examples/context` (a CONTEXT token) cover
+  grammars other than Coco's own.
 - `Oberon.Log` echoes to standard output; `Oberon.Par` and selections
   do not apply. `HALT(n)` exits with status n.
 - The size model is poc's default, `-O2` (INTEGER 16 bits), matching

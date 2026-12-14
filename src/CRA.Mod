@@ -834,7 +834,7 @@ BEGIN
 	ELSE (*final state*)
 		CRT.GetSym(endOf, sn);
 		IF ctxEnd THEN (*final context state: cut appendix*)
-			PutS("buffer.SetPos(chPos - apx); NextCh; ")  (*PLAN.md D3.2*)
+			PutS("buffer.SetPos(chPos - apx); NextCh; DEC(nextLen, apx); ")  (*PLAN.md D3.2, B3*)
 		END;
 		PutS("sym := "); PutI(endOf); PutS("; ");
 		IF sn.struct = CRT.classLitToken THEN PutS("CheckLiteral; ") END
