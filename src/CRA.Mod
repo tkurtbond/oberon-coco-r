@@ -886,11 +886,7 @@ BEGIN
 	FillStartTab;
 	CRT.GetNode(CRT.root, gn); CRT.GetSym(gn.p1, sn);
 	COPY(sn.name, scanner); l := Length(scanner); scanner[l] := "S"; scanner[l+1] := 0X;
-	NEW(t); CRF.OpenFrame(t, "Scanner.FRM", stored); Texts.OpenReader(fram, t, 0);
-	IF t.len = 0 THEN
-		Texts.WriteString(out, "Scanner.FRM not found"); Texts.WriteLn(out);
-		Texts.Append(Oberon.Log, out.buf); HALT(99)
-	END;
+	NEW(t); CRF.OpenFrame(t, "Scanner.FRM"); Texts.OpenReader(fram, t, 0);
 	Texts.Append(Oberon.Log, out.buf);
 	
 	(*------- *S.MOD -------*)

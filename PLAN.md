@@ -97,6 +97,8 @@ it.
 
 ### Bug B1: A missing frame file stops coco without its path
 
-Open. CRA and CRX print `Scanner.FRM not found` (or `Parser.FRM`) and
-`HALT(99)`. The message should name the path tried and say `-frames`,
-and the status should be 1, as for other failures.
+Fixed. CRA and CRX printed `Scanner.FRM not found` (or `Parser.FRM`)
+and stopped with `HALT(99)`. `CRF.OpenFrame` now checks for them: a
+missing frame file gives `coco: frame file <path> not found; give the
+frame files' directory with -frames`, an empty one `coco: frame file
+<path> is empty`, and either stops coco with status 1.

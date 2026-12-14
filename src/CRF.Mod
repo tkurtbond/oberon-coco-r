@@ -12,7 +12,7 @@ MODULE CRF;  (* plain text files for Coco/R built with poc *)
    Coco/R's own: they find the frame files in frameDir and write the
    generated modules in outDir. *)
 
-IMPORT Files, Texts;
+IMPORT Files, Texts, Oberon;
 
 CONST
 	CR = 0DX; LF = 0AX;
@@ -92,11 +92,22 @@ BEGIN
 	END
 END Store;
 
-(* Opens t as the frame file name, from frameDir. *)
-PROCEDURE OpenFrame* (t: Texts.Text; name: ARRAY OF CHAR; VAR ok: BOOLEAN);
-	VAR path: ARRAY pathLength OF CHAR;
+(* Opens t as the frame file name, from frameDir. If the file is not
+   there, or is empty, says so, naming the path tried, and stops the
+   program with status 1. *)
+PROCEDURE OpenFrame* (t: Texts.Text; name: ARRAY OF CHAR);
+	VAR path: ARRAY pathLength OF CHAR; ok: BOOLEAN; w: Texts.Writer;
 BEGIN
-	Join(frameDir, name, path); Open(t, path, ok)
+	Join(frameDir, name, path); Open(t, path, ok);
+	IF ~ok OR (t.len = 0) THEN
+		Texts.OpenWriter(w); Texts.WriteLn(w);
+		Texts.WriteString(w, "coco: frame file "); Texts.WriteString(w, path);
+		IF ok THEN Texts.WriteString(w, " is empty")
+		ELSE Texts.WriteString(w, " not found; give the frame files' directory with -frames")
+		END;
+		Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf);
+		HALT(1)
+	END
 END OpenFrame;
 
 (* Writes t as the generated module name, in outDir. *)

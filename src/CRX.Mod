@@ -414,11 +414,7 @@ BEGIN
 	COPY(sn.name, parser); i := Length(parser); parser[i] := "P"; parser[i+1] := 0X;
 	COPY(parser, scanner); scanner[i] := "S";
 
-	NEW(t); CRF.OpenFrame(t, "Parser.FRM", stored); Texts.OpenReader(fram, t, 0);
-	IF t.len = 0 THEN
-		Texts.WriteString(w, "Parser.FRM not found"); Texts.WriteLn(w);
-		Texts.Append(Oberon.Log, w.buf); HALT(99)
-	END ;
+	NEW(t); CRF.OpenFrame(t, "Parser.FRM"); Texts.OpenReader(fram, t, 0);
 
 	Texts.OpenWriter(err); Texts.WriteLn(err);
 	i := 0;
