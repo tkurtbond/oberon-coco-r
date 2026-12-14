@@ -456,19 +456,67 @@ the sets off at `0FFX`; `maxChar` then stays as it is.
 
 #### Phase D4.3: Tab
 
-Open. Symbols (`t`, `nt` and `pr`, with a token kind of class, literal,
-classLit or fixed), and `Node`s with `typ`, `next`, `down`, `sub`, `up`,
-`sym`, `val`, `code`, `set`, `pos`, `line` and `state`, as pointers
-rather than indices. The graph operations (`MakeFirstAlt`,
-`MakeAlternative`, `MakeSequence`, `MakeIteration`, `MakeOption`,
-`Finish`, `StrToGraph`, `SetContextTrans`, `DelGraph`). First, follow,
-ANY and SYNC sets. Then the checks: `NtsComplete`, `AllNtReached`,
-`NoCircularProductions`, `AllNtToTerm`, `CheckResolvers` (D6) and
-`CheckLL1`.
+Done. `next/Tab.Mod` ports Tab.cs:
+- Symbols (`t`, `nt` and `pr`, with a token kind) and `Node`s, as
+  pointers.
+- The graph operations, `DelGraph`, `DelSubGraph` and `DelNode`.
+- The literals, which are kept in the order they are declared.
+- First, follow, ANY and SYNC sets.
+- The checks: `NtsComplete`, `AllNtReached`, `NoCircularProductions`,
+  `AllNtToTerm`, `CheckResolvers` and `CheckLL1`.
+- The traces: `$1`–`$4`, `$6` and `$7`, and `-s` and `-x`.
+
+`next/tests` has a grammar for each check and one for the traces.
+Apart from their positions, the messages and the traces are the same as
+those of Coco/R for C# (built with dotnet, 2014-12-22 sources), except
+where noted below. The
+same holds for the first and follow sets of `next/Coco.ATG` and
+`src/CR.ATG`, with their actions taken out.
+
+Where it differs from C#:
+- The checks' messages have positions, where C#'s and V2.2's have
+  none. `Symbol` and `Node` have a column (`col`) and byte position
+  (`beg`) beside the line, which `Coco.ATG` records from the tokens
+  (`SymAt`, `NodeAt`). It also gives a line to the nodes C# leaves at
+  line 0: `[`, `{`, an action, ANY, SYNC, and an empty alternative (at
+  the token after it). Each message is at what it is about:
+  - "No production for B": B's first use.
+  - "B cannot be reached", "B cannot be derived to terminals" and
+    "B deletable": B's production.
+  - "A --> B": the B in A's production.
+  - The LL(1) warnings: the alternative that conflicts, the `[` or
+    `{`, or the ANY.
+  The messages lose C#'s leading indentation, and `next/Coco.Mod`
+  writes "warning: " before every warning, so the resolver warnings
+  lose their "Warning: " (this much of D6.3 is done).
+- Tab cannot reach the parser, so "empty token not allowed" is
+  reported by `Coco.ATG`'s `Sym`, and `StrToGraph` gives an eps graph
+  for `""`.
+- Traces go to `Oberon.Log`, as V2.2's do, not to `trace.txt` (D4.6
+  decides).
+- The cross reference list is sorted by ordinal comparison, as Java's
+  is. C#'s sorts by the current culture.
+- The token kinds in the symbol table (`$6`) stay `fixedToken` until
+  the DFA sets them (D4.4).
+- Left for later phases:
+  - `Node.state`, which needs DFA's `State`: D4.4.
+  - `Escape`, `Unescape` (strings are taken as they are) and
+    `SetOption`: D5.
+  - Resolvers: `CheckResolvers` is ported, but the grammar notation
+    cannot write one until D6.1.
+- Once `GrammarOk` passes, Coco prints " +parser +scanner generated",
+  though ParserGen and DFA are stand-ins until D4.4 and D4.5.
+
+From D6.2, the port brings the deletable warnings (D6.2a), the
+unreachable warnings (D6.2b) and the new LL(1) warnings (D6.2c). As
+in C#, each is printed when its check runs, so it comes before
+" +parser".
 
 #### Phase D4.4: DFA
 
 Open. `State`, `Action`, `Target`, `Melted` and `Comment`, with
+`Node.state` (left out of D4.3: Tab needs a base type that DFA's
+`State` extends),
 `NewState`, `NewTransition`, `CombineShifts`, `FindUsedStates`,
 `DeleteRedundantStates`, `MakeUnique`, `MeltStates`, `FindCtxStates`
 and `MakeDeterministic`, plus re-making the automaton deterministic
@@ -487,7 +535,8 @@ declarations, which Oberon needs and C# does not.
 
 Open. `Coco.Mod` makes the objects and reads the command line. Coco has
 no module state, so a program could run Coco on two grammars in one
-process.
+process. Decide where the traces go: `Oberon.Log`, as now, or C#'s
+`trace.txt`.
 
 #### Phase D4.7: Retire V2.2
 
@@ -594,30 +643,31 @@ set. This is the C# way to parse non-LL(1) grammars, usually with
 `scanner.Peek` (D3.3). `CheckResolvers` warns "Misplaced resolver: no
 LL(1) conflict" and "Misplaced resolver: no alternative", and reports
 "Resolver will never be evaluated". `Expected0` does not look through
-resolvers.
+resolvers. (D4.3 ported `CheckResolvers` and `Expected0`.)
 
 #### Phase D6.2: Warnings
 
-Open. As in C#, report these as warnings that do not stop generation,
+Done in D4.3. As in C#, report these as warnings that do not stop generation,
 where V2.2 reports errors or nothing:
 
 ##### D6.2a: Deletable nonterminals
 
-Open. "X deletable" for a nonterminal that can derive the empty string.
+Done in D4.3. "X deletable" for a nonterminal that can derive the empty string.
 
 ##### D6.2b: Unreachable nonterminals
 
-Open. A nonterminal that the start symbol cannot reach.
+Done in D4.3. A nonterminal that the start symbol cannot reach.
 
 ##### D6.2c: New LL(1) warnings
 
-Open. "contents of [...] or {...} must not be deletable", and an ANY
+Done in D4.3. "contents of [...] or {...} must not be deletable", and an ANY
 node that matches no symbol.
 
 #### Phase D6.3: Messages
 
-Open. Coco's messages give `file:line:col`, warnings say "warning",
-and the run ends with "N errors detected" and status 1. Errors go to
+Open. Coco's messages give `file:line:col`, warnings say "warning"
+(both done in D4.3 for Tab's checks; the parser's messages already had
+positions), and the run ends with "N errors detected" and status 1. Errors go to
 standard error, the rest to standard output: this finishes E2.
 
 ### Development D7: Generated-code features

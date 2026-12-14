@@ -43,6 +43,16 @@ BEGIN
   IF ~double THEN name[0] := '"'; name[len-1] := '"' END
 END FixString;
 
+(* sym is declared at tok *)
+PROCEDURE SymAt(sym: Tab.Symbol; tok: CocoS.Token);
+BEGIN sym.line := tok.line; sym.col := tok.col; sym.beg := tok.pos
+END SymAt;
+
+(* n is at tok in the grammar *)
+PROCEDURE NodeAt(n: Tab.Node; tok: CocoS.Token);
+BEGIN n.line := tok.line; n.col := tok.col; n.beg := tok.pos
+END NodeAt;
+
 (* name in lower case *)
 PROCEDURE ToLower(VAR name: CocoS.String);
   VAR i: LONGINT;
@@ -126,6 +136,7 @@ Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: 
                                      END;
                                      sym.line := t.line
                                    END;
+                                   SymAt(sym, t);
                                    noAttrs := sym.attrPos = NIL;
                                    sym.attrPos := NIL .)
     [ AttrDecl <sym> ]          (. IF ~undef & (noAttrs # (sym.attrPos = NIL)) THEN
@@ -233,7 +244,7 @@ TokenDecl <typ: INTEGER>        (. VAR name: CocoS.String; kind: INTEGER; sym: T
   Sym <name, kind>              (. sym := p.tab.FindSym(name^);
                                    IF sym # NIL THEN SemErr("name declared twice")
                                    ELSE
-                                     sym := p.tab.NewSym(typ, name^, t.line);
+                                     sym := p.tab.NewSym(typ, name^, t.line); SymAt(sym, t);
                                      sym.tokenKind := Tab.fixedToken
                                    END;
                                    tokenString := NIL .)
@@ -283,14 +294,16 @@ Term <VAR g: Tab.Graph>         (. VAR g2: Tab.Graph; .)
 ( Factor <g>
   { Factor <g2>                 (. p.tab.MakeSequence(g, g2) .)
   }
-|                               (. g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0)) .)
+|                               (. g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0));
+                                   NodeAt(g.l, la)  (* an empty alternative: where it ends *) .)
 )                               (. IF g = NIL THEN  (* invalid start of Term *)
                                      g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
                                    END .)
 .
 (*------------------------------------------------------------------------------------*)
 Factor <VAR g: Tab.Graph>       (. VAR name: CocoS.String; kind, typ: INTEGER; pos: Tab.Position;
-                                       weak, undef: BOOLEAN; sym: Tab.Symbol; n: Tab.Node; .)
+                                       weak, undef: BOOLEAN; sym: Tab.Symbol; n: Tab.Node;
+                                       tok: CocoS.Token; .)
 =                               (. g := NIL; weak := FALSE .)
 ( [ "WEAK"                      (. weak := TRUE .)
   ]
@@ -301,7 +314,7 @@ Factor <VAR g: Tab.Graph>       (. VAR name: CocoS.String; kind, typ: INTEGER; p
                                      IF kind = id THEN
                                        sym := p.tab.NewSym(Tab.nt, name^, 0)  (* forward nt *)
                                      ELSIF genScanner THEN
-                                       sym := p.tab.NewSym(Tab.t, name^, t.line);
+                                       sym := p.tab.NewSym(Tab.t, name^, t.line); SymAt(sym, t);
                                        p.dfa.MatchLiteral(sym.name^, sym)
                                      ELSE  (* undefined string in production *)
                                        SemErr("undefined string in production");
@@ -317,7 +330,7 @@ Factor <VAR g: Tab.Graph>       (. VAR name: CocoS.String; kind, typ: INTEGER; p
                                      ELSE SemErr("only terminals may be weak")
                                      END
                                    END;
-                                   n := p.tab.NewNode(typ, sym, t.line);
+                                   n := p.tab.NewNode(typ, sym, t.line); NodeAt(n, t);
                                    g := Tab.NewGraph(n) .)
   [ Attribs <n>                 (. IF kind # id THEN SemErr("a literal must not have attributes") END .)
   ]                             (. IF undef THEN
@@ -326,14 +339,17 @@ Factor <VAR g: Tab.Graph>       (. VAR name: CocoS.String; kind, typ: INTEGER; p
                                      SemErr("attribute mismatch between declaration and use of this symbol")
                                    END .)
 | "(" Expression <g> ")"
-| "[" Expression <g> "]"        (. p.tab.MakeOption(g) .)
-| "{" Expression <g> "}"        (. p.tab.MakeIteration(g) .)
-| SemText <pos>                 (. n := p.tab.NewNode(Tab.sem, NIL, 0);
+| "["                           (. tok := t .)
+  Expression <g> "]"            (. p.tab.MakeOption(g); NodeAt(g.l, tok) .)
+| "{"                           (. tok := t .)
+  Expression <g> "}"            (. p.tab.MakeIteration(g); NodeAt(g.l, tok) .)
+|                               (. tok := la .)
+  SemText <pos>                 (. n := p.tab.NewNode(Tab.sem, NIL, 0); NodeAt(n, tok);
                                    n.pos := pos;
                                    g := Tab.NewGraph(n) .)
-| "ANY"                         (. n := p.tab.NewNode(Tab.any, NIL, 0);  (* n.set is set in SetupAnys *)
+| "ANY"                         (. n := p.tab.NewNode(Tab.any, NIL, 0); NodeAt(n, t);  (* n.set is set in SetupAnys *)
                                    g := Tab.NewGraph(n) .)
-| "SYNC"                        (. n := p.tab.NewNode(Tab.sync, NIL, 0);
+| "SYNC"                        (. n := p.tab.NewNode(Tab.sync, NIL, 0); NodeAt(n, t);
                                    g := Tab.NewGraph(n) .)
 )                               (. IF g = NIL THEN  (* invalid start of Factor *)
                                      g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
@@ -392,7 +408,8 @@ Sym <VAR name: CocoS.String; VAR kind: INTEGER>  (. VAR i: LONGINT; .)
                                    IF p.dfa.ignoreCase THEN ToLower(name) END;
                                    i := 0;
                                    WHILE (name[i] # 0X) & (name[i] # " ") DO INC(i) END;
-                                   IF name[i] = " " THEN SemErr("literal tokens must not contain blanks") END .)
+                                   IF name[i] = " " THEN SemErr("literal tokens must not contain blanks") END;
+                                   IF i = 2 THEN SemErr("empty token not allowed") END  (* Tab.cs's, in NewSym and StrToGraph *) .)
 ).
 (*------------------------------------------------------------------------------------*)
 Attribs <n: Tab.Node>           (. VAR beg, col, line: LONGINT; .)

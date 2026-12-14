@@ -1,0 +1,11 @@
+(* Tab's check AllNtReached: nonterminals the start symbol does not reach,
+   a warning (PLAN.md D4.3) *)
+COMPILER Unreach
+CHARACTERS letter = "abcdefghijklmnopqrstuvwxyz".
+TOKENS ident = letter {letter}.
+PRODUCTIONS
+Unreach = A.
+A = ident.
+B = "b" C.
+C = "c".
+END Unreach.

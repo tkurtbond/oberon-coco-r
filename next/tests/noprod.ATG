@@ -1,0 +1,8 @@
+(* Tab's check NtsComplete: a nonterminal with no production (PLAN.md D4.3) *)
+COMPILER NoProd
+CHARACTERS letter = "abcdefghijklmnopqrstuvwxyz".
+TOKENS ident = letter {letter}.
+PRODUCTIONS
+NoProd = A B.
+A = ident.
+END NoProd.

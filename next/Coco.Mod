@@ -7,10 +7,10 @@
 
      coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
 
-   as V2.2's (src/Coco.Mod). PLAN.md D4.1: it reads the grammar and
-   reports its errors; Tab, DFA and ParserGen are stand-ins, so it
-   checks and generates nothing yet. It exits with status 1 if the
-   grammar has errors, 2 if the command line is wrong. *)
+   as V2.2's (src/Coco.Mod). PLAN.md D4: it reads the grammar, reports
+   its errors and checks it (D4.3); DFA and ParserGen are stand-ins, so
+   it generates nothing yet. It exits with status 1 if the grammar has
+   errors, 2 if the command line is wrong. *)
 MODULE Coco;
 
 IMPORT Args, Oberon, Texts, CocoS, CocoP, Tab, DFA, ParserGen, CRF;
@@ -24,17 +24,31 @@ TYPE
 VAR
 	w: Texts.Writer;
 
-(* write the error as file:line:col: (pos N) message, after a line end if it is the first *)
+(* write msg, as file:line:col: (pos N) msg, or alone if line is 0 (a
+   position Coco does not know), with "warning: " before a warning's;
+   after a line end if the log is not at the start of a line *)
+PROCEDURE (e: Errors) Report (line, col, pos: LONGINT; warning: BOOLEAN; msg: ARRAY OF CHAR);
+BEGIN
+	Tab.BeginLine(w);  (* after the grammar's name, or a trace *)
+	IF line > 0 THEN
+		Texts.WriteString(w, e.name); Texts.Write(w, ":");
+		Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
+		Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": (pos ");
+		Texts.WriteInt(w, pos, 0); Texts.WriteString(w, ") ")
+	END;
+	IF warning THEN Texts.WriteString(w, "warning: ") END;
+	Texts.WriteString(w, msg); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
+END Report;
+
 PROCEDURE (e: Errors) Error* (line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	IF e.count = 0 THEN Texts.WriteLn(w) END;  (* after the grammar's name *)
-	INC(e.count);
-	Texts.WriteString(w, e.name); Texts.Write(w, ":");
-	Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
-	Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": (pos ");
-	Texts.WriteInt(w, pos, 0); Texts.WriteString(w, ") ");
-	Texts.WriteString(w, msg); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
+	INC(e.count); e.Report(line, col, pos, FALSE, msg)
 END Error;
+
+PROCEDURE (e: Errors) Warning* (line, col, pos: LONGINT; msg: ARRAY OF CHAR);
+BEGIN
+	e.Report(line, col, pos, TRUE, msg)
+END Warning;
 
 PROCEDURE Usage;
 BEGIN

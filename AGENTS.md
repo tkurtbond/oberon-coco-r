@@ -42,7 +42,8 @@ make clean
   from `next/Coco.ATG` into `build/next` (not committed), and poc
   compiles them with `next/*.Mod` and `src/CRF.Mod`. A new module goes
   in `NEXT_MODULES`. `make test-next` (part of `make test`) checks its
-  messages against `next/tests/expected-*.txt`, and runs
+  messages and traces against `next/tests/expected-*.txt` (a grammar
+  per check of Tab's, and `trace.ATG`), and runs
   `next/tests/SetTest.Mod`, the tests of the sets and Tab's lists
   (`expected-sets.txt`). Its modules are GPL
   (`COPYING`): each starts with a comment naming its C# origin and the
@@ -92,3 +93,13 @@ make clean
 - The size model is poc's default, `-O2` (INTEGER 16 bits), matching
   the Oberon system's (PLAN.md E4).
 - Temporary files go in `/usr/local/sw/tmp`, not `/tmp`.
+- **Coco/R for C# is the reference for next/.** Its sources are in
+  `/usr/local/sw/src/coco-r/CS/src`. To build it, copy the `*.cs` and
+  `*.frame` files to a scratch directory, add a `coco.csproj` (Sdk
+  `Microsoft.NET.Sdk`, `OutputType` Exe, `TargetFramework` net10.0), and
+  run `dotnet build -c Release -o out`. Run it as `out/Coco g.atg -o dir
+  -frames dir -trace FX`; it writes its traces to `trace.txt` beside
+  the grammar. Its notation is D5's. It has no `CHR(n)` (use `'\n'`),
+  its comments are `/* */`, and IGNORE comes last among the
+  declarations. Plain grammars written with strings and no actions read
+  the same in both.

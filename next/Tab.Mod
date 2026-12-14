@@ -6,14 +6,26 @@
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-   PLAN.md D4.1: a stand-in. The symbol, node and character class
-   tables are real (D4.2: growable arrays, in place of C#'s ArrayLists),
-   so that Coco.ATG's actions find what they declared; the graph
-   operations, the set computations and the checks do nothing yet. D4.3
-   fills them in. *)
+   PLAN.md D4.3. Where this differs from Tab.cs:
+   - C#'s ArrayLists are growable arrays (D4.2), its BitArrays BitSets,
+     and its Hashtable of literals a list, kept in the order declared.
+   - Tab cannot reach the parser, so the errors C# reports with
+     parser.SemErr ("empty token not allowed") are Coco.ATG's.
+   - Symbols and nodes have a column and byte position as well as a
+     line (Coco.ATG records them from the tokens), and the checks
+     report each message at the symbol or node it is about, where C#'s
+     errors.SemErr(msg) gives no position. Their messages lose C#'s
+     indentation, and the resolver warnings their "Warning: ", as
+     errors.Warning marks every warning.
+   - The traces ($ switches) go to Oberon.Log, as V2.2's do; C# writes
+     them to trace.txt (D4.6).
+   - Strings have no escapes until D5, so StrToGraph takes the
+     characters between the quotes as they are, and Escape, Unescape
+     and SetOption wait for D5. An empty string gives an eps graph,
+     where C#'s gives one with no left end. *)
 MODULE Tab;
 
-IMPORT CocoS, CharSet;
+IMPORT Texts, Oberon, CocoS, BitSet, CharSet;
 
 CONST
 	(* node types (Node.typ) *)
@@ -53,7 +65,14 @@ TYPE
 		name*: String;
 		graph*: Node;  (* nt: the production's graph *)
 		tokenKind*: INTEGER;  (* t: fixedToken, classToken, ... *)
-		line*: LONGINT;  (* where the symbol is declared *)
+		deletable*: BOOLEAN;  (* nt: it can derive the empty string *)
+		firstReady*: BOOLEAN;  (* nt: first is computed *)
+		first*: BitSet.Set;  (* nt: the terminals it can start with *)
+		follow*: BitSet.Set;  (* nt: the terminals that can follow it *)
+		nts*: BitSet.Set;  (* nt: the nonterminals whose followers are its followers too *)
+		line*: LONGINT;  (* where the symbol is declared; 0 for a nonterminal used before *)
+		col*: LONGINT;  (* the column there, from 1 *)
+		beg*: LONGINT;  (* the byte position there, from 0 *)
 		attrPos*: Position;  (* nt: its formal attributes, or NIL *)
 		semPos*: Position  (* pr: its action; nt: its local declarations *)
 	END;
@@ -68,16 +87,18 @@ TYPE
 		sym*: Symbol;  (* t, nt, wt: the symbol *)
 		val*: LONGINT;  (* chr: the character; clas: the class number *)
 		code*: INTEGER;  (* chr, clas: normalTrans or contextTrans *)
-		set*: CharSet.Set;  (* any, sync: the symbols it stands for *)
+		set*: BitSet.Set;  (* any, sync: the terminals it stands for *)
 		pos*: Position;  (* nt, t, wt: actual attributes; sem, rslv: the text *)
-		line*: LONGINT  (* where the node is in the grammar *)
+		line*: LONGINT;  (* where the node is in the grammar; 0 for a node made by Tab *)
+		col*: LONGINT;  (* the column there, from 1 *)
+		beg*: LONGINT  (* the byte position there, from 0 *)
 	END;
 
 	(* the start and end of a piece of graph *)
 	Graph* = POINTER TO GraphDesc;
 	GraphDesc* = RECORD
 		l*: Node;  (* left end *)
-		r*: Node  (* right end *)
+		r*: Node  (* right end: the list of nodes to link to what follows *)
 	END;
 
 	CharClass* = POINTER TO CharClassDesc;
@@ -109,6 +130,22 @@ TYPE
 		elem: CharClasses
 	END;
 
+	(* a token declared as a literal (C#'s literals Hashtable) *)
+	Literal = POINTER TO LiteralDesc;
+	LiteralDesc = RECORD
+		name: String;  (* the literal, in double quotes *)
+		sym: Symbol;
+		next: Literal
+	END;
+
+	(* NoCircularProductions: left --> right, with nothing else *)
+	CNode = POINTER TO CNodeDesc;
+	CNodeDesc = RECORD
+		left, right: Symbol;
+		at: Node;  (* where right is used in left's production *)
+		next: CNode
+	END;
+
 	Tab* = POINTER TO TabDesc;
 	TabDesc* = RECORD
 		errors*: CocoS.Errors;  (* where the checks report *)
@@ -118,11 +155,19 @@ TYPE
 		gramSy*: Symbol;  (* the start symbol *)
 		eofSy*: Symbol;
 		noSym*: Symbol;  (* stands for a symbol that is not one *)
+		allSyncSets*: BitSet.Set;  (* the union of the SYNC sets *)
 		terminals-: SymbolList;  (* terminal n is terminals.Get(n) *)
 		pragmas-: SymbolList;
 		nonterminals-: SymbolList;  (* nonterminal n is nonterminals.Get(n) *)
 		nodes-: NodeList;  (* node n is nodes.Get(n) *)
-		classes-: ClassList  (* class n is classes.Get(n) *)
+		classes-: ClassList;  (* class n is classes.Get(n) *)
+		literals: Literal;  (* in the order declared *)
+		lastLiteral: Literal;
+		dummyNode: Node;  (* node 0 *)
+		dummyName: INTEGER;  (* the next class "#A", "#B", ... *)
+		visited: BitSet.Set;  (* marks for graph walks *)
+		curSy: Symbol;  (* the symbol whose sets are being computed *)
+		w: Texts.Writer  (* traces *)
 	END;
 
 (* ---------- Lists ---------- *)
@@ -211,6 +256,121 @@ BEGIN
 	NEW(g); g.l := n; g.r := n; RETURN g
 END NewGraph;
 
+(* ---------- Trace output ---------- *)
+
+(* a line end in w, unless Oberon.Log is empty or ends in one: so that a
+   trace or message starts on a line of its own *)
+PROCEDURE BeginLine* (VAR w: Texts.Writer);
+	VAR r: Texts.Reader; ch: CHAR;
+BEGIN
+	IF Oberon.Log.len > 0 THEN
+		Texts.OpenReader(r, Oberon.Log, Oberon.Log.len - 1); Texts.Read(r, ch);
+		IF ch # 0DX THEN Texts.WriteLn(w) END
+	END
+END BeginLine;
+
+PROCEDURE Flush (tab: Tab);
+BEGIN Texts.Append(Oberon.Log, tab.w.buf)
+END Flush;
+
+PROCEDURE Spaces (VAR w: Texts.Writer; n: LONGINT);
+BEGIN
+	WHILE n > 0 DO Texts.Write(w, " "); DEC(n) END
+END Spaces;
+
+(* append s to d, cut to fit *)
+PROCEDURE Append (VAR d: ARRAY OF CHAR; s: ARRAY OF CHAR);
+	VAR i, j: LONGINT;
+BEGIN
+	i := 0; WHILE (i < LEN(d)) & (d[i] # 0X) DO INC(i) END;
+	j := 0;
+	WHILE (i < LEN(d) - 1) & (j < LEN(s)) & (s[j] # 0X) DO d[i] := s[j]; INC(i); INC(j) END;
+	IF i < LEN(d) THEN d[i] := 0X END
+END Append;
+
+PROCEDURE Length (s: ARRAY OF CHAR): LONGINT;
+	VAR i: LONGINT;
+BEGIN
+	i := 0; WHILE (i < LEN(s)) & (s[i] # 0X) DO INC(i) END;
+	RETURN i
+END Length;
+
+(* s left-justified in n columns, cut to n characters (C#'s Name is n = 12) *)
+PROCEDURE WriteName* (VAR w: Texts.Writer; s: ARRAY OF CHAR; n: LONGINT);
+	VAR i: LONGINT;
+BEGIN
+	i := 0;
+	WHILE (i < n) & (i < LEN(s)) & (s[i] # 0X) DO Texts.Write(w, s[i]); INC(i) END;
+	Spaces(w, n - i)
+END WriteName;
+
+(* s left-justified in at least n columns *)
+PROCEDURE WriteLeft (VAR w: Texts.Writer; s: ARRAY OF CHAR; n: LONGINT);
+BEGIN
+	Texts.WriteString(w, s); Spaces(w, n - Length(s))
+END WriteLeft;
+
+(* the number of p, "-" before it if up, right-justified in 5 columns (C#'s Ptr) *)
+PROCEDURE WritePtr (VAR w: Texts.Writer; p: Node; up: BOOLEAN);
+	VAR n, digits, x: LONGINT;
+BEGIN
+	IF p = NIL THEN n := 0 ELSE n := p.n END;
+	IF ~up THEN Texts.WriteInt(w, n, 5)
+	ELSE
+		digits := 1; x := n; WHILE x >= 10 DO x := x DIV 10; INC(digits) END;
+		Spaces(w, 5 - digits - 1); Texts.Write(w, "-"); Texts.WriteInt(w, n, 0)
+	END
+END WritePtr;
+
+(* pos.beg in 5 columns, or blanks (C#'s Pos) *)
+PROCEDURE WritePos (VAR w: Texts.Writer; pos: Position);
+BEGIN
+	IF pos = NIL THEN Spaces(w, 5) ELSE Texts.WriteInt(w, pos.beg, 5) END
+END WritePos;
+
+(* the node type in 4 columns (C#'s nTyp) *)
+PROCEDURE WriteTyp* (VAR w: Texts.Writer; typ: INTEGER);
+BEGIN
+	CASE typ OF
+	| t: Texts.WriteString(w, "t   ")
+	| pr: Texts.WriteString(w, "pr  ")
+	| nt: Texts.WriteString(w, "nt  ")
+	| clas: Texts.WriteString(w, "clas")
+	| chr: Texts.WriteString(w, "chr ")
+	| wt: Texts.WriteString(w, "wt  ")
+	| any: Texts.WriteString(w, "any ")
+	| eps: Texts.WriteString(w, "eps ")
+	| sync: Texts.WriteString(w, "sync")
+	| sem: Texts.WriteString(w, "sem ")
+	| alt: Texts.WriteString(w, "alt ")
+	| iter: Texts.WriteString(w, "iter")
+	| opt: Texts.WriteString(w, "opt ")
+	| rslv: Texts.WriteString(w, "rslv")
+	ELSE Texts.WriteString(w, "    ")
+	END
+END WriteTyp;
+
+(* the terminals in s, from column indent, in lines of less than 80 *)
+PROCEDURE (tab: Tab) PrintSet* (s: BitSet.Set; indent: LONGINT);
+	VAR col, len: LONGINT; i: INTEGER; sym: Symbol;
+BEGIN
+	col := indent;
+	FOR i := 0 TO tab.terminals.count - 1 DO
+		sym := tab.terminals.elem[i];
+		IF s.Get(sym.n) THEN
+			len := Length(sym.name^);
+			IF col + len >= 80 THEN
+				Texts.WriteLn(tab.w);
+				col := 1; WHILE col < indent DO Texts.Write(tab.w, " "); INC(col) END
+			END;
+			Texts.WriteString(tab.w, sym.name^); Texts.Write(tab.w, " ");
+			INC(col, len + 1)
+		END
+	END;
+	IF col = indent THEN Texts.WriteString(tab.w, "-- empty set --") END;
+	Texts.WriteLn(tab.w); Flush(tab)
+END PrintSet;
+
 (* ---------- Symbols ---------- *)
 
 (* a new symbol of type typ (t, nt or pr) *)
@@ -241,21 +401,82 @@ END FindSym;
 
 (* the token declared as the literal s, or NIL (C# tab.literals[s]) *)
 PROCEDURE (tab: Tab) FindLiteral* (s: ARRAY OF CHAR): Symbol;
-BEGIN RETURN NIL  (* D4.3 *)
+	VAR l: Literal;
+BEGIN
+	l := tab.literals; WHILE (l # NIL) & (l.name^ # s) DO l := l.next END;
+	IF l = NIL THEN RETURN NIL ELSE RETURN l.sym END
 END FindLiteral;
 
 (* record that the literal s is the token sym (C# tab.literals[s] = sym) *)
 PROCEDURE (tab: Tab) NewLiteral* (s: ARRAY OF CHAR; sym: Symbol);
-BEGIN  (* D4.3 *)
+	VAR l: Literal;
+BEGIN
+	l := tab.literals; WHILE (l # NIL) & (l.name^ # s) DO l := l.next END;
+	IF l # NIL THEN l.sym := sym
+	ELSE
+		NEW(l); l.name := CocoS.NewString(s); l.sym := sym; l.next := NIL;
+		IF tab.literals = NIL THEN tab.literals := l ELSE tab.lastLiteral.next := l END;
+		tab.lastLiteral := l
+	END
 END NewLiteral;
+
+(* the literal of token sym, or NIL (C# searches the literals for sym) *)
+PROCEDURE (tab: Tab) LiteralOf* (sym: Symbol): String;
+	VAR l: Literal;
+BEGIN
+	l := tab.literals; WHILE (l # NIL) & (l.sym # sym) DO l := l.next END;
+	IF l = NIL THEN RETURN NIL ELSE RETURN l.name END
+END LiteralOf;
 
 (* give the pragmas numbers after the terminals' *)
 PROCEDURE (tab: Tab) RenumberPragmas*;
-BEGIN  (* D4.3 *)
+	VAR i, n: INTEGER;
+BEGIN
+	n := tab.terminals.count;
+	FOR i := 0 TO tab.pragmas.count - 1 DO tab.pragmas.elem[i].n := n; INC(n) END
 END RenumberPragmas;
 
+PROCEDURE (tab: Tab) PrintSym (sym: Symbol);
+BEGIN
+	Texts.WriteInt(tab.w, sym.n, 3); Texts.Write(tab.w, " ");
+	WriteName(tab.w, sym.name^, 12); Spaces(tab.w, 2); Texts.Write(tab.w, " ");
+	WriteTyp(tab.w, sym.typ);
+	IF sym.attrPos = NIL THEN Texts.WriteString(tab.w, " false ") ELSE Texts.WriteString(tab.w, " true  ") END;
+	IF sym.typ = nt THEN
+		IF sym.graph = NIL THEN Texts.WriteInt(tab.w, 0, 5) ELSE Texts.WriteInt(tab.w, sym.graph.n, 5) END;
+		IF sym.deletable THEN Texts.WriteString(tab.w, " true  ") ELSE Texts.WriteString(tab.w, " false ") END
+	ELSE Spaces(tab.w, 12)
+	END;
+	Texts.WriteInt(tab.w, sym.line, 5); Texts.Write(tab.w, " ");
+	CASE sym.tokenKind OF
+	| fixedToken: Texts.WriteString(tab.w, "fixedToken")
+	| classToken: Texts.WriteString(tab.w, "classToken")
+	| litToken: Texts.WriteString(tab.w, "litToken")
+	| classLitToken: Texts.WriteString(tab.w, "classLitToken")
+	END;
+	Texts.WriteLn(tab.w)
+END PrintSym;
+
 PROCEDURE (tab: Tab) PrintSymbolTable*;
-BEGIN  (* D4.3 *)
+	VAR i: INTEGER; l: Literal;
+BEGIN
+	BeginLine(tab.w);
+	Texts.WriteString(tab.w, "Symbol Table:"); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "------------"); Texts.WriteLn(tab.w); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, " nr name          typ  hasAt graph  del    line tokenKind"); Texts.WriteLn(tab.w);
+	FOR i := 0 TO tab.terminals.count - 1 DO tab.PrintSym(tab.terminals.elem[i]) END;
+	FOR i := 0 TO tab.pragmas.count - 1 DO tab.PrintSym(tab.pragmas.elem[i]) END;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO tab.PrintSym(tab.nonterminals.elem[i]) END;
+	Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "Literal Tokens:"); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "--------------"); Texts.WriteLn(tab.w);
+	l := tab.literals;
+	WHILE l # NIL DO
+		Texts.Write(tab.w, "_"); Texts.WriteString(tab.w, l.sym.name^); Texts.WriteString(tab.w, " = ");
+		Texts.WriteString(tab.w, l.name^); Texts.Write(tab.w, "."); Texts.WriteLn(tab.w);
+		l := l.next
+	END;
+	Texts.WriteLn(tab.w); Flush(tab)
 END PrintSymbolTable;
 
 (* ---------- Nodes and graphs ---------- *)
@@ -269,63 +490,197 @@ BEGIN
 	RETURN n
 END NewNode;
 
+(* a new node of type typ with the body sub (alt, iter, opt) *)
+PROCEDURE (tab: Tab) NewNodeSub* (typ: INTEGER; sub: Node): Node;
+	VAR n: Node;
+BEGIN
+	n := tab.NewNode(typ, NIL, 0); n.sub := sub; RETURN n
+END NewNodeSub;
+
+(* a new node of type typ with the value val (chr, clas) *)
+PROCEDURE (tab: Tab) NewNodeVal* (typ: INTEGER; val, line: LONGINT): Node;
+	VAR n: Node;
+BEGIN
+	n := tab.NewNode(typ, NIL, line); n.val := val; RETURN n
+END NewNodeVal;
+
 (* make g the first alternative of a new alt node *)
 PROCEDURE (tab: Tab) MakeFirstAlt* (g: Graph);
-BEGIN  (* D4.3 *)
+BEGIN
+	g.l := tab.NewNodeSub(alt, g.l); g.l.line := g.l.sub.line;
+	g.l.col := g.l.sub.col; g.l.beg := g.l.sub.beg;
+	g.r.up := TRUE;
+	g.l.next := g.r;
+	g.r := g.l
 END MakeFirstAlt;
 
-(* add g2 to g as one more alternative *)
+(* add g2 to g as one more alternative; the result is in g *)
 PROCEDURE (tab: Tab) MakeAlternative* (g, g2: Graph);
-BEGIN  (* D4.3 *)
+	VAR p: Node;
+BEGIN
+	g2.l := tab.NewNodeSub(alt, g2.l); g2.l.line := g2.l.sub.line;
+	g2.l.col := g2.l.sub.col; g2.l.beg := g2.l.sub.beg;
+	g2.l.up := TRUE;
+	g2.r.up := TRUE;
+	p := g.l; WHILE p.down # NIL DO p := p.down END;
+	p.down := g2.l;
+	p := g.r; WHILE p.next # NIL DO p := p.next END;
+	p.next := g2.l;  (* append the alternative to g's end list *)
+	g2.l.next := g2.r  (* append g2's end list to g's *)
 END MakeAlternative;
 
-(* append g2 to g *)
+(* append g2 to g; the result is in g *)
 PROCEDURE (tab: Tab) MakeSequence* (g, g2: Graph);
-BEGIN  (* D4.3 *)
+	VAR p, q: Node;
+BEGIN
+	p := g.r.next; g.r.next := g2.l;  (* link the head node *)
+	WHILE p # NIL DO  (* link the substructure *)
+		q := p.next; p.next := g2.l;
+		p := q
+	END;
+	g.r := g2.r
 END MakeSequence;
 
 (* make g the body of an iteration *)
 PROCEDURE (tab: Tab) MakeIteration* (g: Graph);
-BEGIN  (* D4.3 *)
+	VAR p, q: Node;
+BEGIN
+	g.l := tab.NewNodeSub(iter, g.l);
+	g.r.up := TRUE;
+	p := g.r;
+	g.r := g.l;
+	WHILE p # NIL DO
+		q := p.next; p.next := g.l;
+		p := q
+	END
 END MakeIteration;
 
 (* make g the body of an option *)
 PROCEDURE (tab: Tab) MakeOption* (g: Graph);
-BEGIN  (* D4.3 *)
+BEGIN
+	g.l := tab.NewNodeSub(opt, g.l);
+	g.r.up := TRUE;
+	g.l.next := g.r;
+	g.r := g.l
 END MakeOption;
 
 (* end g's open ends *)
 PROCEDURE (tab: Tab) Finish* (g: Graph);
-BEGIN  (* D4.3 *)
-END Finish;
-
-(* the graph of chr nodes for the string s, quotes included *)
-PROCEDURE (tab: Tab) StrToGraph* (s: ARRAY OF CHAR): Graph;
+	VAR p, q: Node;
 BEGIN
-	RETURN NewGraph(tab.NewNode(eps, NIL, 0))  (* D4.3 *)
-END StrToGraph;
-
-(* mark the transitions in the graph from n as context transitions *)
-PROCEDURE (tab: Tab) SetContextTrans* (n: Node);
-BEGIN  (* D4.3 *)
-END SetContextTrans;
+	p := g.r;
+	WHILE p # NIL DO
+		q := p.next; p.next := NIL;
+		p := q
+	END
+END Finish;
 
 (* drop the nodes of the token declarations, which the DFA holds now *)
 PROCEDURE (tab: Tab) DeleteNodes*;
 BEGIN
-	tab.nodes := NewNodeList()  (* D4.3 keeps a dummy node 0 *)
+	tab.nodes := NewNodeList();
+	tab.dummyNode := tab.NewNode(eps, NIL, 0)
 END DeleteNodes;
 
+(* the graph of chr nodes for the string s, quotes included *)
+PROCEDURE (tab: Tab) StrToGraph* (s: ARRAY OF CHAR): Graph;
+	VAR g: Graph; p: Node; i, len: LONGINT;
+BEGIN
+	len := Length(s);
+	IF len <= 2 THEN RETURN NewGraph(tab.NewNode(eps, NIL, 0)) END;  (* "": reported by Coco.ATG *)
+	NEW(g); g.r := tab.dummyNode;
+	FOR i := 1 TO len - 2 DO
+		p := tab.NewNodeVal(chr, ORD(s[i]), 0);
+		g.r.next := p; g.r := p
+	END;
+	g.l := tab.dummyNode.next; tab.dummyNode.next := NIL;
+	RETURN g
+END StrToGraph;
+
+(* mark the transitions in the graph from p as context transitions *)
+PROCEDURE (tab: Tab) SetContextTrans* (p: Node);
+BEGIN
+	WHILE p # NIL DO
+		IF (p.typ = chr) OR (p.typ = clas) THEN p.code := contextTrans
+		ELSIF (p.typ = opt) OR (p.typ = iter) THEN tab.SetContextTrans(p.sub)
+		ELSIF p.typ = alt THEN tab.SetContextTrans(p.sub); tab.SetContextTrans(p.down)
+		END;
+		IF p.up THEN RETURN END;
+		p := p.next
+	END
+END SetContextTrans;
+
+(* ---------- Deletability ---------- *)
+
+PROCEDURE ^ DelSubGraph* (p: Node): BOOLEAN;
+
+(* whether p can derive the empty string *)
+PROCEDURE DelNode* (p: Node): BOOLEAN;
+BEGIN
+	IF p.typ = nt THEN RETURN p.sym.deletable
+	ELSIF p.typ = alt THEN RETURN DelSubGraph(p.sub) OR (p.down # NIL) & DelSubGraph(p.down)
+	ELSE
+		RETURN (p.typ = iter) OR (p.typ = opt) OR (p.typ = sem) OR (p.typ = eps)
+			OR (p.typ = rslv) OR (p.typ = sync)
+	END
+END DelNode;
+
+(* whether the graph from p can derive the empty string *)
+PROCEDURE DelGraph* (p: Node): BOOLEAN;
+BEGIN
+	RETURN (p = NIL) OR DelNode(p) & DelGraph(p.next)
+END DelGraph;
+
+(* the same, for the body of an alt, iter or opt, which ends at an up link *)
+PROCEDURE DelSubGraph* (p: Node): BOOLEAN;
+BEGIN
+	RETURN (p = NIL) OR DelNode(p) & (p.up OR DelSubGraph(p.next))
+END DelSubGraph;
+
 PROCEDURE (tab: Tab) PrintNodes*;
-BEGIN  (* D4.3 *)
+	VAR i: INTEGER; p: Node; c: CharClass;
+BEGIN
+	BeginLine(tab.w);
+	Texts.WriteString(tab.w, "Graph nodes:"); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "----------------------------------------------------"); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "   n type name          next  down   sub   pos  line"); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "                               val  code"); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "----------------------------------------------------"); Texts.WriteLn(tab.w);
+	FOR i := 0 TO tab.nodes.count - 1 DO
+		p := tab.nodes.elem[i];
+		Texts.WriteInt(tab.w, p.n, 4); Texts.Write(tab.w, " "); WriteTyp(tab.w, p.typ); Texts.Write(tab.w, " ");
+		IF p.sym # NIL THEN WriteName(tab.w, p.sym.name^, 12); Texts.Write(tab.w, " ")
+		ELSIF p.typ = clas THEN
+			c := tab.classes.Get(p.val); WriteName(tab.w, c.name^, 12); Texts.Write(tab.w, " ")
+		ELSE Spaces(tab.w, 13)
+		END;
+		WritePtr(tab.w, p.next, p.up); Texts.Write(tab.w, " ");
+		CASE p.typ OF
+		| t, nt, wt: Spaces(tab.w, 13); WritePos(tab.w, p.pos)
+		| chr: Texts.WriteInt(tab.w, p.val, 5); Texts.Write(tab.w, " "); Texts.WriteInt(tab.w, p.code, 5); Spaces(tab.w, 7)
+		| clas: Spaces(tab.w, 6); Texts.WriteInt(tab.w, p.code, 5); Spaces(tab.w, 7)
+		| alt, iter, opt: WritePtr(tab.w, p.down, FALSE); Texts.Write(tab.w, " "); WritePtr(tab.w, p.sub, FALSE); Spaces(tab.w, 7)
+		| sem: Spaces(tab.w, 13); WritePos(tab.w, p.pos)
+		| eps, any, sync: Spaces(tab.w, 18)
+		ELSE
+		END;
+		Texts.WriteInt(tab.w, p.line, 5); Texts.WriteLn(tab.w)
+	END;
+	Texts.WriteLn(tab.w); Flush(tab)
 END PrintNodes;
 
 (* ---------- Character classes ---------- *)
 
+(* a new class; the name "#" becomes "#A", "#B", ... *)
 PROCEDURE (tab: Tab) NewCharClass* (name: ARRAY OF CHAR; s: CharSet.Set): CharClass;
 	VAR c: CharClass;
 BEGIN
-	NEW(c); c.name := CocoS.NewString(name); c.set := s;
+	NEW(c);
+	IF name = "#" THEN
+		c.name := CocoS.NewString("#?"); c.name[1] := CHR(tab.dummyName); INC(tab.dummyName)
+	ELSE c.name := CocoS.NewString(name)
+	END;
+	c.set := s;
 	c.n := tab.classes.count; tab.classes.Add(c);
 	RETURN c
 END NewCharClass;
@@ -339,41 +694,731 @@ BEGIN
 	RETURN NIL
 END FindCharClass;
 
-(* ---------- Sets and checks ---------- *)
+(* the class whose set equals s, or NIL (C#'s FindCharClass(CharSet)) *)
+PROCEDURE (tab: Tab) FindCharClassSet* (s: CharSet.Set): CharClass;
+	VAR i: INTEGER;
+BEGIN
+	FOR i := 0 TO tab.classes.count - 1 DO
+		IF s.Equals(tab.classes.elem[i].set) THEN RETURN tab.classes.elem[i] END
+	END;
+	RETURN NIL
+END FindCharClassSet;
 
-(* give the ANY nodes their sets *)
+PROCEDURE (tab: Tab) CharClassSet* (i: LONGINT): CharSet.Set;
+	VAR c: CharClass;
+BEGIN
+	c := tab.classes.Get(i); RETURN c.set
+END CharClassSet;
+
+(* ch as a number, or in quotes if it is printable (C#'s Ch) *)
+PROCEDURE WriteCh (VAR w: Texts.Writer; ch: LONGINT);
+BEGIN
+	IF (ch < ORD(" ")) OR (ch >= 127) OR (ch = ORD("'")) OR (ch = ORD("\")) THEN Texts.WriteInt(w, ch, 0)
+	ELSE Texts.Write(w, "'"); Texts.Write(w, CHR(ch)); Texts.Write(w, "'")
+	END
+END WriteCh;
+
+PROCEDURE (tab: Tab) WriteCharClasses*;
+	VAR i: INTEGER; c: CharClass; r: CharSet.Range;
+BEGIN
+	BeginLine(tab.w);
+	FOR i := 0 TO tab.classes.count - 1 DO
+		c := tab.classes.elem[i];
+		WriteLeft(tab.w, c.name^, 10); Texts.WriteString(tab.w, ": ");
+		r := c.set.head;
+		WHILE r # NIL DO
+			WriteCh(tab.w, r.from);
+			IF r.from < r.to THEN Texts.WriteString(tab.w, ".."); WriteCh(tab.w, r.to) END;
+			Texts.Write(tab.w, " ");
+			r := r.next
+		END;
+		Texts.WriteLn(tab.w)
+	END;
+	Texts.WriteLn(tab.w); Flush(tab)
+END WriteCharClasses;
+
+(* ---------- Symbol sets ---------- *)
+
+(* the first set of the graph from p; mark holds the nodes seen *)
+PROCEDURE (tab: Tab) First0 (p: Node; mark: BitSet.Set): BitSet.Set;
+	VAR fs: BitSet.Set;
+BEGIN
+	fs := BitSet.New(tab.terminals.count);
+	WHILE (p # NIL) & ~mark.Get(p.n) DO
+		mark.Set(p.n, TRUE);
+		CASE p.typ OF
+		| nt:
+			IF p.sym.firstReady THEN fs.Or(p.sym.first)
+			ELSE fs.Or(tab.First0(p.sym.graph, mark))
+			END
+		| t, wt: fs.Set(p.sym.n, TRUE)
+		| any: fs.Or(p.set)
+		| alt: fs.Or(tab.First0(p.sub, mark)); fs.Or(tab.First0(p.down, mark))
+		| iter, opt: fs.Or(tab.First0(p.sub, mark))
+		ELSE
+		END;
+		IF ~DelNode(p) THEN RETURN fs END;
+		p := p.next
+	END;
+	RETURN fs
+END First0;
+
+(* the terminals the graph from p can start with *)
+PROCEDURE (tab: Tab) First* (p: Node): BitSet.Set;
+	VAR fs: BitSet.Set;
+BEGIN
+	fs := tab.First0(p, BitSet.New(tab.nodes.count));
+	IF tab.ddt[3] THEN
+		BeginLine(tab.w); Texts.WriteLn(tab.w);
+		IF p # NIL THEN Texts.WriteString(tab.w, "First: node = "); Texts.WriteInt(tab.w, p.n, 0)
+		ELSE Texts.WriteString(tab.w, "First: node = null")
+		END;
+		Texts.WriteLn(tab.w);
+		tab.PrintSet(fs, 0)
+	END;
+	RETURN fs
+END First;
+
+PROCEDURE (tab: Tab) CompFirstSets;
+	VAR i: INTEGER; sym: Symbol;
+BEGIN
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		sym.first := BitSet.New(tab.terminals.count); sym.firstReady := FALSE
+	END;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		sym.first := tab.First(sym.graph); sym.firstReady := TRUE
+	END
+END CompFirstSets;
+
+PROCEDURE (tab: Tab) CompFollow (p: Node);
+	VAR s: BitSet.Set;
+BEGIN
+	WHILE (p # NIL) & ~tab.visited.Get(p.n) DO
+		tab.visited.Set(p.n, TRUE);
+		IF p.typ = nt THEN
+			s := tab.First(p.next);
+			p.sym.follow.Or(s);
+			IF DelGraph(p.next) THEN p.sym.nts.Set(tab.curSy.n, TRUE) END
+		ELSIF (p.typ = opt) OR (p.typ = iter) THEN tab.CompFollow(p.sub)
+		ELSIF p.typ = alt THEN tab.CompFollow(p.sub); tab.CompFollow(p.down)
+		END;
+		p := p.next
+	END
+END CompFollow;
+
+PROCEDURE (tab: Tab) Complete (sym: Symbol);
+	VAR i: INTEGER; s: Symbol;
+BEGIN
+	IF ~tab.visited.Get(sym.n) THEN
+		tab.visited.Set(sym.n, TRUE);
+		FOR i := 0 TO tab.nonterminals.count - 1 DO
+			s := tab.nonterminals.elem[i];
+			IF sym.nts.Get(s.n) THEN
+				tab.Complete(s);
+				sym.follow.Or(s.follow);
+				IF sym = tab.curSy THEN sym.nts.Set(s.n, FALSE) END
+			END
+		END
+	END
+END Complete;
+
+PROCEDURE (tab: Tab) CompFollowSets;
+	VAR i: INTEGER; sym: Symbol;
+BEGIN
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		sym.follow := BitSet.New(tab.terminals.count);
+		sym.nts := BitSet.New(tab.nonterminals.count)
+	END;
+	tab.gramSy.follow.Set(tab.eofSy.n, TRUE);
+	tab.visited := BitSet.New(tab.nodes.count);
+	FOR i := 0 TO tab.nonterminals.count - 1 DO  (* the direct successors of the nonterminals *)
+		sym := tab.nonterminals.elem[i];
+		tab.curSy := sym; tab.CompFollow(sym.graph)
+	END;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO  (* add the indirect successors *)
+		sym := tab.nonterminals.elem[i];
+		tab.visited := BitSet.New(tab.nonterminals.count);
+		tab.curSy := sym; tab.Complete(sym)
+	END
+END CompFollowSets;
+
+(* the ANY node the graph from p can start with, or NIL *)
+PROCEDURE LeadingAny (p: Node): Node;
+	VAR a: Node;
+BEGIN
+	IF p = NIL THEN RETURN NIL END;
+	a := NIL;
+	IF p.typ = any THEN a := p
+	ELSIF p.typ = alt THEN
+		a := LeadingAny(p.sub);
+		IF a = NIL THEN a := LeadingAny(p.down) END
+	ELSIF (p.typ = opt) OR (p.typ = iter) THEN a := LeadingAny(p.sub)
+	END;
+	IF (a = NIL) & DelNode(p) & ~p.up THEN a := LeadingAny(p.next) END;
+	RETURN a
+END LeadingAny;
+
+(* take out of the ANY sets the terminals that other paths start with *)
+PROCEDURE (tab: Tab) FindAS (p: Node);
+	VAR a, q: Node; s1, s: BitSet.Set;
+BEGIN
+	WHILE p # NIL DO
+		IF (p.typ = opt) OR (p.typ = iter) THEN
+			tab.FindAS(p.sub);
+			a := LeadingAny(p.sub);
+			IF a # NIL THEN a.set.Subtract(tab.First(p.next)) END
+		ELSIF p.typ = alt THEN
+			s1 := BitSet.New(tab.terminals.count);
+			q := p;
+			WHILE q # NIL DO
+				tab.FindAS(q.sub);
+				a := LeadingAny(q.sub);
+				IF a # NIL THEN
+					s := tab.First(q.down); s.Or(s1); a.set.Subtract(s)
+				ELSE s1.Or(tab.First(q.sub))
+				END;
+				q := q.down
+			END
+		END;
+		(* Take the terminals before ANY that may be left out from its set:
+		   a and b in [a] ANY, {a|b} ANY, [a][b] ANY, (a|) ANY, or
+		   A = [a]. A ANY *)
+		IF DelNode(p) THEN
+			a := LeadingAny(p.next);
+			IF a # NIL THEN
+				IF p.typ = nt THEN q := p.sym.graph ELSE q := p.sub END;
+				a.set.Subtract(tab.First(q))
+			END
+		END;
+		IF p.up THEN RETURN END;
+		p := p.next
+	END
+END FindAS;
+
+PROCEDURE (tab: Tab) CompAnySets;
+	VAR i: INTEGER;
+BEGIN
+	FOR i := 0 TO tab.nonterminals.count - 1 DO tab.FindAS(tab.nonterminals.elem[i].graph) END
+END CompAnySets;
+
+(* the terminals that can come at p, in a production of curSy *)
+PROCEDURE (tab: Tab) Expected* (p: Node; curSy: Symbol): BitSet.Set;
+	VAR s: BitSet.Set;
+BEGIN
+	s := tab.First(p);
+	IF DelGraph(p) THEN s.Or(curSy.follow) END;
+	RETURN s
+END Expected;
+
+(* the same, but empty at a resolver; for the LL(1) checks *)
+PROCEDURE (tab: Tab) Expected0* (p: Node; curSy: Symbol): BitSet.Set;
+BEGIN
+	IF p.typ = rslv THEN RETURN BitSet.New(tab.terminals.count)
+	ELSE RETURN tab.Expected(p, curSy)
+	END
+END Expected0;
+
+PROCEDURE (tab: Tab) CompSync (p: Node);
+	VAR s: BitSet.Set;
+BEGIN
+	WHILE (p # NIL) & ~tab.visited.Get(p.n) DO
+		tab.visited.Set(p.n, TRUE);
+		IF p.typ = sync THEN
+			s := tab.Expected(p.next, tab.curSy);
+			s.Set(tab.eofSy.n, TRUE);
+			tab.allSyncSets.Or(s);
+			p.set := s
+		ELSIF p.typ = alt THEN tab.CompSync(p.sub); tab.CompSync(p.down)
+		ELSIF (p.typ = opt) OR (p.typ = iter) THEN tab.CompSync(p.sub)
+		END;
+		p := p.next
+	END
+END CompSync;
+
+PROCEDURE (tab: Tab) CompSyncSets;
+	VAR i: INTEGER;
+BEGIN
+	tab.allSyncSets := BitSet.New(tab.terminals.count);
+	tab.allSyncSets.Set(tab.eofSy.n, TRUE);
+	tab.visited := BitSet.New(tab.nodes.count);
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		tab.curSy := tab.nonterminals.elem[i]; tab.CompSync(tab.curSy.graph)
+	END
+END CompSyncSets;
+
+(* give the ANY nodes every terminal but EOF *)
 PROCEDURE (tab: Tab) SetupAnys*;
-BEGIN  (* D4.3 *)
+	VAR i: INTEGER; p: Node;
+BEGIN
+	FOR i := 0 TO tab.nodes.count - 1 DO
+		p := tab.nodes.elem[i];
+		IF p.typ = any THEN
+			p.set := BitSet.New(tab.terminals.count); p.set.Fill;
+			p.set.Set(tab.eofSy.n, FALSE)
+		END
+	END
 END SetupAnys;
+
+PROCEDURE (tab: Tab) CompDeletableSymbols*;
+	VAR i: INTEGER; sym: Symbol; changed: BOOLEAN; s: ARRAY 256 OF CHAR;
+BEGIN
+	REPEAT
+		changed := FALSE;
+		FOR i := 0 TO tab.nonterminals.count - 1 DO
+			sym := tab.nonterminals.elem[i];
+			IF ~sym.deletable & (sym.graph # NIL) & DelGraph(sym.graph) THEN
+				sym.deletable := TRUE; changed := TRUE
+			END
+		END
+	UNTIL ~changed;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		IF sym.deletable THEN
+			COPY(sym.name^, s); Append(s, " deletable");
+			tab.errors.Warning(sym.line, sym.col, sym.beg, s)
+		END
+	END
+END CompDeletableSymbols;
 
 (* the first, follow, ANY and SYNC sets *)
 PROCEDURE (tab: Tab) CompSymbolSets*;
-BEGIN  (* D4.3 *)
+	VAR i: INTEGER; sym: Symbol; p: Node;
+BEGIN
+	tab.CompDeletableSymbols;
+	tab.CompFirstSets;
+	tab.CompAnySets;
+	tab.CompFollowSets;
+	tab.CompSyncSets;
+	IF tab.ddt[1] THEN
+		BeginLine(tab.w); Texts.WriteLn(tab.w);
+		Texts.WriteString(tab.w, "First & follow symbols:"); Texts.WriteLn(tab.w);
+		Texts.WriteString(tab.w, "----------------------"); Texts.WriteLn(tab.w); Texts.WriteLn(tab.w);
+		FOR i := 0 TO tab.nonterminals.count - 1 DO
+			sym := tab.nonterminals.elem[i];
+			Texts.WriteString(tab.w, sym.name^); Texts.WriteLn(tab.w);
+			Texts.WriteString(tab.w, "first:   "); tab.PrintSet(sym.first, 10);
+			Texts.WriteString(tab.w, "follow:  "); tab.PrintSet(sym.follow, 10);
+			Texts.WriteLn(tab.w)
+		END;
+		Flush(tab)
+	END;
+	IF tab.ddt[4] THEN
+		BeginLine(tab.w); Texts.WriteLn(tab.w);
+		Texts.WriteString(tab.w, "ANY and SYNC sets:"); Texts.WriteLn(tab.w);
+		Texts.WriteString(tab.w, "-----------------"); Texts.WriteLn(tab.w);
+		FOR i := 0 TO tab.nodes.count - 1 DO
+			p := tab.nodes.elem[i];
+			IF (p.typ = any) OR (p.typ = sync) THEN
+				Texts.WriteInt(tab.w, p.n, 4); Texts.Write(tab.w, " ");
+				WriteTyp(tab.w, p.typ); Texts.WriteString(tab.w, ": ");
+				tab.PrintSet(p.set, 11)
+			END
+		END;
+		Flush(tab)
+	END
 END CompSymbolSets;
 
-PROCEDURE (tab: Tab) XRef*;
-BEGIN  (* D4.3 *)
-END XRef;
+(* ---------- Grammar checks ---------- *)
 
-(* the grammar checks; FALSE in the stand-in, which makes none *)
+(* an error about sym, at its declaration *)
+PROCEDURE (tab: Tab) SymErr (sym: Symbol; s1, s2, s3: ARRAY OF CHAR);
+	VAR s: ARRAY 256 OF CHAR;
+BEGIN
+	COPY(s1, s); Append(s, s2); Append(s, s3);
+	tab.errors.Error(sym.line, sym.col, sym.beg, s)
+END SymErr;
+
+(* the nodes of the nonterminals that the graph from p can derive alone,
+   with nothing else, added to singles *)
+PROCEDURE GetSingles (p: Node; singles: NodeList);
+BEGIN
+	IF p = NIL THEN RETURN END;  (* end of graph *)
+	IF p.typ = nt THEN
+		IF p.up OR DelGraph(p.next) THEN singles.Add(p) END
+	ELSIF (p.typ = alt) OR (p.typ = iter) OR (p.typ = opt) THEN
+		IF p.up OR DelGraph(p.next) THEN
+			GetSingles(p.sub, singles);
+			IF p.typ = alt THEN GetSingles(p.down, singles) END
+		END
+	END;
+	IF ~p.up & DelNode(p) THEN GetSingles(p.next, singles) END
+END GetSingles;
+
+PROCEDURE (tab: Tab) NoCircularProductions* (): BOOLEAN;
+	VAR ok, changed, onLeftSide, onRightSide: BOOLEAN; i, j: INTEGER;
+		sym: Symbol; singles: NodeList; list, last, n, m, prev, c: CNode;
+		msg: ARRAY 256 OF CHAR;
+BEGIN
+	list := NIL; last := NIL;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		singles := NewNodeList();
+		GetSingles(sym.graph, singles);  (* the nonterminals s such that sym --> s *)
+		FOR j := 0 TO singles.count - 1 DO
+			NEW(c); c.left := sym; c.at := singles.elem[j]; c.right := c.at.sym; c.next := NIL;
+			IF list = NIL THEN list := c ELSE last.next := c END;
+			last := c
+		END
+	END;
+	REPEAT  (* drop the pairs that are not in a cycle *)
+		changed := FALSE;
+		prev := NIL; n := list;
+		WHILE n # NIL DO
+			onLeftSide := FALSE; onRightSide := FALSE;
+			m := list;
+			WHILE m # NIL DO
+				IF n.left = m.right THEN onRightSide := TRUE END;
+				IF n.right = m.left THEN onLeftSide := TRUE END;
+				m := m.next
+			END;
+			IF ~onLeftSide OR ~onRightSide THEN
+				IF prev = NIL THEN list := n.next ELSE prev.next := n.next END;
+				changed := TRUE
+			ELSE prev := n
+			END;
+			n := n.next
+		END
+	UNTIL ~changed;
+	ok := TRUE;
+	n := list;
+	WHILE n # NIL DO
+		ok := FALSE;
+		COPY(n.left.name^, msg); Append(msg, " --> "); Append(msg, n.right.name^);
+		tab.errors.Error(n.at.line, n.at.col, n.at.beg, msg);
+		n := n.next
+	END;
+	RETURN ok
+END NoCircularProductions;
+
+(* an LL(1) warning about the node at, in curSy's production *)
+PROCEDURE (tab: Tab) LL1Error (cond: INTEGER; sym: Symbol; at: Node);
+	VAR s: ARRAY 256 OF CHAR;
+BEGIN
+	s := "LL1 warning in "; Append(s, tab.curSy.name^); Append(s, ": ");
+	IF sym # NIL THEN Append(s, sym.name^); Append(s, " is ") END;
+	CASE cond OF
+	| 1: Append(s, "start of several alternatives")
+	| 2: Append(s, "start & successor of deletable structure")
+	| 3: Append(s, "an ANY node that matches no symbol")
+	| 4: Append(s, "contents of [...] or {...} must not be deletable")
+	END;
+	tab.errors.Warning(at.line, at.col, at.beg, s)
+END LL1Error;
+
+PROCEDURE (tab: Tab) CheckOverlap (s1, s2: BitSet.Set; cond: INTEGER; at: Node);
+	VAR i: INTEGER; sym: Symbol;
+BEGIN
+	FOR i := 0 TO tab.terminals.count - 1 DO
+		sym := tab.terminals.elem[i];
+		IF s1.Get(sym.n) & s2.Get(sym.n) THEN tab.LL1Error(cond, sym, at) END
+	END
+END CheckOverlap;
+
+PROCEDURE (tab: Tab) CheckAlts (p: Node);
+	VAR s1, s2: BitSet.Set; q: Node;
+BEGIN
+	WHILE p # NIL DO
+		IF p.typ = alt THEN
+			q := p;
+			s1 := BitSet.New(tab.terminals.count);
+			WHILE q # NIL DO  (* each alternative *)
+				s2 := tab.Expected0(q.sub, tab.curSy);
+				tab.CheckOverlap(s1, s2, 1, q);
+				s1.Or(s2);
+				tab.CheckAlts(q.sub);
+				q := q.down
+			END
+		ELSIF (p.typ = opt) OR (p.typ = iter) THEN
+			IF DelSubGraph(p.sub) THEN tab.LL1Error(4, NIL, p)  (* e.g. [[...]] *)
+			ELSE
+				s1 := tab.Expected0(p.sub, tab.curSy);
+				s2 := tab.Expected(p.next, tab.curSy);
+				tab.CheckOverlap(s1, s2, 2, p)
+			END;
+			tab.CheckAlts(p.sub)
+		ELSIF p.typ = any THEN
+			IF p.set.Elements() = 0 THEN tab.LL1Error(3, NIL, p) END
+			(* e.g. {ANY} ANY or [ANY] ANY or ( ANY | ANY ) *)
+		END;
+		IF p.up THEN RETURN END;
+		p := p.next
+	END
+END CheckAlts;
+
+PROCEDURE (tab: Tab) CheckLL1*;
+	VAR i: INTEGER;
+BEGIN
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		tab.curSy := tab.nonterminals.elem[i]; tab.CheckAlts(tab.curSy.graph)
+	END
+END CheckLL1;
+
+PROCEDURE (tab: Tab) ResErr (p: Node; msg: ARRAY OF CHAR);
+BEGIN
+	tab.errors.Warning(p.line, p.pos.col, p.pos.beg, msg)
+END ResErr;
+
+PROCEDURE (tab: Tab) CheckRes (p: Node; rslvAllowed: BOOLEAN);
+	VAR expected, soFar, fs, fsNext: BitSet.Set; q: Node;
+BEGIN
+	WHILE p # NIL DO
+		CASE p.typ OF
+		| alt:
+			expected := BitSet.New(tab.terminals.count);
+			q := p; WHILE q # NIL DO expected.Or(tab.Expected0(q.sub, tab.curSy)); q := q.down END;
+			soFar := BitSet.New(tab.terminals.count);
+			q := p;
+			WHILE q # NIL DO
+				IF q.sub.typ = rslv THEN
+					fs := tab.Expected(q.sub.next, tab.curSy);
+					IF fs.Intersects(soFar) THEN
+						tab.ResErr(q.sub, "Resolver will never be evaluated. Place it at previous conflicting alternative.")
+					END;
+					IF ~fs.Intersects(expected) THEN
+						tab.ResErr(q.sub, "Misplaced resolver: no LL(1) conflict.")
+					END
+				ELSE soFar.Or(tab.Expected(q.sub, tab.curSy))
+				END;
+				tab.CheckRes(q.sub, TRUE);
+				q := q.down
+			END
+		| iter, opt:
+			IF p.sub.typ = rslv THEN
+				fs := tab.First(p.sub.next);
+				fsNext := tab.Expected(p.next, tab.curSy);
+				IF ~fs.Intersects(fsNext) THEN
+					tab.ResErr(p.sub, "Misplaced resolver: no LL(1) conflict.")
+				END
+			END;
+			tab.CheckRes(p.sub, TRUE)
+		| rslv:
+			IF ~rslvAllowed THEN tab.ResErr(p, "Misplaced resolver: no alternative.") END
+		ELSE
+		END;
+		IF p.up THEN RETURN END;
+		p := p.next;
+		rslvAllowed := FALSE
+	END
+END CheckRes;
+
+PROCEDURE (tab: Tab) CheckResolvers*;
+	VAR i: INTEGER;
+BEGIN
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		tab.curSy := tab.nonterminals.elem[i]; tab.CheckRes(tab.curSy.graph, FALSE)
+	END
+END CheckResolvers;
+
+(* whether every nonterminal has a production *)
+PROCEDURE (tab: Tab) NtsComplete* (): BOOLEAN;
+	VAR i, j: INTEGER; sym: Symbol; p: Node; complete: BOOLEAN; s: ARRAY 256 OF CHAR;
+BEGIN
+	complete := TRUE;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		IF sym.graph = NIL THEN
+			complete := FALSE;
+			j := 0;  (* the first use of sym, if any: it has no declaration *)
+			WHILE (j < tab.nodes.count) & ((tab.nodes.elem[j].typ # nt) OR (tab.nodes.elem[j].sym # sym)) DO INC(j) END;
+			IF j < tab.nodes.count THEN
+				p := tab.nodes.elem[j];
+				s := "No production for "; Append(s, sym.name^);
+				tab.errors.Error(p.line, p.col, p.beg, s)
+			ELSE tab.SymErr(sym, "No production for ", sym.name^, "")
+			END
+		END
+	END;
+	RETURN complete
+END NtsComplete;
+
+PROCEDURE (tab: Tab) MarkReachedNts (p: Node);
+BEGIN
+	WHILE p # NIL DO
+		IF (p.typ = nt) & ~tab.visited.Get(p.sym.n) THEN  (* a new nonterminal reached *)
+			tab.visited.Set(p.sym.n, TRUE);
+			tab.MarkReachedNts(p.sym.graph)
+		ELSIF (p.typ = alt) OR (p.typ = iter) OR (p.typ = opt) THEN
+			tab.MarkReachedNts(p.sub);
+			IF p.typ = alt THEN tab.MarkReachedNts(p.down) END
+		END;
+		IF p.up THEN RETURN END;
+		p := p.next
+	END
+END MarkReachedNts;
+
+(* whether the start symbol reaches every nonterminal *)
+PROCEDURE (tab: Tab) AllNtReached* (): BOOLEAN;
+	VAR i: INTEGER; sym: Symbol; ok: BOOLEAN; s: ARRAY 256 OF CHAR;
+BEGIN
+	ok := TRUE;
+	tab.visited := BitSet.New(tab.nonterminals.count);
+	tab.visited.Set(tab.gramSy.n, TRUE);
+	tab.MarkReachedNts(tab.gramSy.graph);
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		IF ~tab.visited.Get(sym.n) THEN
+			ok := FALSE; COPY(sym.name^, s); Append(s, " cannot be reached");
+			tab.errors.Warning(sym.line, sym.col, sym.beg, s)
+		END
+	END;
+	RETURN ok
+END AllNtReached;
+
+(* whether the graph from p derives terminals, given those marked that do *)
+PROCEDURE IsTerm (p: Node; mark: BitSet.Set): BOOLEAN;
+BEGIN
+	WHILE p # NIL DO
+		IF (p.typ = nt) & ~mark.Get(p.sym.n) THEN RETURN FALSE END;
+		IF (p.typ = alt) & ~IsTerm(p.sub, mark) & ((p.down = NIL) OR ~IsTerm(p.down, mark)) THEN
+			RETURN FALSE
+		END;
+		IF p.up THEN RETURN TRUE END;
+		p := p.next
+	END;
+	RETURN TRUE
+END IsTerm;
+
+(* whether every nonterminal derives a string of terminals *)
+PROCEDURE (tab: Tab) AllNtToTerm* (): BOOLEAN;
+	VAR i: INTEGER; sym: Symbol; changed, ok: BOOLEAN; mark: BitSet.Set;
+BEGIN
+	ok := TRUE;
+	mark := BitSet.New(tab.nonterminals.count);  (* the nonterminals that derive terminals *)
+	REPEAT
+		changed := FALSE;
+		FOR i := 0 TO tab.nonterminals.count - 1 DO
+			sym := tab.nonterminals.elem[i];
+			IF ~mark.Get(sym.n) & IsTerm(sym.graph, mark) THEN
+				mark.Set(sym.n, TRUE); changed := TRUE
+			END
+		END
+	UNTIL ~changed;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		sym := tab.nonterminals.elem[i];
+		IF ~mark.Get(sym.n) THEN
+			ok := FALSE; tab.SymErr(sym, "", sym.name^, " cannot be derived to terminals")
+		END
+	END;
+	RETURN ok
+END AllNtToTerm;
+
+(* the checks, which report to errors; then, if they pass, the resolver
+   and LL(1) checks, which give warnings *)
 PROCEDURE (tab: Tab) GrammarOk* (): BOOLEAN;
-BEGIN RETURN FALSE  (* D4.3 *)
+	VAR ok: BOOLEAN;
+BEGIN
+	ok := tab.NtsComplete() & tab.AllNtReached() & tab.NoCircularProductions() & tab.AllNtToTerm();
+	IF ok THEN tab.CheckResolvers; tab.CheckLL1 END;
+	RETURN ok
 END GrammarOk;
+
+(* ---------- Cross reference list ---------- *)
+
+TYPE
+	Lines = POINTER TO ARRAY OF LONGINT;
+	XRefEntry = POINTER TO XRefEntryDesc;
+	XRefEntryDesc = RECORD
+		sym: Symbol;
+		lines: Lines;  (* declared: -line; used: line *)
+		n: INTEGER;
+		next: XRefEntry  (* in the order of the names *)
+	END;
+
+PROCEDURE AddLine (e: XRefEntry; line: LONGINT);
+	VAR new: Lines; i: INTEGER;
+BEGIN
+	IF e.n = LEN(e.lines^) THEN
+		NEW(new, 2 * LEN(e.lines^));
+		FOR i := 0 TO e.n - 1 DO new[i] := e.lines[i] END;
+		e.lines := new
+	END;
+	e.lines[e.n] := line; INC(e.n)
+END AddLine;
+
+(* the symbols with the lines where they are declared and used, in the
+   order of their names *)
+PROCEDURE (tab: Tab) XRef*;
+	VAR tEntries, ntEntries: POINTER TO ARRAY OF XRefEntry; list, e, prev, q: XRefEntry;
+		i: INTEGER; col: LONGINT; p: Node;
+
+	PROCEDURE Entry (sym: Symbol): XRefEntry;
+		VAR e: XRefEntry;
+	BEGIN
+		IF sym.typ = nt THEN e := ntEntries[sym.n] ELSE e := tEntries[sym.n] END;
+		IF e = NIL THEN
+			NEW(e); e.sym := sym; NEW(e.lines, 8); e.n := 0; e.next := NIL;
+			IF sym.typ = nt THEN ntEntries[sym.n] := e ELSE tEntries[sym.n] := e END;
+			(* into list, by name *)
+			prev := NIL; q := list;
+			WHILE (q # NIL) & (q.sym.name^ < sym.name^) DO prev := q; q := q.next END;
+			e.next := q;
+			IF prev = NIL THEN list := e ELSE prev.next := e END
+		END;
+		RETURN e
+	END Entry;
+
+BEGIN
+	NEW(tEntries, tab.terminals.count + 1); NEW(ntEntries, tab.nonterminals.count + 1);
+	FOR i := 0 TO SHORT(LEN(tEntries^)) - 1 DO tEntries[i] := NIL END;
+	FOR i := 0 TO SHORT(LEN(ntEntries^)) - 1 DO ntEntries[i] := NIL END;
+	list := NIL;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO  (* the lines where they are declared *)
+		e := Entry(tab.nonterminals.elem[i]); AddLine(e, -e.sym.line)
+	END;
+	FOR i := 0 TO tab.nodes.count - 1 DO  (* the lines where they are used *)
+		p := tab.nodes.elem[i];
+		IF (p.typ = t) OR (p.typ = wt) OR (p.typ = nt) THEN AddLine(Entry(p.sym), p.line) END
+	END;
+	BeginLine(tab.w); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "Cross reference list:"); Texts.WriteLn(tab.w);
+	Texts.WriteString(tab.w, "--------------------"); Texts.WriteLn(tab.w); Texts.WriteLn(tab.w);
+	e := list;
+	WHILE e # NIL DO
+		Spaces(tab.w, 2); WriteName(tab.w, e.sym.name^, 12);
+		col := 14;
+		FOR i := 0 TO e.n - 1 DO
+			IF col + 5 > 80 THEN
+				Texts.WriteLn(tab.w);
+				col := 1; WHILE col <= 14 DO Texts.Write(tab.w, " "); INC(col) END
+			END;
+			Texts.WriteInt(tab.w, e.lines[i], 5); INC(col, 5)
+		END;
+		Texts.WriteLn(tab.w);
+		e := e.next
+	END;
+	Texts.WriteLn(tab.w); Texts.WriteLn(tab.w); Flush(tab)
+END XRef;
 
 (* ---------- Options ---------- *)
 
-(* the trace switches in the pragma s, "$" and digits *)
+(* the trace switches in the pragma s: digits, and letters for some *)
 PROCEDURE (tab: Tab) SetDDT* (s: ARRAY OF CHAR);
-	VAR i: INTEGER; ch: CHAR;
+	VAR i: LONGINT; ch: CHAR;
 BEGIN
-	i := 1;
+	i := 0;
 	WHILE (i < LEN(s)) & (s[i] # 0X) DO
-		ch := s[i]; INC(i);
-		IF (ch >= "0") & (ch <= "9") THEN tab.ddt[ORD(ch) - ORD("0")] := TRUE END
+		ch := CAP(s[i]); INC(i);
+		IF (ch >= "0") & (ch <= "9") THEN tab.ddt[ORD(ch) - ORD("0")] := TRUE
+		ELSE
+			CASE ch OF
+			| "A": tab.ddt[0] := TRUE  (* trace the automaton *)
+			| "F": tab.ddt[1] := TRUE  (* list the first and follow sets *)
+			| "G": tab.ddt[2] := TRUE  (* print the syntax graph *)
+			| "I": tab.ddt[3] := TRUE  (* trace the computation of first sets *)
+			| "J": tab.ddt[4] := TRUE  (* print the ANY and SYNC sets *)
+			| "P": tab.ddt[8] := TRUE  (* print statistics *)
+			| "S": tab.ddt[6] := TRUE  (* list the symbol table *)
+			| "X": tab.ddt[7] := TRUE  (* list the cross reference table *)
+			ELSE
+			END
+		END
 	END
 END SetDDT;
 
-(* a new table that reports to errors; it holds the symbol EOF *)
+(* a new table that reports to errors; it holds the symbol EOF and node 0 *)
 PROCEDURE New* (errors: CocoS.Errors): Tab;
 	VAR tab: Tab; i: INTEGER;
 BEGIN
@@ -381,8 +1426,11 @@ BEGIN
 	tab.terminals := NewSymbolList(); tab.pragmas := NewSymbolList();
 	tab.nonterminals := NewSymbolList(); tab.nodes := NewNodeList();
 	tab.classes := NewClassList();
-	i := 0; WHILE i < LEN(tab.ddt) DO tab.ddt[i] := FALSE; INC(i) END;
+	tab.literals := NIL; tab.lastLiteral := NIL; tab.dummyName := ORD("A");
+	Texts.OpenWriter(tab.w);
+	FOR i := 0 TO LEN(tab.ddt) - 1 DO tab.ddt[i] := FALSE END;
 	tab.eofSy := tab.NewSym(t, "EOF", 0);
+	tab.dummyNode := tab.NewNode(eps, NIL, 0);
 	RETURN tab
 END New;
 

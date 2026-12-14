@@ -1,0 +1,12 @@
+(* Tab's warnings: deletable nonterminals and CheckLL1's four kinds of
+   LL(1) warning (PLAN.md D4.3). Coco/R for C# gives the same. *)
+COMPILER LL1
+CHARACTERS letter = "abcdefghijklmnopqrstuvwxyz". digit = "0123456789".
+TOKENS ident = letter {letter}. number = digit {digit}.
+PRODUCTIONS
+LL1 = { Stat ";" } Opt.
+Stat = ident "=" Expr | ident "(" ")" | [ number ] Rest.
+Rest = [ "x" ] { ident }.
+Expr = number { "+" number } [ "+" ] .
+Opt = [ [ "a" ] ] { ANY } ANY ( "b" | ANY | ANY ) SYNC "end".
+END LL1.

@@ -1,0 +1,15 @@
+(* Tab's traces, switched on with $: 1 first and follow sets, 2 the
+   graph, 3 the computation of first sets, 4 the ANY and SYNC sets, 6 the
+   symbol table, 7 the cross reference list (PLAN.md D4.3) *)
+COMPILER Trace
+$123467
+CHARACTERS letter = "abcdefghijklmnopqrstuvwxyz". digit = "0123456789".
+TOKENS ident = letter {letter}. number = digit {digit}.
+PRODUCTIONS
+Trace = SYNC { Stat SYNC } "end".
+Stat = ident ( WEAK "=" Expr | "(" [ Expr { "," Expr } ] ")" ) ";"
+  | "if" Expr Stat [ "else" Stat ]
+  | "skip" ANY.
+Expr = Term { ( "+" | "-" ) Term }.
+Term = [ "-" ] ( ident | number | "(" Expr ")" ).
+END Trace.

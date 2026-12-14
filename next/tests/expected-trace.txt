@@ -1,0 +1,341 @@
+Coco/R - Compiler-Compiler (PLAN.md D4)
+next/tests/trace.ATG
+Graph nodes:
+----------------------------------------------------
+   n type name          next  down   sub   pos  line
+                               val  code
+----------------------------------------------------
+   0 eps                   0                       0
+   1 sync                  4                       9
+   2 nt   Stat             3                       9
+   3 sync                 -4                       9
+   4 iter                  5     0     2           9
+   5 t    "end"            0                       9
+   6 t    ident           16                      10
+   7 wt   "="              8                      10
+   8 nt   Expr           -18                      10
+   9 t    "("             14                      10
+  10 nt   Expr            13                      10
+  11 t    ","             12                      10
+  12 nt   Expr           -13                      10
+  13 iter                -15     0    11          10
+  14 opt                  15     0    10          10
+  15 t    ")"            -18                      10
+  16 alt                  18    17     7          10
+  17 alt                 -18     0     9          10
+  18 t    ";"             -0                      10
+  19 t    "if"            20                      11
+  20 nt   Expr            21                      11
+  21 nt   Stat            24                      11
+  22 t    "else"          23                      11
+  23 nt   Stat            -0                      11
+  24 opt                  -0     0    22          11
+  25 alt                   0    26     6          10
+  26 alt                  -0    29    19          11
+  27 t    "skip"          28                      12
+  28 any                  -0                      12
+  29 alt                  -0     0    27          12
+  30 nt   Term            36                      13
+  31 t    "+"            -35                      13
+  32 t    "-"            -35                      13
+  33 alt                  35    34    31          13
+  34 alt                 -35     0    32          13
+  35 nt   Term           -36                      13
+  36 iter                  0     0    33          13
+  37 t    "-"            -41                      14
+  38 opt                  41     0    37          14
+  39 t    ident           -0                      14
+  40 t    number          -0                      14
+  41 alt                   0    42    39          14
+  42 alt                  -0    46    40          14
+  43 t    "("             44                      14
+  44 nt   Expr            45                      14
+  45 t    ")"             -0                      14
+  46 alt                  -0     0    43          14
+
+ checking
+
+First: node = 1
+ident "end" "if" "skip" 
+
+First: node = 25
+ident "if" "skip" 
+
+First: node = 30
+ident number "(" "-" 
+
+First: node = 38
+ident number "(" "-" 
+
+First: node = 7
+"=" 
+
+First: node = 9
+"(" 
+
+First: node = 6
+ident 
+
+First: node = 19
+"if" 
+
+First: node = 27
+"skip" 
+
+First: node = 31
+"+" 
+
+First: node = 32
+"-" 
+
+First: node = 39
+ident 
+
+First: node = 40
+number 
+
+First: node = 43
+"(" 
+
+First: node = 3
+ident "end" "if" "skip" 
+
+First: node = 18
+";" 
+
+First: node = 13
+"," ")" 
+
+First: node = 13
+"," ")" 
+
+First: node = 21
+ident "if" "skip" 
+
+First: node = 24
+"else" 
+
+First: node = null
+-- empty set --
+
+First: node = 36
+"+" "-" 
+
+First: node = 36
+"+" "-" 
+
+First: node = 45
+")" 
+
+First: node = 4
+ident "end" "if" "skip" 
+
+First: node = 4
+ident "end" "if" "skip" 
+
+First & follow symbols:
+----------------------
+
+Trace
+first:   ident "end" "if" "skip" 
+follow:  EOF 
+
+Stat
+first:   ident "if" "skip" 
+follow:  ident "end" "if" "else" "skip" 
+
+Expr
+first:   ident number "(" "-" 
+follow:  ident "," ")" ";" "if" "skip" 
+
+Term
+first:   ident number "(" "-" 
+follow:  ident "," ")" ";" "if" "skip" "+" "-" 
+
+
+ANY and SYNC sets:
+-----------------
+   1 sync: EOF ident "end" "if" "skip" 
+   3 sync: EOF ident "end" "if" "skip" 
+  28 any : ident number "end" "=" "(" "," ")" ";" "if" "else" "skip" "+" "-" 
+          ??? 
+
+Cross reference list:
+--------------------
+
+  "("            10   14
+  ")"            10   14
+  "+"            13
+  ","            10
+  "-"            13   14
+  ";"            10
+  "="            10
+  "else"         11
+  "end"           9
+  "if"           11
+  "skip"         12
+  Expr          -13   10   10   10   11   14
+  Stat          -10    9   11   11
+  Term          -14   13   13
+  Trace          -9
+  ident          10   14
+  number         14
+
+
+
+First: node = 6
+ident 
+
+First: node = 19
+"if" 
+
+First: node = 27
+"skip" 
+
+First: node = 6
+ident 
+
+First: node = 7
+"=" 
+
+First: node = 9
+"(" 
+
+First: node = 7
+"=" 
+
+First: node = 9
+"(" 
+
+First: node = 19
+"if" 
+
+First: node = 27
+"skip" 
+
+First: node = 31
+"+" 
+
+First: node = 32
+"-" 
+
+First: node = 31
+"+" 
+
+First: node = 32
+"-" 
+
+First: node = 39
+ident 
+
+First: node = 40
+number 
+
+First: node = 43
+"(" 
+
+First: node = 39
+ident 
+
+First: node = 40
+number 
+
+First: node = 43
+"(" 
+
+First: node = 2
+ident "if" "skip" 
+
+First: node = 5
+"end" 
+
+First: node = 6
+ident 
+
+First: node = 7
+"=" 
+
+First: node = 9
+"(" 
+
+First: node = 10
+ident number "(" "-" 
+
+First: node = 15
+")" 
+
+First: node = 11
+"," 
+
+First: node = 15
+")" 
+
+First: node = 19
+"if" 
+
+First: node = 22
+"else" 
+
+First: node = null
+-- empty set --
+next/tests/trace.ATG:11:20: (pos 487) warning: LL1 warning in Stat: "else" is start & successor of deletable structure
+
+First: node = 27
+"skip" 
+
+First: node = 33
+"+" "-" 
+
+First: node = null
+-- empty set --
+
+First: node = 31
+"+" 
+
+First: node = 32
+"-" 
+
+First: node = 37
+"-" 
+
+First: node = 41
+ident number "(" 
+
+First: node = 39
+ident 
+
+First: node = 40
+number 
+
+First: node = 43
+"(" 
+ +parser +scanner generated
+Symbol Table:
+------------
+
+ nr name          typ  hasAt graph  del    line tokenKind
+  0 EOF            t    false                 0 fixedToken
+  1 ident          t    false                 7 fixedToken
+  2 number         t    false                 7 fixedToken
+  3 "end"          t    false                 9 fixedToken
+  4 "="            t    false                10 fixedToken
+  5 "("            t    false                10 fixedToken
+  6 ","            t    false                10 fixedToken
+  7 ")"            t    false                10 fixedToken
+  8 ";"            t    false                10 fixedToken
+  9 "if"           t    false                11 fixedToken
+ 10 "else"         t    false                11 fixedToken
+ 11 "skip"         t    false                12 fixedToken
+ 12 "+"            t    false                13 fixedToken
+ 13 "-"            t    false                13 fixedToken
+ 14 ???            t    false                 0 fixedToken
+  0 Trace          nt   false     1 false     9 fixedToken
+  1 Stat           nt   false    25 false    10 fixedToken
+  2 Expr           nt   false    30 false    13 fixedToken
+  3 Term           nt   false    38 false    14 fixedToken
+
+Literal Tokens:
+--------------
+
+
+status 0

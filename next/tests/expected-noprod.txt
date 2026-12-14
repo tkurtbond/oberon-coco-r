@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (PLAN.md D4)
+next/tests/noprod.ATG checking
+next/tests/noprod.ATG:6:12: (pos 200) No production for B
+
+status 1

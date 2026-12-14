@@ -46,11 +46,14 @@ $(NEXTDIR)/coco: $(BUILDDIR)/coco next/Coco.ATG $(NEXT_SOURCES) src/CRF.Mod src/
 	cd $(NEXTDIR) && for m in $(NEXT_MODULES); do ln -sf ../../next/$$m.Mod .; done
 	cd $(NEXTDIR) && ln -sf ../../src/CRF.Mod . && $(POC) -o coco Coco.Mod
 
-# The grammars that must read without errors, and those with errors
+# The grammars that must read without errors, those with errors,
 NEXT_GOOD = next/Coco.ATG src/CR.ATG examples/calc/Calc.ATG \
 	examples/context/Ctx.ATG examples/include/Incl.ATG
+# and those whose messages or traces are checked (PLAN.md D4.3)
 NEXT_BAD = tests/open-comment.ATG tests/sections.ATG tests/syntax.ATG \
-	next/tests/errors.ATG
+	next/tests/errors.ATG next/tests/noprod.ATG next/tests/unreach.ATG \
+	next/tests/circular.ATG next/tests/underiv.ATG next/tests/ll1.ATG \
+	next/tests/trace.ATG
 
 test-next: $(NEXTDIR)/coco
 	rm -rf $(NEXTDIR)/out && mkdir -p $(NEXTDIR)/out

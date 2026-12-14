@@ -1,0 +1,10 @@
+(* Tab's check AllNtToTerm: nonterminals that derive no string of
+   terminals (PLAN.md D4.3) *)
+COMPILER Underiv
+CHARACTERS letter = "abcdefghijklmnopqrstuvwxyz".
+TOKENS ident = letter {letter}.
+PRODUCTIONS
+Underiv = ident | A.
+A = "a" B.
+B = "b" A.
+END Underiv.

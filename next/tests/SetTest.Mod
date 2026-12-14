@@ -242,9 +242,9 @@ BEGIN
 		sym := tab.NewSym(Tab.pr, name, i);
 		c := tab.NewCharClass(name, CharSet.New()); Check(c.n = i, "class number")
 	END;
-	FOR i := 0 TO 999 DO n := tab.NewNode(Tab.eps, NIL, i); Check(n.n = i, "node number") END;
+	FOR i := 0 TO 999 DO n := tab.NewNode(Tab.eps, NIL, i); Check(n.n = i + 1, "node number") END;  (* node 0 is Tab's dummy *)
 	Check((tab.terminals.count = 101) & (tab.nonterminals.count = 100) & (tab.pragmas.count = 100)
-		& (tab.classes.count = 100) & (tab.nodes.count = 1000), "list counts");
+		& (tab.classes.count = 100) & (tab.nodes.count = 1001), "list counts");
 	Check(tab.terminals.Get(0) = tab.eofSy, "EOF is terminal 0");
 	FOR i := 0 TO 99 DO
 		sym := tab.terminals.Get(i + 1); Check(sym.line = i, "terminal Get");
@@ -252,12 +252,12 @@ BEGIN
 		sym := tab.pragmas.Get(i); Check(sym.line = i, "pragma Get");
 		c := tab.classes.Get(i); Check(c.n = i, "class Get")
 	END;
-	FOR i := 0 TO 999 DO n := tab.nodes.Get(i); Check(n.line = i, "node Get") END;
+	FOR i := 0 TO 999 DO n := tab.nodes.Get(i + 1); Check(n.line = i, "node Get") END;
 	sym := tab.FindSym("dv"); Check(sym.n = 100, "FindSym terminal");
 	sym := tab.FindSym("Dv"); Check(sym.n = 99, "FindSym nonterminal");
 	Check(tab.FindSym("$aa") = NIL, "FindSym skips pragmas");
 	Check(tab.FindCharClass("$dv") = tab.classes.Get(99), "FindCharClass");
-	tab.DeleteNodes; Check(tab.nodes.count = 0, "DeleteNodes")
+	tab.DeleteNodes; Check(tab.nodes.count = 1, "DeleteNodes leaves node 0")
 END ListTests;
 
 BEGIN

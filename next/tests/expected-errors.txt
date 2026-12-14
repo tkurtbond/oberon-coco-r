@@ -8,13 +8,15 @@ next/tests/errors.ATG:11:17: (pos 239) a literal must not be declared with a str
 next/tests/errors.ATG:12:9: (pos 249) undefined name
 next/tests/errors.ATG:13:11: (pos 275) literal tokens must not contain blanks
 next/tests/errors.ATG:14:20: (pos 301) semantic action not allowed here
-next/tests/errors.ATG:18:24: (pos 368) a literal must not have attributes
-next/tests/errors.ATG:18:31: (pos 375) only terminals may be weak
-next/tests/errors.ATG:19:3: (pos 390) attribute mismatch between declaration and use of this symbol
-next/tests/errors.ATG:20:3: (pos 401) name declared twice
-next/tests/errors.ATG:21:6: (pos 415) attribute mismatch between declaration and use of this symbol
-next/tests/errors.ATG:22:3: (pos 426) attribute mismatch between declaration and use of this symbol
-next/tests/errors.ATG:23:3: (pos 437) this symbol kind not allowed on left side of production
-next/tests/errors.ATG:24:5: (pos 454) name does not match grammar name
+next/tests/errors.ATG:15:11: (pos 314) empty token not allowed
+next/tests/errors.ATG:19:24: (pos 382) a literal must not have attributes
+next/tests/errors.ATG:19:31: (pos 389) only terminals may be weak
+next/tests/errors.ATG:19:43: (pos 401) empty token not allowed
+next/tests/errors.ATG:20:3: (pos 407) attribute mismatch between declaration and use of this symbol
+next/tests/errors.ATG:21:3: (pos 418) name declared twice
+next/tests/errors.ATG:22:6: (pos 432) attribute mismatch between declaration and use of this symbol
+next/tests/errors.ATG:23:3: (pos 443) attribute mismatch between declaration and use of this symbol
+next/tests/errors.ATG:24:3: (pos 454) this symbol kind not allowed on left side of production
+next/tests/errors.ATG:25:5: (pos 471) name does not match grammar name
 
 status 1

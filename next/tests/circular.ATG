@@ -1,0 +1,10 @@
+(* Tab's check NoCircularProductions (PLAN.md D4.3) *)
+COMPILER Circular
+CHARACTERS letter = "abcdefghijklmnopqrstuvwxyz".
+TOKENS ident = letter {letter}.
+PRODUCTIONS
+Circular = A "x".
+A = B | ident.
+B = [ "y" ] C.
+C = A.
+END Circular.

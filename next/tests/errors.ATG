@@ -12,10 +12,11 @@ TOKENS
   tok = undefinedClass.
   blank = "a b".
   act = letter. (. .)
+  empty = "".
 PRAGMAS
   prag = "$" letter.
 PRODUCTIONS
-  Errors = A<x> B "x"<y> WEAK B prag C<z>.
+  Errors = A<x> B "x"<y> WEAK B prag C<z> "".
   A = "a".
   A = "b".
   B<x> = "b".

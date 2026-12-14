@@ -1,0 +1,6 @@
+Coco/R - Compiler-Compiler (PLAN.md D4)
+next/tests/underiv.ATG checking
+next/tests/underiv.ATG:8:1: (pos 229) A cannot be derived to terminals
+next/tests/underiv.ATG:9:1: (pos 240) B cannot be derived to terminals
+
+status 1
