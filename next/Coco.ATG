@@ -220,7 +220,7 @@ SimSet <VAR s: CharSet.Set>     (. VAR c: Tab.CharClass; n, i: LONGINT; ch: CHAR
                                      IF n <= 10000H THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
                                      INC(i)
                                    END;
-                                   IF n > 0FFFFH THEN SemErr("character value too large"); n := 0 END;
+                                   IF n > CharSet.maxChar THEN SemErr("character value too large"); n := 0 END;
                                    IF p.dfa.ignoreCase & (n >= ORD("A")) & (n <= ORD("Z")) THEN INC(n, 32) END;
                                    s.Set(n) .)
   ")"

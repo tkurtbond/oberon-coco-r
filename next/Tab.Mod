@@ -6,8 +6,9 @@
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-   PLAN.md D4.1: a stand-in. The symbol and character class tables are
-   lists, so that Coco.ATG's actions find what they declared; the graph
+   PLAN.md D4.1: a stand-in. The symbol, node and character class
+   tables are real (D4.2: growable arrays, in place of C#'s ArrayLists),
+   so that Coco.ATG's actions find what they declared; the graph
    operations, the set computations and the checks do nothing yet. D4.3
    fills them in. *)
 MODULE Tab;
@@ -28,6 +29,8 @@ CONST
 	classToken* = 1;  (* a token class, such as ident *)
 	litToken* = 2;  (* a literal that is scanned as a class token *)
 	classLitToken* = 3;  (* a token class that may also be a literal *)
+
+	initialSize = 16;  (* of a list's array, which doubles as it fills *)
 
 TYPE
 	String* = CocoS.String;
@@ -52,8 +55,7 @@ TYPE
 		tokenKind*: INTEGER;  (* t: fixedToken, classToken, ... *)
 		line*: LONGINT;  (* where the symbol is declared *)
 		attrPos*: Position;  (* nt: its formal attributes, or NIL *)
-		semPos*: Position;  (* pr: its action; nt: its local declarations *)
-		next: Symbol
+		semPos*: Position  (* pr: its action; nt: its local declarations *)
 	END;
 
 	NodeDesc* = RECORD
@@ -68,8 +70,7 @@ TYPE
 		code*: INTEGER;  (* chr, clas: normalTrans or contextTrans *)
 		set*: CharSet.Set;  (* any, sync: the symbols it stands for *)
 		pos*: Position;  (* nt, t, wt: actual attributes; sem, rslv: the text *)
-		line*: LONGINT;  (* where the node is in the grammar *)
-		link: Node  (* the list of all nodes *)
+		line*: LONGINT  (* where the node is in the grammar *)
 	END;
 
 	(* the start and end of a piece of graph *)
@@ -83,8 +84,29 @@ TYPE
 	CharClassDesc* = RECORD
 		n*: INTEGER;  (* number *)
 		name*: String;
-		set*: CharSet.Set;
-		next: CharClass
+		set*: CharSet.Set
+	END;
+
+	(* growable arrays, as C#'s ArrayLists: Get(i) is element i, 0 .. count-1 *)
+	Symbols = POINTER TO ARRAY OF Symbol;
+	SymbolList* = POINTER TO SymbolListDesc;
+	SymbolListDesc* = RECORD
+		count-: INTEGER;
+		elem: Symbols
+	END;
+
+	Nodes = POINTER TO ARRAY OF Node;
+	NodeList* = POINTER TO NodeListDesc;
+	NodeListDesc* = RECORD
+		count-: INTEGER;
+		elem: Nodes
+	END;
+
+	CharClasses = POINTER TO ARRAY OF CharClass;
+	ClassList* = POINTER TO ClassListDesc;
+	ClassListDesc* = RECORD
+		count-: INTEGER;
+		elem: CharClasses
 	END;
 
 	Tab* = POINTER TO TabDesc;
@@ -96,14 +118,82 @@ TYPE
 		gramSy*: Symbol;  (* the start symbol *)
 		eofSy*: Symbol;
 		noSym*: Symbol;  (* stands for a symbol that is not one *)
-		symbols: Symbol;  (* the symbols, in the order declared *)
-		lastSym: Symbol;
-		nSym: INTEGER;
-		nodes: Node;  (* the nodes, newest first *)
-		nNodes: INTEGER;
-		classes: CharClass;  (* the character classes, newest first *)
-		nClasses: INTEGER
+		terminals-: SymbolList;  (* terminal n is terminals.Get(n) *)
+		pragmas-: SymbolList;
+		nonterminals-: SymbolList;  (* nonterminal n is nonterminals.Get(n) *)
+		nodes-: NodeList;  (* node n is nodes.Get(n) *)
+		classes-: ClassList  (* class n is classes.Get(n) *)
 	END;
+
+(* ---------- Lists ---------- *)
+
+PROCEDURE NewSymbolList* (): SymbolList;
+	VAR l: SymbolList;
+BEGIN
+	NEW(l); l.count := 0; NEW(l.elem, initialSize); RETURN l
+END NewSymbolList;
+
+(* append sym to l *)
+PROCEDURE (l: SymbolList) Add* (sym: Symbol);
+	VAR new: Symbols; i: INTEGER;
+BEGIN
+	IF l.count = LEN(l.elem^) THEN
+		NEW(new, 2 * LEN(l.elem^));
+		FOR i := 0 TO l.count - 1 DO new[i] := l.elem[i] END;
+		l.elem := new
+	END;
+	l.elem[l.count] := sym; INC(l.count)
+END Add;
+
+(* element i, 0 <= i < count *)
+PROCEDURE (l: SymbolList) Get* (i: LONGINT): Symbol;
+BEGIN
+	ASSERT((i >= 0) & (i < l.count)); RETURN l.elem[i]
+END Get;
+
+PROCEDURE NewNodeList* (): NodeList;
+	VAR l: NodeList;
+BEGIN
+	NEW(l); l.count := 0; NEW(l.elem, initialSize); RETURN l
+END NewNodeList;
+
+PROCEDURE (l: NodeList) Add* (n: Node);
+	VAR new: Nodes; i: INTEGER;
+BEGIN
+	IF l.count = LEN(l.elem^) THEN
+		NEW(new, 2 * LEN(l.elem^));
+		FOR i := 0 TO l.count - 1 DO new[i] := l.elem[i] END;
+		l.elem := new
+	END;
+	l.elem[l.count] := n; INC(l.count)
+END Add;
+
+PROCEDURE (l: NodeList) Get* (i: LONGINT): Node;
+BEGIN
+	ASSERT((i >= 0) & (i < l.count)); RETURN l.elem[i]
+END Get;
+
+PROCEDURE NewClassList* (): ClassList;
+	VAR l: ClassList;
+BEGIN
+	NEW(l); l.count := 0; NEW(l.elem, initialSize); RETURN l
+END NewClassList;
+
+PROCEDURE (l: ClassList) Add* (c: CharClass);
+	VAR new: CharClasses; i: INTEGER;
+BEGIN
+	IF l.count = LEN(l.elem^) THEN
+		NEW(new, 2 * LEN(l.elem^));
+		FOR i := 0 TO l.count - 1 DO new[i] := l.elem[i] END;
+		l.elem := new
+	END;
+	l.elem[l.count] := c; INC(l.count)
+END Add;
+
+PROCEDURE (l: ClassList) Get* (i: LONGINT): CharClass;
+BEGIN
+	ASSERT((i >= 0) & (i < l.count)); RETURN l.elem[i]
+END Get;
 
 (* ---------- Positions and graphs ---------- *)
 
@@ -128,19 +218,25 @@ PROCEDURE (tab: Tab) NewSym* (typ: INTEGER; name: ARRAY OF CHAR; line: LONGINT):
 	VAR sym: Symbol;
 BEGIN
 	NEW(sym); sym.typ := typ; sym.name := CocoS.NewString(name); sym.line := line;
-	sym.n := tab.nSym; INC(tab.nSym);
-	IF tab.symbols = NIL THEN tab.symbols := sym ELSE tab.lastSym.next := sym END;
-	tab.lastSym := sym;
+	CASE typ OF
+	| t: sym.n := tab.terminals.count; tab.terminals.Add(sym)
+	| pr: tab.pragmas.Add(sym)  (* numbered by RenumberPragmas *)
+	| nt: sym.n := tab.nonterminals.count; tab.nonterminals.Add(sym)
+	END;
 	RETURN sym
 END NewSym;
 
 (* the terminal or nonterminal called name, or NIL *)
 PROCEDURE (tab: Tab) FindSym* (name: ARRAY OF CHAR): Symbol;
-	VAR sym: Symbol;
+	VAR i: INTEGER;
 BEGIN
-	sym := tab.symbols;
-	WHILE (sym # NIL) & ((sym.typ = pr) OR (sym.name^ # name)) DO sym := sym.next END;
-	RETURN sym
+	FOR i := 0 TO tab.terminals.count - 1 DO
+		IF tab.terminals.elem[i].name^ = name THEN RETURN tab.terminals.elem[i] END
+	END;
+	FOR i := 0 TO tab.nonterminals.count - 1 DO
+		IF tab.nonterminals.elem[i].name^ = name THEN RETURN tab.nonterminals.elem[i] END
+	END;
+	RETURN NIL
 END FindSym;
 
 (* the token declared as the literal s, or NIL (C# tab.literals[s]) *)
@@ -169,8 +265,7 @@ PROCEDURE (tab: Tab) NewNode* (typ: INTEGER; sym: Symbol; line: LONGINT): Node;
 	VAR n: Node;
 BEGIN
 	NEW(n); n.typ := typ; n.sym := sym; n.line := line;
-	n.n := tab.nNodes; INC(tab.nNodes);
-	n.link := tab.nodes; tab.nodes := n;
+	n.n := tab.nodes.count; tab.nodes.Add(n);
 	RETURN n
 END NewNode;
 
@@ -218,7 +313,7 @@ END SetContextTrans;
 (* drop the nodes of the token declarations, which the DFA holds now *)
 PROCEDURE (tab: Tab) DeleteNodes*;
 BEGIN
-	tab.nodes := NIL; tab.nNodes := 0  (* D4.3 keeps a dummy node 0 *)
+	tab.nodes := NewNodeList()  (* D4.3 keeps a dummy node 0 *)
 END DeleteNodes;
 
 PROCEDURE (tab: Tab) PrintNodes*;
@@ -231,16 +326,17 @@ PROCEDURE (tab: Tab) NewCharClass* (name: ARRAY OF CHAR; s: CharSet.Set): CharCl
 	VAR c: CharClass;
 BEGIN
 	NEW(c); c.name := CocoS.NewString(name); c.set := s;
-	c.n := tab.nClasses; INC(tab.nClasses);
-	c.next := tab.classes; tab.classes := c;
+	c.n := tab.classes.count; tab.classes.Add(c);
 	RETURN c
 END NewCharClass;
 
 PROCEDURE (tab: Tab) FindCharClass* (name: ARRAY OF CHAR): CharClass;
-	VAR c: CharClass;
+	VAR i: INTEGER;
 BEGIN
-	c := tab.classes; WHILE (c # NIL) & (c.name^ # name) DO c := c.next END;
-	RETURN c
+	FOR i := 0 TO tab.classes.count - 1 DO
+		IF tab.classes.elem[i].name^ = name THEN RETURN tab.classes.elem[i] END
+	END;
+	RETURN NIL
 END FindCharClass;
 
 (* ---------- Sets and checks ---------- *)
@@ -282,6 +378,9 @@ PROCEDURE New* (errors: CocoS.Errors): Tab;
 	VAR tab: Tab; i: INTEGER;
 BEGIN
 	NEW(tab); tab.errors := errors; tab.ignored := CharSet.New();
+	tab.terminals := NewSymbolList(); tab.pragmas := NewSymbolList();
+	tab.nonterminals := NewSymbolList(); tab.nodes := NewNodeList();
+	tab.classes := NewClassList();
 	i := 0; WHILE i < LEN(tab.ddt) DO tab.ddt[i] := FALSE; INC(i) END;
 	tab.eofSy := tab.NewSym(t, "EOF", 0);
 	RETURN tab

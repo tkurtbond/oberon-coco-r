@@ -410,16 +410,49 @@ needs D4.3 to D4.5.
 
 #### Phase D4.2: Sets and lists
 
-Open. A growable bit set module, `BitSet`, in place of `Sets` and its
-fixed `CRT.Set`, with `Get`, `Set`, `Or`, `And`, `Equals`, `Elements`
-and `Clone`. Dynamic arrays or lists for symbols, nodes, classes and
-states.
+Done. `next/BitSet.Mod` is
+the bit set, in place of `Sets` and its fixed `CRT.Set`, and of C#'s
+`BitArray`: `New(n)`, `Count`, `Get`, `Set(i, val)`, `Clone`, `Fill`,
+`Clear`, `Elements`, `Equals`, `Intersects`, `Includes`, `Or`, `And`,
+`Subtract` and `Not`. A set has a size, given when it is made, that
+`Fill` and `Not` work within, as a `BitArray`'s does; unlike a
+`BitArray`, setting an element past the size grows the set, and sets of
+different sizes can be combined, so Tab need not resize them as symbols
+are added.
+
+The lists are typed growable arrays in `Tab`, one type for each
+element type, in place of C#'s `ArrayList`s: `SymbolList` (for
+`terminals`, `pragmas` and `nonterminals`, kept apart as C# keeps
+them), `NodeList` (`nodes`) and `ClassList` (`classes`), each with
+`Add`, `Get(i)` and a read-only `count`. A symbol, node or class's `n`
+is its index in its list, so `Get(n)` finds it, as C#'s `classes[n]`
+does. `NewSym` and `FindSym` now work as C#'s: terminals and
+nonterminals are numbered apart, and pragmas are numbered later, by
+`RenumberPragmas`. Typed arrays rather than one generic list keep out
+type guards, at the cost of the same `Add` three times. The DFA's
+states, actions and comments stay linked lists, as they are in C#; the
+lists in Tab's checks (`NoCircularProductions`'s pairs) and the
+literals table are left to D4.3.
+
+`next/tests/SetTest.Mod` tests both sets and the lists: it prints sets
+made by each operation, then checks every operation against an array of
+`BOOLEAN` on random sets, and checks the lists' numbering, `Get`,
+`FindSym` and `FindCharClass` as they grow past their first array. `make test-next` runs it and compares its output with
+`next/tests/expected-sets.txt`.
 
 ##### D4.2a: CharSet
 
-Open. A character set that is a list of ranges, as in C# `CharSet`,
-with `Fill`, `Or`, `And`, `Subtract`, `Includes`, `Intersects` and
-`Equals`. The sets hold code points, not only `0X`–`0FFX` (D8).
+Done. `next/CharSet.Mod` is now a character set that is a list of
+ranges, as C#'s `CharSet` is, ascending, none overlapping or touching,
+with the same interface as D4.1's stand-in (`Get`, `Set`, `Clone`,
+`Equals`, `Elements`, `First`, `Or`, `And`, `Subtract`, `Includes`,
+`Intersects`, `Fill`) and `SetRange`. `head` and the ranges are
+exported read-only, for the DFA to walk. Where C#'s `Or`, `And` and
+`Subtract` go one character at a time, these merge whole ranges. The
+elements are code points `0` to `maxChar`, `0FFFFH` as in C#, so
+`ANY` is all of them; the grammar's `CHR(n)` must be no larger. Until
+D8, when the scanners read bytes, D4.4's scanner generator is to cut
+the sets off at `0FFX`; `maxChar` then stays as it is.
 
 #### Phase D4.3: Tab
 
@@ -441,6 +474,9 @@ Open. `State`, `Action`, `Target`, `Melted` and `Comment`, with
 and `MakeDeterministic`, plus re-making the automaton deterministic
 when `WriteScanner` finds it changed (`dirtyDFA`). Number the nodes the
 way C#'s `renumIter` fix does.
+Until D8 the scanners read bytes: the generated scanner leaves out the
+parts of character sets above `0FFX` (`CharSet.maxChar` is `0FFFFH`,
+D4.2a).
 
 #### Phase D4.5: ParserGen
 

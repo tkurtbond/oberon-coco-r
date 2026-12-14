@@ -42,7 +42,9 @@ make clean
   from `next/Coco.ATG` into `build/next` (not committed), and poc
   compiles them with `next/*.Mod` and `src/CRF.Mod`. A new module goes
   in `NEXT_MODULES`. `make test-next` (part of `make test`) checks its
-  messages against `next/tests/expected-*.txt`. Its modules are GPL
+  messages against `next/tests/expected-*.txt`, and runs
+  `next/tests/SetTest.Mod`, the tests of the sets and Tab's lists
+  (`expected-sets.txt`). Its modules are GPL
   (`COPYING`): each starts with a comment naming its C# origin and the
   license; keep that in new ones.
 

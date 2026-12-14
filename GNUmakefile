@@ -9,7 +9,8 @@
 #                 D3.1) compiles and runs; and test-next
 #   make next     build build/next/coco, the C# design (PLAN.md D4), from
 #                 next/: build/coco generates its scanner and parser
-#   make test-next  check build/next/coco's messages on the grammars here
+#   make test-next  check build/next/coco's messages on the grammars here,
+#                 and test next/'s sets (next/tests/SetTest.Mod)
 #   make clean
 #
 # poc writes its .sym, .ll and .o files beside the sources it compiles, so
@@ -33,7 +34,7 @@ $(BUILDDIR)/coco: $(SOURCES)
 # scanner and parser that V2.2 Coco generates from next/Coco.ATG, and
 # src/CRF.Mod
 NEXTDIR = $(BUILDDIR)/next
-NEXT_MODULES = CharSet Tab DFA ParserGen Coco
+NEXT_MODULES = BitSet CharSet Tab DFA ParserGen Coco
 NEXT_SOURCES = $(addprefix next/,$(addsuffix .Mod,$(NEXT_MODULES)))
 
 next: $(NEXTDIR)/coco
@@ -59,6 +60,8 @@ test-next: $(NEXTDIR)/coco
 	  ($(NEXTDIR)/coco -o $(NEXTDIR)/out $$g; echo "status $$?") 2>&1 \
 	    | diff next/tests/expected-`basename $$g .ATG`.txt - || exit 1; \
 	done
+	cd $(NEXTDIR) && ln -sf ../../next/tests/SetTest.Mod . && $(POC) -o settest SetTest.Mod
+	$(NEXTDIR)/settest | diff next/tests/expected-sets.txt -
 
 # PLAN.md D3.2: CR.ATG is also run with CR LF and with CR line ends, and
 # must give the same modules.
