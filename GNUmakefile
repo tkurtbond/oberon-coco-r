@@ -2,111 +2,88 @@
 #
 #   make          build build/coco
 #   make test     check that coco regenerates its own scanner and parser
-#                 (CRS.Mod, CRP.Mod from CR.ATG) unchanged, that the
-#                 examples in examples/calc, examples/context (PLAN.md
-#                 B3) and examples/include (D3.7) generate, compile and run,
-#                 and that the hand-written target in target/calc (PLAN.md
-#                 D3.1) compiles and runs; and test-next
-#   make next     build build/next/coco, the C# design (PLAN.md D4), from
-#                 next/: build/coco generates its scanner and parser
-#   make test-next  check build/next/coco's messages on the grammars here,
-#                 run the scanner it generates from next/tests/states.ATG
-#                 (next/tests/ScanTest.Mod), and test next/'s sets
-#                 (next/tests/SetTest.Mod)
+#                 (src/CocoS.Mod, src/CocoP.Mod from src/Coco.ATG)
+#                 unchanged; its messages and traces on the grammars in
+#                 tests/; the scanner and parser it generates for
+#                 tests/states.ATG and tests/parser.ATG; the sets
+#                 (tests/SetTest.Mod); several grammars in one process
+#                 (tests/TwiceTest.Mod); that the examples in examples/
+#                 generate, compile and run; and that the hand-written
+#                 target in target/calc (PLAN.md D3.1) compiles and runs
 #   make clean
 #
 # poc writes its .sym, .ll and .o files beside the sources it compiles, so
 # it runs in build/, where the sources are symlinked.
+#
+# CocoS.Mod and CocoP.Mod are generated: after a change to Coco.ATG or
+# the frames, regenerate them with
+#   build/coco -frames src -o src src/Coco.ATG
 
 POC ?= poc
 BUILDDIR = build
-MODULES = Sets CRS CRT CRA CRX CRP CRF Coco
+MODULES = BitSet CharSet CRF Tab DFA ParserGen CocoS CocoP Coco CocoMain
 SOURCES = $(addprefix src/,$(addsuffix .Mod,$(MODULES)))
+COCO = $(BUILDDIR)/coco
+OUT = $(BUILDDIR)/out
 
-.PHONY: all next test test-target test-next clean
+.PHONY: all test test-target clean
 
-all: $(BUILDDIR)/coco
+all: $(COCO)
 
-$(BUILDDIR)/coco: $(SOURCES)
+$(COCO): $(SOURCES)
 	mkdir -p $(BUILDDIR)
 	cd $(BUILDDIR) && for m in $(MODULES); do ln -sf ../src/$$m.Mod .; done
-	cd $(BUILDDIR) && $(POC) -o coco Coco.Mod
+	cd $(BUILDDIR) && $(POC) -o coco CocoMain.Mod
 
-# PLAN.md D4.1: the new Coco, built in build/next from next/, with the
-# scanner and parser that V2.2 Coco generates from next/Coco.ATG, and
-# src/CRF.Mod
-NEXTDIR = $(BUILDDIR)/next
-NEXT_MODULES = BitSet CharSet Tab DFA ParserGen Coco CocoMain
-NEXT_SOURCES = $(addprefix next/,$(addsuffix .Mod,$(NEXT_MODULES)))
+# The grammars that must read without errors, and those whose messages
+# or traces are checked (PLAN.md D4.3-D4.5)
+GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
+	examples/include/Incl.ATG
+CHECKED = open-comment sections syntax errors noprod unreach circular \
+	underiv ll1 trace dfa states parser
 
-next: $(NEXTDIR)/coco
-
-$(NEXTDIR)/coco: $(BUILDDIR)/coco next/Coco.ATG $(NEXT_SOURCES) src/CRF.Mod src/Parser.FRM src/Scanner.FRM
-	rm -rf $(NEXTDIR)
-	mkdir -p $(NEXTDIR)
-	$(BUILDDIR)/coco -frames src -o $(NEXTDIR) next/Coco.ATG > /dev/null
-	cd $(NEXTDIR) && for m in $(NEXT_MODULES); do ln -sf ../../next/$$m.Mod .; done
-	cd $(NEXTDIR) && ln -sf ../../src/CRF.Mod . && $(POC) -o coco CocoMain.Mod
-
-# The grammars that must read without errors, those with errors,
-NEXT_GOOD = next/Coco.ATG src/CR.ATG examples/calc/Calc.ATG \
-	examples/context/Ctx.ATG examples/include/Incl.ATG
-# and those whose messages or traces are checked (PLAN.md D4.3-D4.5)
-NEXT_BAD = tests/open-comment.ATG tests/sections.ATG tests/syntax.ATG \
-	next/tests/errors.ATG next/tests/noprod.ATG next/tests/unreach.ATG \
-	next/tests/circular.ATG next/tests/underiv.ATG next/tests/ll1.ATG \
-	next/tests/trace.ATG next/tests/dfa.ATG next/tests/states.ATG \
-	next/tests/parser.ATG
-
-test-next: $(NEXTDIR)/coco
-	rm -rf $(NEXTDIR)/out && mkdir -p $(NEXTDIR)/out
-	for g in $(NEXT_GOOD); do $(NEXTDIR)/coco -frames src -o $(NEXTDIR)/out $$g; echo "status $$?"; done 2>&1 \
-	  | diff next/tests/expected-good.txt -
-	for g in $(NEXT_BAD); do \
-	  ($(NEXTDIR)/coco -frames src -o $(NEXTDIR)/out $$g; echo "status $$?") 2>&1 \
-	    | diff next/tests/expected-`basename $$g .ATG`.txt - || exit 1; \
-	done
-	cd $(NEXTDIR)/out && ln -sf ../../../next/tests/ScanTest.Mod . && $(POC) -o scantest ScanTest.Mod
-	($(NEXTDIR)/out/scantest next/tests/states.txt 2>&1; echo "status $$?") | diff next/tests/expected-scan.txt -
-	cd $(NEXTDIR)/out && ln -sf ../../../next/tests/ParseTest.Mod . && $(POC) -o parsetest ParseTest.Mod
-	($(NEXTDIR)/out/parsetest next/tests/parse.txt 2>&1; echo "status $$?") | diff next/tests/expected-parse.txt -
-	cd $(NEXTDIR) && ln -sf ../../next/tests/SetTest.Mod . && $(POC) -o settest SetTest.Mod
-	$(NEXTDIR)/settest | diff next/tests/expected-sets.txt -
-	# several grammars in one process (PLAN.md D4.6)
-	rm -rf $(NEXTDIR)/twice && mkdir -p $(NEXTDIR)/twice/1 $(NEXTDIR)/twice/2
-	cd $(NEXTDIR) && ln -sf ../../next/tests/TwiceTest.Mod . && $(POC) -o twicetest TwiceTest.Mod
-	($(NEXTDIR)/twicetest $(NEXTDIR)/twice 2>&1; echo "status $$?") | diff next/tests/expected-twice.txt -
-	for m in CalcS CalcP; do cmp $(NEXTDIR)/out/$$m.Mod $(NEXTDIR)/twice/1/$$m.Mod || exit 1; done
-	for m in CalcS CalcP CocoS CocoP; do cmp $(NEXTDIR)/out/$$m.Mod $(NEXTDIR)/twice/2/$$m.Mod || exit 1; done
-	test `ls $(NEXTDIR)/twice/2 | wc -l` -eq 4  # none from the runs with errors
-	# the fixed point (PLAN.md D4.5): a coco built from the CocoS.Mod and
-	# CocoP.Mod that the new coco wrote into out/ writes them again
-	rm -rf $(NEXTDIR)/fix && mkdir -p $(NEXTDIR)/fix/gen
-	cp $(NEXTDIR)/out/CocoS.Mod $(NEXTDIR)/out/CocoP.Mod $(NEXTDIR)/fix/
-	cd $(NEXTDIR)/fix && for m in $(NEXT_MODULES); do ln -sf ../../../next/$$m.Mod .; done
-	cd $(NEXTDIR)/fix && ln -sf ../../../src/CRF.Mod . && $(POC) -o coco CocoMain.Mod
-	$(NEXTDIR)/fix/coco -frames src -o $(NEXTDIR)/fix/gen next/Coco.ATG > /dev/null
-	cmp $(NEXTDIR)/out/CocoS.Mod $(NEXTDIR)/fix/gen/CocoS.Mod
-	cmp $(NEXTDIR)/out/CocoP.Mod $(NEXTDIR)/fix/gen/CocoP.Mod
-
-# PLAN.md D3.2: CR.ATG is also run with CR LF and with CR line ends, and
-# must give the same modules.
-test: $(BUILDDIR)/coco test-target test-next
-	rm -rf $(BUILDDIR)/boot $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
-	mkdir -p $(BUILDDIR)/boot $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
-	$(BUILDDIR)/coco -o $(BUILDDIR)/boot src/CR.ATG
-	cmp src/CRS.Mod $(BUILDDIR)/boot/CRS.Mod
-	cmp src/CRP.Mod $(BUILDDIR)/boot/CRP.Mod
+# The bootstrap: coco generates CocoS.Mod and CocoP.Mod again, byte for
+# byte, also from Coco.ATG with CR LF and with CR line ends (PLAN.md D3.2)
+test: $(COCO) test-target
+	rm -rf $(BUILDDIR)/boot && mkdir -p $(BUILDDIR)/boot
+	$(COCO) -frames src -o $(BUILDDIR)/boot src/Coco.ATG > /dev/null
+	cmp src/CocoS.Mod $(BUILDDIR)/boot/CocoS.Mod
+	cmp src/CocoP.Mod $(BUILDDIR)/boot/CocoP.Mod
 	for e in crlf cr; do \
 	  rm -rf $(BUILDDIR)/boot-$$e && mkdir -p $(BUILDDIR)/boot-$$e && \
-	  if [ $$e = crlf ]; then sed 's/$$/\r/' src/CR.ATG; else tr '\n' '\r' < src/CR.ATG; fi \
-	    > $(BUILDDIR)/boot-$$e/CR.ATG && \
-	  $(BUILDDIR)/coco -frames src $(BUILDDIR)/boot-$$e/CR.ATG > /dev/null && \
-	  cmp src/CRS.Mod $(BUILDDIR)/boot-$$e/CRS.Mod && \
-	  cmp src/CRP.Mod $(BUILDDIR)/boot-$$e/CRP.Mod || exit 1; \
+	  if [ $$e = crlf ]; then sed 's/$$/\r/' src/Coco.ATG; else tr '\n' '\r' < src/Coco.ATG; fi \
+	    > $(BUILDDIR)/boot-$$e/Coco.ATG && \
+	  $(COCO) -frames src $(BUILDDIR)/boot-$$e/Coco.ATG > /dev/null && \
+	  cmp src/CocoS.Mod $(BUILDDIR)/boot-$$e/CocoS.Mod && \
+	  cmp src/CocoP.Mod $(BUILDDIR)/boot-$$e/CocoP.Mod || exit 1; \
 	done
+	# messages and traces
+	rm -rf $(OUT) && mkdir -p $(OUT)
+	for g in $(GOOD); do $(COCO) -frames src -o $(OUT) $$g; echo "status $$?"; done 2>&1 \
+	  | diff tests/expected-good.txt -
+	for g in $(CHECKED); do \
+	  ($(COCO) -frames src -o $(OUT) tests/$$g.ATG; echo "status $$?") 2>&1 \
+	    | diff tests/expected-$$g.txt - || exit 1; \
+	done
+	# the scanner and parser generated for states.ATG and parser.ATG
+	cd $(OUT) && ln -sf ../../tests/ScanTest.Mod . && $(POC) -o scantest ScanTest.Mod
+	($(OUT)/scantest tests/states.txt 2>&1; echo "status $$?") | diff tests/expected-scan.txt -
+	cd $(OUT) && ln -sf ../../tests/ParseTest.Mod . && $(POC) -o parsetest ParseTest.Mod
+	($(OUT)/parsetest tests/parse.txt 2>&1; echo "status $$?") | diff tests/expected-parse.txt -
+	cd $(BUILDDIR) && ln -sf ../tests/SetTest.Mod . && $(POC) -o settest SetTest.Mod
+	$(BUILDDIR)/settest | diff tests/expected-sets.txt -
+	# several grammars in one process (PLAN.md D4.6)
+	rm -rf $(BUILDDIR)/twice && mkdir -p $(BUILDDIR)/twice/1 $(BUILDDIR)/twice/2
+	cd $(BUILDDIR) && ln -sf ../tests/TwiceTest.Mod . && $(POC) -o twicetest TwiceTest.Mod
+	($(BUILDDIR)/twicetest $(BUILDDIR)/twice 2>&1; echo "status $$?") | diff tests/expected-twice.txt -
+	for m in CalcS CalcP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/twice/1/$$m.Mod || exit 1; done
+	for m in CalcS CalcP CocoS CocoP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/twice/2/$$m.Mod || exit 1; done
+	test `ls $(BUILDDIR)/twice/2 | wc -l` -eq 4  # none from the runs with errors
+	# the examples
+	rm -rf $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
+	mkdir -p $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
 	cp examples/calc/Calc.ATG examples/calc/CalcMain.Mod $(BUILDDIR)/calc/
-	cd $(BUILDDIR)/calc && ../coco -frames ../../src Calc.ATG
+	cd $(BUILDDIR)/calc && ../coco -frames ../../src Calc.ATG > /dev/null
 	cd $(BUILDDIR)/calc && $(POC) -o calcmain CalcMain.Mod
 	for f in in in-crlf in-cr; do \
 	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
@@ -118,10 +95,6 @@ test: $(BUILDDIR)/coco test-target test-next
 	ln -sf ../../$(TARGET)/PeekTest.Mod $(BUILDDIR)/calc/
 	cd $(BUILDDIR)/calc && $(POC) -o peektest PeekTest.Mod
 	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -
-	for g in open-comment syntax sections; do \
-	  ($(BUILDDIR)/coco -frames src -o $(BUILDDIR) tests/$$g.ATG; echo "status $$?") 2>&1 \
-	    | diff tests/expected-$$g.txt - || exit 1; \
-	done
 	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
 	cd $(BUILDDIR)/context && ../coco -frames ../../src Ctx.ATG > /dev/null
 	cd $(BUILDDIR)/context && $(POC) -o ctxmain CtxMain.Mod

@@ -1,0 +1,13 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/dfa.ATG
+tests/dfa.ATG:8:3: (pos 164) token might be empty
+tests/dfa.ATG:9:14: (pos 195) contents of {...} must not be deletable
+tests/dfa.ATG:11:13: (pos 229) token string declared twice
+tests/dfa.ATG:11:3: (pos 219) tokens kw2 and kw cannot be distinguished
+tests/dfa.ATG:13:15: (pos 271) character set contains more than 1 character
+tests/dfa.ATG:14:15: (pos 296) comment delimiters may not be structured
+tests/dfa.ATG:15:15: (pos 323) comment delimiters must be 1 or 2 characters long
+tests/dfa.ATG:12:3: (pos 233) Tokens ident and ctx cannot be distinguished
+tests/dfa.ATG:17:37: (pos 384) tokens "ab" and ident cannot be distinguished
+
+status 1

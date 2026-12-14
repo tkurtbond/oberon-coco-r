@@ -7,7 +7,7 @@
 
      coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
 
-   as V2.2's (src/Coco.Mod), until D7.6 (PLAN.md D4.6): -x lists the
+   as V2.2's (src/Coco.Mod at the v2.2-poc tag), until D7.6 (PLAN.md D4.6): -x lists the
    cross reference ($7), -s the first and follow sets ($1); the frames
    are read from, and the modules written to, the grammar's directory
    unless -frames and -o say otherwise. It runs Coco.Compile, and exits
@@ -62,7 +62,7 @@ BEGIN
 		INC(i)
 	END;
 	IF srcName = "" THEN Fail("no grammar given", "") END;
-	Texts.WriteString(w, "Coco/R - Compiler-Compiler (PLAN.md D4)"); Texts.WriteLn(w);
+	Texts.WriteString(w, "Coco/R - Compiler-Compiler (Oberon, after the C# version)"); Texts.WriteLn(w);
 	Texts.Append(Oberon.Log, w.buf);
 	IF ~Coco.Compile(srcName, frameDir, outDir, ddt, NIL) THEN HALT(1) END
 END Run;

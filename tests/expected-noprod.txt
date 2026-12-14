@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/noprod.ATG checking
+tests/noprod.ATG:6:12: (pos 200) No production for B
+
+status 1

@@ -1,0 +1,26 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/errors.ATG
+tests/errors.ATG:5:3: (pos 115) name declared twice
+tests/errors.ATG:6:16: (pos 146) character set must not be empty
+tests/errors.ATG:7:13: (pos 163) character value too large
+tests/errors.ATG:10:3: (pos 207) name declared twice
+tests/errors.ATG:11:17: (pos 239) a literal must not be declared with a structure
+tests/errors.ATG:12:9: (pos 249) undefined name
+tests/errors.ATG:13:11: (pos 275) literal tokens must not contain blanks
+tests/errors.ATG:14:20: (pos 301) semantic action not allowed here
+tests/errors.ATG:15:11: (pos 314) empty token not allowed
+tests/errors.ATG:11:3: (pos 225) Tokens ident and "lit" cannot be distinguished
+tests/errors.ATG:14:3: (pos 284) Tokens ident and act cannot be distinguished
+tests/errors.ATG:11:3: (pos 225) Tokens ident and "lit" cannot be distinguished
+tests/errors.ATG:14:3: (pos 284) Tokens ident and act cannot be distinguished
+tests/errors.ATG:19:24: (pos 382) a literal must not have attributes
+tests/errors.ATG:19:31: (pos 389) only terminals may be weak
+tests/errors.ATG:19:43: (pos 401) empty token not allowed
+tests/errors.ATG:20:3: (pos 407) attribute mismatch between declaration and use of this symbol
+tests/errors.ATG:21:3: (pos 418) name declared twice
+tests/errors.ATG:22:6: (pos 432) attribute mismatch between declaration and use of this symbol
+tests/errors.ATG:23:3: (pos 443) attribute mismatch between declaration and use of this symbol
+tests/errors.ATG:24:3: (pos 454) this symbol kind not allowed on left side of production
+tests/errors.ATG:25:5: (pos 471) name does not match grammar name
+
+status 1

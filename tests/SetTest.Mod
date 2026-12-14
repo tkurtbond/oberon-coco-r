@@ -3,7 +3,7 @@
    operation against a plain array of BOOLEAN on random sets, and the
    lists' numbering as they grow, and prints how many checks failed.
 
-   Part of the Coco/R port's new design; GPL v2 or later, with the
+   Part of the Oberon port of Coco/R; GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md. *)
 MODULE SetTest;
 

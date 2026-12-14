@@ -1,6 +1,0 @@
-Coco/R - Compiler-Compiler (PLAN.md D4)
-next/tests/unreach.ATG checking
-next/tests/unreach.ATG:9:1: (pos 241) warning: B cannot be reached
-next/tests/unreach.ATG:10:1: (pos 252) warning: C cannot be reached
-
-status 0

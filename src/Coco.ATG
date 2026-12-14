@@ -6,9 +6,10 @@
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-   It is written in, and describes, the notation of V2.2's CR.ATG, so
-   that V2.2 Coco can generate its scanner and parser; D5 adds C#'s
-   notation. The parts of C#'s grammar that V2.2's notation has no
+   It is written in, and describes, the notation of V2.2's CR.ATG,
+   which V2.2 Coco generated its scanner and parser from until D4.7;
+   since then coco generates them itself, as src/CocoS.Mod and
+   src/CocoP.Mod. D5 adds C#'s notation. The parts of C#'s grammar that V2.2's notation has no
    syntax for (char tokens, ranges, IGNORECASE, option pragmas,
    resolvers) are left out; IMPORT, GLOBAL, FIELDS, CHR(n) and
    IGNORE CASE are V2.2's. *)

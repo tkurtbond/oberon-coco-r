@@ -1,10 +1,10 @@
 (* TwiceTest: compiles several grammars in one process with
    Coco.Compile (PLAN.md D4.6), some with errors, into the directories
    dir/1 and dir/2, where dir is its argument. The GNUmakefile checks
-   that the modules are those that build/next/coco writes, one grammar
+   that the modules are those that build/coco writes, one grammar
    per process, and that a run with errors writes none.
 
-   Part of the Coco/R port's new design; GPL v2 or later, with the
+   Part of the Oberon port of Coco/R; GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md. *)
 MODULE TwiceTest;
 
@@ -31,8 +31,8 @@ BEGIN
 	Args.Get(1, dir);
 	Run("examples/calc/Calc.ATG", "src", "1");
 	Run("tests/syntax.ATG", "src", "2");
-	Run("next/tests/parser.ATG", "next/tests/nowhere", "2");
-	Run("next/tests/nowhere.ATG", "src", "2");
-	Run("next/Coco.ATG", "src", "2");
+	Run("tests/parser.ATG", "tests/nowhere", "2");
+	Run("tests/nowhere.ATG", "src", "2");
+	Run("src/Coco.ATG", "src", "2");
 	Run("examples/calc/Calc.ATG", "src", "2")
 END TwiceTest.

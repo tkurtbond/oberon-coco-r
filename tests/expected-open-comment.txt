@@ -1,4 +1,4 @@
-Coco/R - Compiler-Compiler V2.2
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/open-comment.ATG
 tests/open-comment.ATG:2:1: (pos 11) comment not closed
 tests/open-comment.ATG:5:1: (pos 54) 'PRODUCTIONS' expected

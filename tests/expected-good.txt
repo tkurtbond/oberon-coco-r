@@ -1,0 +1,21 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+src/Coco.ATG checking
+src/Coco.ATG:287:1: (pos 13975) warning: Expression deletable
+src/Coco.ATG:295:1: (pos 14368) warning: Term deletable
+ +parser +scanner generated
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/calc/Calc.ATG checking
+examples/calc/Calc.ATG:19:3: (pos 490) warning: Calc deletable
+ +parser +scanner generated
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/context/Ctx.ATG checking
+examples/context/Ctx.ATG:14:3: (pos 365) warning: Ctx deletable
+ +parser +scanner generated
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/include/Incl.ATG checking
+examples/include/Incl.ATG:37:3: (pos 1308) warning: Incl deletable
+ +parser +scanner generated
+status 0

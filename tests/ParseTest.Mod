@@ -1,8 +1,8 @@
-(* ParseTest: runs the parser that build/next/coco generates from
+(* ParseTest: runs the parser that build/coco generates from
    parser.ATG on the file named, printing what its actions print and
    its errors, both to standard output (PLAN.md D4.5).
 
-   Part of the Coco/R port's new design; GPL v2 or later, with the
+   Part of the Oberon port of Coco/R; GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md. *)
 MODULE ParseTest;
 

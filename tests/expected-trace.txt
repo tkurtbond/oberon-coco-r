@@ -1,5 +1,5 @@
-Coco/R - Compiler-Compiler (PLAN.md D4)
-next/tests/trace.ATG
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/trace.ATG
 Graph nodes:
 ----------------------------------------------------
    n type name          next  down   sub   pos  line
@@ -278,7 +278,7 @@ First: node = 22
 
 First: node = null
 -- empty set --
-next/tests/trace.ATG:11:20: (pos 487) warning: LL1 warning in Stat: "else" is start & successor of deletable structure
+tests/trace.ATG:11:20: (pos 487) warning: LL1 warning in Stat: "else" is start & successor of deletable structure
 
 First: node = 27
 "skip" 

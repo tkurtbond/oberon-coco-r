@@ -1,4 +1,4 @@
-Coco/R - Compiler-Compiler V2.2
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/syntax.ATG
 tests/syntax.ATG:3:13: (pos 34) invalid SimSet
 

@@ -1,8 +1,8 @@
-(* ScanTest: runs the scanner that build/next/coco generates from
+(* ScanTest: runs the scanner that build/coco generates from
    states.ATG on states.txt, and prints each token's kind, position and
    text (PLAN.md D4.4).
 
-   Part of the Coco/R port's new design; GPL v2 or later, with the
+   Part of the Oberon port of Coco/R; GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md. *)
 MODULE ScanTest;
 

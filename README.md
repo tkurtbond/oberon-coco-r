@@ -1,8 +1,11 @@
 # Coco/R for poc
 
-Coco/R V2.2, the compiler generator by Hanspeter Mössenböck, in its
-Oberon version from ETH, ported to build with poc, the Peaseblossom
-Oberon-2 compiler (`~/Repos/Oberon/Peaseblossom`).
+Coco/R, the compiler generator by Hanspeter Mössenböck, in Oberon-2,
+built with poc, the Peaseblossom Oberon-2 compiler
+(`~/Repos/Oberon/Peaseblossom`). It began as a port of Coco/R V2.2,
+the Oberon version from ETH. Since PLAN.md D4 it has the design of
+Coco/R for C#, ported to Oberon, and V2.2 survives in the history (see
+"History" below).
 
 Coco/R takes an attributed grammar (`.ATG`) and generates a recursive
 descent parser and a scanner for it, as Oberon modules: for a grammar
@@ -13,9 +16,8 @@ named `X`, `XS.Mod` (the scanner) and `XP.Mod` (the parser).
 ```sh
 make          # build build/coco
 make test     # coco regenerates its own scanner and parser unchanged,
-              # the examples generate, compile and run, and
-              # build/next/coco gives the messages expected
-make next     # build build/next/coco, the new design (see below)
+              # gives the messages and traces expected, and the
+              # examples generate, compile and run
 make clean
 ```
 
@@ -42,8 +44,11 @@ on success, 1 if the grammar has errors or a frame file is missing,
 an output file (it says `-- file not created: <path>`). Coco writes the
 generated modules only at the end, and only if everything succeeded,
 so a failed run writes none of them. A grammar can also set
-the trace switches with the pragma `$digits` (see the comment at the
-top of `src/Coco.Mod`).
+the trace switches with the pragma `$digits`: 0 traces the automaton,
+1 lists the first and follow sets (as `-s`), 2 prints the syntax
+graph, 3 traces the computation of the first sets, 4 prints the ANY
+and SYNC sets, 6 lists the symbol table, 7 the cross reference (as
+`-x`), and 8 prints statistics. The traces go to standard output.
 
 The generated scanner reads a `Buffer`: `XS.OpenFile(name)` reads a
 file (NIL if it cannot) and `XS.OpenString(s)` takes a string.
@@ -97,9 +102,14 @@ of its own.
   archive.
 - `oberon-text/`: its files decoded, in Oberon V4 Text format, as they
   came.
-- `src/`: the sources, as plain text, ported. The first commit holds
-  them as they came, so `git diff <first commit> HEAD -- src` shows
-  the port.
+- `src/`: the sources. `Coco.ATG` is the grammar of grammars, and
+  `CocoS.Mod` and `CocoP.Mod` the scanner and parser coco generates
+  from it, committed so that coco can be built (see "Changing Coco"
+  below). `Tab`, `DFA` and `ParserGen` are the symbol table and
+  checks, the scanner generator, and the parser generator; `Coco` is
+  Coco/R as a library (`Coco.Compile`), and `CocoMain` its command
+  line. `BitSet` and `CharSet` are sets; `CRF` reads and writes plain
+  text files. `Parser.FRM` and `Scanner.FRM` are the frames.
 - `examples/calc/`: a small grammar, used by `make test`.
 - `examples/context/`: a grammar with a `CONTEXT` token (B3), used by
   `make test`.
@@ -108,51 +118,57 @@ of its own.
   `make test`.
 - `target/calc/`: the scanner and parser that D3's frames generate,
   written by hand first (D3.1), used by `make test`.
-- `tests/`: grammars with errors, and the messages Coco gives for them.
-- `next/`: the new Coco, which ports the design of Coco/R for C#
-  (PLAN.md D4), and `next/tests/`, the messages it gives.
+- `tests/`: grammars, the messages and traces Coco gives for them,
+  and test programs for the scanners and parsers it generates, its
+  sets, and its use as a library.
 - `COPYING`: the GNU General Public License, version 2 (see below).
 - `PLAN.md`: what was done and what is left.
 
-`src/Coco.Tool` is the original's tool text, which describes how Coco
-was used within the Oberon system; it also explains the grammar
-notation, with examples.
+`oberon-text/Coco.Tool` is the original's tool text, which describes
+how Coco was used within the Oberon system; it also explains the
+grammar notation, which coco still reads (until D5), with examples.
 
-## The port
+## Changing Coco
 
-The ETH sources compiled with poc almost unchanged. The port:
+`src/CocoS.Mod` and `src/CocoP.Mod` are generated from `src/Coco.ATG`,
+and `make test` checks that coco generates them again byte for byte.
+After a change to `Coco.ATG` or to the frames, regenerate them with
+the coco just built, and commit them with the change:
 
-- drops the obsolete `PROCEDURE *` marker (in `CRA.Mod`, `CRX.Mod`);
-- adds `CRF.Mod`, which reads and writes plain text files, in place of
-  `Texts.Open` and `Texts.Close`, which write Oberon's binary format;
-- rewrites `Coco.Mod` from an Oberon command (`Coco.Compile`) into a
-  program with a command line;
-- adds `CRT.generated`, set by the grammar's final action in `CR.ATG`
-  and `CRP.Mod`, so `coco` can exit with a failing status.
+```sh
+make && build/coco -frames src -o src src/Coco.ATG && make && make test
+```
 
-## The new design (next/)
+Coco.ATG can use a new feature of the notation, or of the frames,
+only once coco has it: first add the feature, build, and regenerate;
+then use it in Coco.ATG, build, and regenerate again.
 
-PLAN.md D4 replaces V2.2's internals, module globals with fixed limits
-(300 symbols, 1500 graph nodes, ...), with the design of Coco/R for C#:
-a `Tab` object (symbols, graph, sets, checks), a `DFA` object (the
-automaton and the scanner generator) and a `ParserGen` object, with no
-limits but memory. It is built in `next/` and moves into `src/` when
-it can reproduce itself (D4.7).
+## History
 
-`next/Coco.ATG` is the grammar of grammars, with the C# version's
-actions in Oberon. It is written in V2.2's notation, which it also
-describes for now, so `build/coco` generates its scanner and parser
-(`make next` does that, in `build/next`). So far (D4.1) `Tab`, `DFA`
-and `ParserGen` are stand-ins: `build/next/coco` reads a grammar and
-reports its errors, with the C# version's messages, but neither checks
-the grammar nor generates anything.
+The first commit holds Coco/R V2.2's ETH sources, decoded to plain
+text, in `src/`; the tag `v2.2-poc` holds them ported to poc. That
+port compiled them almost unchanged: it dropped the obsolete
+`PROCEDURE *` marker, added `CRF.Mod` to read and write plain text
+files, made `Coco.Mod` a program with a command line, and later made
+the generated scanners and parsers reentrant objects (PLAN.md D3).
+
+PLAN.md D4 then replaced V2.2's internals, module globals with fixed
+limits (300 symbols, 1500 graph nodes, ...), with the design of Coco/R
+for C#: a `Tab` object (symbols, graph, sets, checks), a `DFA` object
+(the automaton and the scanner generator) and a `ParserGen` object,
+with no limits but memory, and no state kept between grammars. It was
+built beside V2.2 in `next/`, with V2.2 generating its scanner and
+parser, until it could generate them itself; D4.7 moved it into `src/`
+and removed V2.2's modules (`CRS`, `CRP`, `CRT`, `CRA`, `CRX`, `Sets`,
+`CR.ATG`).
 
 ## License
 
-Coco/R V2.2's ETH sources (`Coco.Cod`, `oberon-text/`, and `src/`)
-came with no license statement.
+Coco/R V2.2's ETH sources (`Coco.Cod`, `oberon-text/`, and `src/` in
+the first commit and at the tag `v2.2-poc`) came with no license
+statement.
 
-The new Coco in `next/` is derived from Coco/R for C#, Copyright (c)
+Coco in `src/` is derived from Coco/R for C#, Copyright (c)
 1990, 2004 Hanspeter Mössenböck, University of Linz, extended by M.
 Löberbauer and A. Wöß, with improvements by Pat Terry. Like it, it is
 free software: you can redistribute it and/or modify it under the
@@ -173,4 +189,6 @@ It carries Coco/R's two exceptions, in their words:
 > License.
 
 So the scanners and parsers Coco generates for your grammars are not
-covered by the GPL.
+covered by the GPL. Nor are the frames, `src/Parser.FRM` and
+`src/Scanner.FRM`, which Coco copies into them; they carry no license
+header, since it would be copied into every module Coco generates.

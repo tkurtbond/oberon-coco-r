@@ -1,6 +1,0 @@
-Coco/R - Compiler-Compiler (PLAN.md D4)
-tests/sections.ATG
-tests/sections.ATG:8:1: (pos 164) GLOBAL given twice
-tests/sections.ATG:12:3: (pos 211) name reserved by the generated parser
-
-status 1
