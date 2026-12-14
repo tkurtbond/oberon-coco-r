@@ -49,19 +49,39 @@ file (NIL if it cannot) and `XS.OpenString(s)` takes a string.
 `Token` (`kind`, `pos`, `line`, `col`, `val`), and whose `Peek` and
 `ResetPeek` look ahead; it reports errors, such as a comment not
 closed, through its `errors` (`XS.Errors`, which writes
-`file:line:col: message` to standard error). The parser frame still
-uses V2.2's interface, `XS.Reset(buffer, errorProc)` and `XS.Get`, until
-PLAN.md D3.6. Input may contain any byte, `0X` included. The parser module `XP`
-has `XP.Errors`, which extends `XS.Errors` with `SynErr(line, col, n)`,
-giving the message Coco made for syntax error `n`, and
-`SemErr(line, col, msg)`; `XP.NewErrors()` makes one. Until the parser
-is an object (PLAN.md D3.5), it reports a syntax error through the
-error procedure given to `XS.Reset`, which can pass it on to `SynErr`
-as `examples/calc/CalcMain.Mod` does. Lines may end in LF,
-CR LF or CR. A lone CR reaches the grammar as LF, but a CR LF as CR
-then LF, so a grammar declares `eol = CHR(10)` and ignores CHR(13).
-`examples/calc/` shows a complete program: a grammar, a main module,
-and the input it is tested on.
+`file:line:col: message` to standard error). Input may contain any
+byte, `0X` included. Lines may end in LF, CR LF or CR. A lone CR
+reaches the grammar as LF, but a CR LF as CR then LF, so a grammar
+declares `eol = CHR(10)` and ignores CHR(13).
+
+The parser module `XP` has a parser object: `XP.NewParser(scanner)`
+makes one, with its `errors` (`XP.Errors`, which extends `XS.Errors`
+with `SynErr(line, col, n)`, giving the message Coco made for syntax
+error `n`, and `SemErr(line, col, msg)`), which the scanner shares;
+`p.Parse` parses, and `p.errors.count` says how many errors it found.
+Set `p.errors.fileName` to begin each message with the file's name,
+or give the parser an extension of `XP.Errors` to report them some
+other way. Each parser has its own state, so several can run at once.
+
+The productions become procedures nested inside `Parse`, and so do the
+grammar's declarations (those after `IMPORT`). An action can use `t`
+(the token just recognized: `t.val^` is its text), `la` (the
+lookahead token), `p` (the parser), `SemErr(msg)` and `Warning(msg)`,
+which report at `t`. A production must not be named after one of
+`Parse`'s locals or helpers (`p`, `t`, `la`, `errDist`, `scanner`,
+`SynErr`, `SemErr`, `Warning`, `Get`, `Expect`, `StartOf`,
+`ExpectWeak`, `WeakSeparator`, `Parse`; also `symSet`, `setSize`,
+`maxT` and `minErrDist`). Two sections may follow the declarations:
+
+```
+GLOBAL
+  CONST maxNumber = 1000000;   (* module-level declarations *)
+FIELDS
+  results*: LONGINT;           (* fields of the parser record *)
+```
+
+`examples/calc/` shows a complete program: a grammar using both, a
+main module, and the input it is tested on.
 
 ## Layout
 

@@ -12,9 +12,9 @@ TOKENS
 IGNORE eol + cr + CHR(9) + CHR(32)
 PRODUCTIONS
   Ctx = { Item }.
-  Item                    (. VAR s: ARRAY 32 OF CHAR; .)
-  = ( number              (. CtxS.GetName(CtxS.pos, CtxS.len, s); Out.String("number "); Out.String(s); Out.Ln .)
-    | real                (. CtxS.GetName(CtxS.pos, CtxS.len, s); Out.String("real "); Out.String(s); Out.Ln .)
+  Item
+  = ( number              (. Out.String("number "); Out.String(t.val^); Out.Ln .)
+    | real                (. Out.String("real "); Out.String(t.val^); Out.Ln .)
     | ".."                (. Out.String(".."); Out.Ln .)
     ).
 END Ctx.

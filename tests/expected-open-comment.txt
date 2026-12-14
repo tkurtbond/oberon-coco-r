@@ -2,6 +2,5 @@ Coco/R - Compiler-Compiler V2.2
 tests/open-comment.ATG
 tests/open-comment.ATG:2:1: comment not closed
 tests/open-comment.ATG:5:1: 'PRODUCTIONS' expected
-tests/open-comment.ATG:5:1: 'END' expected
 
 status 1

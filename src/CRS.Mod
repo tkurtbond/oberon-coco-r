@@ -9,7 +9,7 @@ CONST
 	CR = 0DH;
 	eofSym = 0;
 	commentNotClosed* = 300;  (*the error number Error gets for a comment left open (PLAN.md D3.3)*)
-  maxT = 41; noSym = 41;
+  maxT = 43; noSym = 43;
 
 TYPE
 	String* = POINTER TO ARRAY OF CHAR;
@@ -63,9 +63,10 @@ TYPE
 VAR
 	start: ARRAY 256 OF INTEGER;  (*the start state for each character; read only*)
 
-	(*The V2.2 interface, kept for the V2.2 parser frame until PLAN.md D3.6:
+	(*The V2.2 interface, kept for Coco's own parser until PLAN.md D3.6:
 	  a scanner, and the position, line, column (from 0) and length of the
-	  last token read and of the lookahead token*)
+	  last token read and of the lookahead token, which its Scan keeps up
+	  to date*)
 	buffer*: Buffer;  (*the input. To be set by the main pgm with Reset*)
 	scanner*: Scanner;
 	pos*: LONGINT;  (*position of current symbol*)
@@ -74,6 +75,7 @@ VAR
 	nextLine*, nextCol*, nextLen*: INTEGER;  (*line, column, length of lookahead symbol*)
 	errors*: INTEGER;  (*number of errors detected*)
 	Error*: ErrorProc;
+	pragma: BOOLEAN;  (*the lookahead token is a pragma*)
 
 (* ---------- Buffer ---------- *)
 
@@ -248,33 +250,36 @@ BEGIN
 	s.tval[s.tlen] := 0X;
     IF (s.tval[0] >= "A") & (s.tval[0] <= "W") THEN
       CASE s.tval[0] OF
-      | "A": IF s.tval^ = "ANY" THEN s.t.kind := 26
+      | "A": IF s.tval^ = "ANY" THEN s.t.kind := 28
         END
-      | "C": IF s.tval^ = "CASE" THEN s.t.kind := 20
-        ELSIF s.tval^ = "CHARACTERS" THEN s.t.kind := 12
-        ELSIF s.tval^ = "CHR" THEN s.t.kind := 23
-        ELSIF s.tval^ = "COMMENTS" THEN s.t.kind := 15
+      | "C": IF s.tval^ = "CASE" THEN s.t.kind := 22
+        ELSIF s.tval^ = "CHARACTERS" THEN s.t.kind := 14
+        ELSIF s.tval^ = "CHR" THEN s.t.kind := 25
+        ELSIF s.tval^ = "COMMENTS" THEN s.t.kind := 17
         ELSIF s.tval^ = "COMPILER" THEN s.t.kind := 5
-        ELSIF s.tval^ = "CONTEXT" THEN s.t.kind := 34
+        ELSIF s.tval^ = "CONTEXT" THEN s.t.kind := 36
         END
-      | "E": IF s.tval^ = "END" THEN s.t.kind := 11
+      | "E": IF s.tval^ = "END" THEN s.t.kind := 13
         END
-      | "F": IF s.tval^ = "FROM" THEN s.t.kind := 16
+      | "F": IF s.tval^ = "FIELDS" THEN s.t.kind := 9
+        ELSIF s.tval^ = "FROM" THEN s.t.kind := 18
         END
-      | "I": IF s.tval^ = "IGNORE" THEN s.t.kind := 19
+      | "G": IF s.tval^ = "GLOBAL" THEN s.t.kind := 8
+        END
+      | "I": IF s.tval^ = "IGNORE" THEN s.t.kind := 21
         ELSIF s.tval^ = "IMPORT" THEN s.t.kind := 6
         END
-      | "N": IF s.tval^ = "NESTED" THEN s.t.kind := 18
+      | "N": IF s.tval^ = "NESTED" THEN s.t.kind := 20
         END
-      | "P": IF s.tval^ = "PRAGMAS" THEN s.t.kind := 14
-        ELSIF s.tval^ = "PRODUCTIONS" THEN s.t.kind := 8
+      | "P": IF s.tval^ = "PRAGMAS" THEN s.t.kind := 16
+        ELSIF s.tval^ = "PRODUCTIONS" THEN s.t.kind := 10
         END
-      | "S": IF s.tval^ = "SYNC" THEN s.t.kind := 33
+      | "S": IF s.tval^ = "SYNC" THEN s.t.kind := 35
         END
-      | "T": IF s.tval^ = "TO" THEN s.t.kind := 17
-        ELSIF s.tval^ = "TOKENS" THEN s.t.kind := 13
+      | "T": IF s.tval^ = "TO" THEN s.t.kind := 19
+        ELSIF s.tval^ = "TOKENS" THEN s.t.kind := 15
         END
-      | "W": IF s.tval^ = "WEAK" THEN s.t.kind := 28
+      | "W": IF s.tval^ = "WEAK" THEN s.t.kind := 30
         END
       ELSE
       END
@@ -318,7 +323,7 @@ BEGIN
           ELSE t.kind := 4; EXIT
           END;
     |  5: IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN 
-          ELSE t.kind := 42; EXIT
+          ELSE t.kind := 44; EXIT
           END;
     |  6: IF ((s.ch>=0) & (s.ch<=9) OR (s.ch>=11) & (s.ch<=ORD("!")) OR (s.ch>=ORD("#"))) THEN 
           ELSIF ((s.ch=10)) THEN state := 3; 
@@ -331,30 +336,30 @@ BEGIN
           ELSE t.kind := noSym; EXIT
           END;
     |  8: t.kind := 7; EXIT
-    |  9: t.kind := 9; EXIT
+    |  9: t.kind := 11; EXIT
     | 10: IF (s.ch = ORD(">")) THEN state := 23; 
           ELSIF (s.ch = ORD(")")) THEN state := 25; 
-          ELSE t.kind := 10; EXIT
+          ELSE t.kind := 12; EXIT
           END;
-    | 11: t.kind := 21; EXIT
-    | 12: t.kind := 22; EXIT
+    | 11: t.kind := 23; EXIT
+    | 12: t.kind := 24; EXIT
     | 13: IF (s.ch = ORD(".")) THEN state := 24; 
-          ELSE t.kind := 24; EXIT
+          ELSE t.kind := 26; EXIT
           END;
-    | 14: t.kind := 25; EXIT
-    | 15: t.kind := 27; EXIT
-    | 16: t.kind := 29; EXIT
-    | 17: t.kind := 30; EXIT
-    | 18: t.kind := 31; EXIT
-    | 19: t.kind := 32; EXIT
+    | 14: t.kind := 27; EXIT
+    | 15: t.kind := 29; EXIT
+    | 16: t.kind := 31; EXIT
+    | 17: t.kind := 32; EXIT
+    | 18: t.kind := 33; EXIT
+    | 19: t.kind := 34; EXIT
     | 20: IF (s.ch = ORD(".")) THEN state := 22; 
-          ELSE t.kind := 35; EXIT
+          ELSE t.kind := 37; EXIT
           END;
-    | 21: t.kind := 36; EXIT
-    | 22: t.kind := 37; EXIT
-    | 23: t.kind := 38; EXIT
-    | 24: t.kind := 39; EXIT
-    | 25: t.kind := 40; EXIT
+    | 21: t.kind := 38; EXIT
+    | 22: t.kind := 39; EXIT
+    | 23: t.kind := 40; EXIT
+    | 24: t.kind := 41; EXIT
+    | 25: t.kind := 42; EXIT
 
 		END
 	END;
@@ -364,12 +369,26 @@ BEGIN
 	RETURN t
 END NextToken;
 
+(*Keep the V2.2 globals in step with the module-level scanner, whose
+  lookahead token is now t (PLAN.md D3.5): the current token moves on
+  only if the last lookahead was not a pragma, as V2.2's parser had it*)
+PROCEDURE Follow(t: Token);
+BEGIN
+	IF ~pragma THEN pos := nextPos; col := nextCol; line := nextLine; len := nextLen END;
+	nextPos := t.pos; nextCol := SHORT(t.col - 1); nextLine := SHORT(t.line);
+	nextLen := SHORT(LEN(t.val^) - 1);
+	pragma := t.kind > maxT
+END Follow;
+
 (*The next token, which may be one already seen through Peek*)
 PROCEDURE (s: Scanner) Scan*(): Token;
+	VAR t: Token;
 BEGIN
-	IF s.tokens.next = NIL THEN RETURN s.NextToken()
-	ELSE s.tokens := s.tokens.next; s.pt := s.tokens; RETURN s.tokens
-	END
+	IF s.tokens.next = NIL THEN t := s.NextToken()
+	ELSE s.tokens := s.tokens.next; s.pt := s.tokens; t := s.tokens
+	END;
+	IF s = scanner THEN Follow(t) END;  (*V2.2 interface*)
+	RETURN t
 END Scan;
 
 (*The token after the last one Peek returned, or after the last one Scan
@@ -402,16 +421,6 @@ END NewScanner;
 
 (* ---------- the V2.2 interface, until PLAN.md D3.6 ---------- *)
 
-PROCEDURE Get*(VAR sym: INTEGER);
-	VAR t: Token;
-BEGIN
-	pos := nextPos; col := nextCol; line := nextLine; len := nextLen;
-	t := scanner.Scan();
-	nextPos := t.pos; nextCol := SHORT(t.col - 1); nextLine := SHORT(t.line);
-	nextLen := SHORT(LEN(t.val^) - 1);
-	sym := t.kind
-END Get;
-
 PROCEDURE GetName*(pos: LONGINT; len: INTEGER; VAR s: ARRAY OF CHAR);
 	VAR i: INTEGER;
 BEGIN
@@ -428,7 +437,7 @@ BEGIN
 	buffer := b; Error := errProc; errors := 0;
 	scanner := NewScanner(b);
 	pos := 0; line := 0; col := 0; len := 0;
-	nextPos := 0; nextLine := 0; nextCol := 0; nextLen := 0
+	nextPos := 0; nextLine := 0; nextCol := 0; nextLen := 0; pragma := FALSE
 END Reset;
 
 PROCEDURE InitStart;

@@ -58,10 +58,18 @@ make clean
   coco from the committed `CRS.Mod` and the new CRA/CRX/Coco, generate
   the new `CRS.Mod` with it, copy that to `src`, then `make` and check
   the fixed point with `make test`.
-- **The scanner frame has two interfaces until D3.6**: the `Scanner`
-  object (`NewScanner`, `Scan`, `Peek`) and, over one module-level
-  scanner, V2.2's `Reset`, `Get` and globals, which `Parser.FRM` and
-  Coco's own parser still use.
+- **The scanner frame keeps a V2.2 bridge until D3.6**: besides the
+  `Scanner` object (`NewScanner`, `Scan`, `Peek`), `Reset` makes one
+  module-level `scanner`, whose `Scan` keeps V2.2's globals (`pos`,
+  `len`, `nextPos`, ...) up to date, skipping pragmas as V2.2's parser
+  did, and `Error` gets the comment-not-closed error. Only CR.ATG's
+  actions use them (`CRS.pos`, `CRS.GetName`, `CocoErr` through
+  `CRS.Error`); the generated parsers do not.
+- **Generated parsers nest the grammar's declarations and productions
+  inside `Parse`**, after `SynErr`, `SemErr` and `Warning` and before
+  `Get` (so pragma actions can use the declarations). poc accepts
+  CONST/VAR after procedures in a declaration sequence, but needs a
+  procedure declared before it is called.
 - **Texts.WriteLn writes a CR**; the code generators' `$` in `PutS`
   strings is a line end too. Both become LF on output.
 - Generated code must compile with poc: test a change to the code

@@ -1,0 +1,6 @@
+Coco/R - Compiler-Compiler V2.2
+tests/sections.ATG
+tests/sections.ATG:8:1: GLOBAL or FIELDS given twice
+tests/sections.ATG:12:3: name reserved by the generated parser
+
+status 1

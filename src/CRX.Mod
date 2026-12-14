@@ -7,6 +7,7 @@ CONST
 	maxTerm     =   3;   (* sets of size < maxTerm are enumerated *)
 
 	tErr = 0; altErr = 1; syncErr = 2;
+	nest = 2;  (*indentation of the productions, nested in Parse (PLAN.md D3.5)*)
 	EOL = 0AX; CR = 0DX;  (*PLAN.md D3.2*)
 
 VAR
@@ -229,7 +230,7 @@ BEGIN
 		i := 0;
 		WHILE i <= CRT.maxT DO
 			IF Sets.In (set, i) THEN
-				PutS(" (sym = "); PutI(i); Texts.Write(syn, ")");
+				PutS(" (la.kind = "); PutI(i); Texts.Write(syn, ")");
 				DEC(n); IF n > 0 THEN PutS(" OR") END
 			END ;
 			INC(i)
@@ -281,13 +282,13 @@ BEGIN
 				CRT.GetSet(gn.p1, s1);
 				GenErrorMsg (syncErr, curSy, errNr);
 				Indent(indent);
-				PutS("WHILE ~("); GenCond(s1); PutS(") DO Error(");
+				PutS("WHILE ~("); GenCond(s1); PutS(") DO SynErr(");
 				PutI(errNr); PutS("); Get END ;$")
 
 		| CRT.alt:
 				CRT.CompFirstSet(gp, s1); equal := Sets.Equal(s1, checked);
 				alts := Alternatives(gp);
-				IF alts > 5 THEN Indent(indent); PutS("CASE sym OF$") END ;
+				IF alts > 5 THEN Indent(indent); PutS("CASE la.kind OF$") END ;
 				gp2 := gp;
 				WHILE gp2 # 0 DO
 					CRT.GetNode(gp2, gn2);
@@ -304,7 +305,7 @@ BEGIN
 				END ;
 				IF ~ equal THEN
 					GenErrorMsg(altErr, curSy, errNr);
-					Indent(indent); PutS("ELSE Error("); PutI(errNr); PutS(")$")
+					Indent(indent); PutS("ELSE SynErr("); PutI(errNr); PutS(")$")
 				END ;
 				Indent(indent); PutS("END ;$")
 
@@ -341,27 +342,22 @@ BEGIN
 	END
 END GenCode;
 
+(*The pragmas' actions, in Get in the parser frame (PLAN.md D3.5)*)
 PROCEDURE GenCodePragmas;
-	VAR i, p: INTEGER; sn: CRT.SymbolNode;
-
-	PROCEDURE P(s1, s2: ARRAY OF CHAR);
-	BEGIN
-		PutS("      "); PutS(scanner); PutS(s1); PutS(" := "); PutS(scanner); PutS(s2); PutS(";$")
-	END P;
-
+	VAR i: INTEGER; sn: CRT.SymbolNode;
 BEGIN
 	i := CRT.maxT + 1;
 	WHILE i <= CRT.maxP DO
 		CRT.GetSym(i, sn);
-		PutS("      IF sym = "); PutI(i); PutS(" THEN$"); CopySourcePart(sn.semPos, 9); PutS("$      END ;$");
+		PutS("      IF la.kind = "); PutI(i); PutS(" THEN$"); CopySourcePart(sn.semPos, 9); PutS("$      END ;$");
 		INC(i)
-	END ;
-	P(".nextPos", ".pos"); P(".nextCol", ".col"); P(".nextLine", ".line"); P(".nextLen", ".len")
+	END
 END GenCodePragmas;
 
+(*Productions are nested in Parse, so their code is indented by nest (PLAN.md D3.5)*)
 PROCEDURE GenProcedureHeading (sn: CRT.SymbolNode; forward: BOOLEAN);
 BEGIN
-	PutS("PROCEDURE ");
+	Indent(nest); PutS("PROCEDURE ");
 	IF forward THEN Texts.Write(syn, "^") END ;
 	PutS(sn.name);
 	IF sn.attrPos.beg >= 0 THEN
@@ -389,13 +385,25 @@ BEGIN
 	curSy := CRT.firstNt;
 	WHILE curSy <= CRT.lastNt DO (* for all nonterminals *)
 		CRT.GetSym (curSy, sn); GenProcedureHeading (sn, FALSE);
-		IF sn.semPos.beg >= 0 THEN CopySourcePart(sn.semPos, 2); PutS(" $") END ;
-		PutS("BEGIN$"); Sets.Clear(checked);
-		GenCode (sn.struct, 2, checked);
-		PutS("END "); PutS(sn.name); PutS(";$$");
+		IF sn.semPos.beg >= 0 THEN CopySourcePart(sn.semPos, nest + 2); PutS(" $") END ;
+		Indent(nest); PutS("BEGIN$"); Sets.Clear(checked);
+		GenCode (sn.struct, nest + 2, checked);
+		Indent(nest); PutS("END "); PutS(sn.name); PutS(";$$");
 		INC (curSy);
 	END ;
 END GenProductions;
+
+(*Whether a production may not be named name, because the parser frame
+  uses it inside Parse (PLAN.md D3.5b)*)
+PROCEDURE Reserved* (name: ARRAY OF CHAR): BOOLEAN;
+BEGIN
+	RETURN (name = "p") OR (name = "t") OR (name = "la") OR (name = "errDist")
+		OR (name = "scanner") OR (name = "SynErr") OR (name = "SemErr")
+		OR (name = "Warning") OR (name = "Get") OR (name = "Expect")
+		OR (name = "StartOf") OR (name = "ExpectWeak") OR (name = "WeakSeparator")
+		OR (name = "Parse") OR (name = "symSet") OR (name = "setSize")
+		OR (name = "maxT") OR (name = "minErrDist")
+END Reserved;
 
 PROCEDURE InitSets;
 	VAR i, j: INTEGER;
@@ -414,6 +422,19 @@ END InitSets;
 
 PROCEDURE Show(t: Texts.Text; op: INTEGER; beg, end: LONGINT);
 BEGIN END Show;
+
+(*Copy a GLOBAL or FIELDS section (PLAN.md D3.5) to lines of its own,
+  after a blank line if blank, or if the grammar has none, drop the
+  line end after the frame's marker*)
+PROCEDURE CopySection (pos: CRT.Position; indent: INTEGER; blank: BOOLEAN);
+	VAR ch: CHAR;
+BEGIN
+	IF (pos.beg >= 0) & (pos.len > 0) THEN
+		IF blank THEN Texts.WriteLn(syn) END;
+		CopySourcePart(pos, indent)
+	ELSE Texts.Read(fram, ch)
+	END
+END CopySection;
 
 PROCEDURE GenCompiler*;
 	VAR errNr, i: INTEGER; checked: CRT.Set;
@@ -442,22 +463,19 @@ BEGIN
 	PutS("maxP        = "); PutI(CRT.maxP); PutS(";$");
 	PutS("  maxT        = "); PutI(CRT.maxT); PutS(";$");
 	PutS("  nrSets = ;$"); Texts.Append(t, syn.buf); pos := t.len - 2;
-	CopyFramePart("-->baseErrors"); PutS(scanner);  (* PLAN.md D3.4 *)
-	CopyFramePart("-->declarations"); CopySourcePart(CRT.semDeclPos, 0);
+	CopyFramePart("-->scanner"); PutS(scanner);
+	CopyFramePart("-->globals"); CopySection(CRT.globalPos, 0, TRUE);
+	CopyFramePart("-->scanner"); PutS(scanner);
+	CopyFramePart("-->fields"); CopySection(CRT.fieldsPos, 4, FALSE);
 	CopyFramePart("-->messages"); Texts.Append(t, syn.buf); msgPos := t.len;
-	CopyFramePart("-->errors"); PutS(scanner); PutS(".Error(n, "); PutS(scanner); PutS(".nextPos)");
-	CopyFramePart("-->scanProc");
-	IF CRT.maxT = CRT.maxP THEN PutS(scanner); PutS(".Get(sym)")
-	ELSE
-		PutS("LOOP "); PutS(scanner); PutS(".Get(sym);$");
-		PutS("    IF sym > maxT THEN$");
-		GenCodePragmas;
-		PutS("    ELSE EXIT$");
-		PutS("    END$");
-		PutS("END$")
-	END ;
+	CopyFramePart("-->scanner"); PutS(scanner);
+	CopyFramePart("-->scanner"); PutS(scanner);
+	CopyFramePart("-->scanner"); PutS(scanner);
+	CopyFramePart("-->declarations"); CopySourcePart(CRT.semDeclPos, 0);
+	CopyFramePart("-->pragmas"); GenCodePragmas;
 	CopyFramePart("-->productions"); GenForwardRefs; GenProductions;
 	CopyFramePart("-->parseRoot"); Sets.Clear(checked); GenCode (CRT.root, 2, checked);
+	CopyFramePart("-->scanner"); PutS(scanner);
 	CopyFramePart("-->initialization"); InitSets;
 	CopyFramePart("-->modulename"); PutS(parser); Texts.Write(syn, ".");
 	Texts.Append(t, syn.buf); Texts.Insert(t, msgPos, err.buf);

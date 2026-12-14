@@ -1,11 +1,11 @@
 MODULE CtxMain;
-IMPORT Args, Out, CtxS, CtxP;
-VAR b: CtxS.Buffer; name: ARRAY 256 OF CHAR;
-PROCEDURE Error (n: INTEGER; pos: LONGINT);
-BEGIN INC(CtxS.errors); Out.String("error "); Out.Int(n, 0); Out.String(" at "); Out.Int(pos, 0); Out.Ln
-END Error;
+IMPORT Args, Err, CtxS, CtxP;
+VAR name: ARRAY 256 OF CHAR; b: CtxS.Buffer; p: CtxP.Parser;
 BEGIN
   Args.Get(1, name); b := CtxS.OpenFile(name);
-  IF b = NIL THEN Out.String("cannot read "); Out.String(name); Out.Ln; HALT(2) END;
-  CtxS.Reset(b, Error); CtxP.Parse
+  IF b = NIL THEN Err.String("ctxmain: cannot read "); Err.String(name); Err.Ln; HALT(2) END;
+  p := CtxP.NewParser(CtxS.NewScanner(b));
+  p.errors.fileName := CtxS.NewString(name);
+  p.Parse;
+  IF p.errors.count > 0 THEN HALT(1) END
 END CtxMain.

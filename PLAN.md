@@ -245,7 +245,7 @@ Done. `Parser.FRM` generates the `Errors` of `target/calc/CalcP.Mod`:
 
 #### Phase D3.5: Parser
 
-Open. A `Parser` object holding `scanner`, `errors`, `t` (the last token
+Done. A `Parser` object holding `scanner`, `errors`, `t` (the last token
 read), `la` (the lookahead token) and `errDist` (minErrDist = 2), with
 `Get`, `Expect`, `ExpectWeak`, `WeakSeparator`, `StartOf`, `SynErr`,
 `SemErr` and `Parse`. A grammar's per-parser state is held in the
@@ -253,28 +253,64 @@ parser too (D3.1). The productions, and `Get` and the other helpers
 they call, are nested inside `Parse`. Actions use `t` and `la`, not
 the scanner's `pos` and `len`.
 
+`Parser.FRM` is rewritten in `target/calc`'s shape: `NewParser(scanner)`
+makes a parser whose `errors` (a new `Errors`) the scanner shares, and
+`Parse` holds `t`, `la`, `errDist` and `scanner` as locals, with
+`SynErr`, `SemErr`, `Warning`, the grammar's declarations, then `Get`,
+`Expect`, `StartOf`, `ExpectWeak`, `WeakSeparator` and the productions
+nested in it. CRX writes `la.kind` for `sym`, calls `SynErr`, and
+indents the nested productions. A syntax error is reported only after
+`minErrDist` (2) tokens have been read without one, so Coco's own
+second message at the same token (`tests/open-comment.ATG`) is gone.
+Pragma actions run inside `Get`.
+
+Coco's parser is generated from the new frame, but CR.ATG's actions
+are still V2.2's (D3.6). Until then the scanner frame keeps a bridge:
+the module-level `scanner` that `Reset` makes keeps V2.2's globals
+(`pos`, `len`, `nextPos`, ...) up to date in its `Scan`, leaving the
+current token where it was after a pragma, as V2.2's parser did.
+CR.ATG's `SemErr` is renamed `CocoErr`, since the frame now has a
+`SemErr`. Coco.Mod makes the parser with an `Errors` of its own, which
+writes syntax errors to the log as `Error` does the numbered ones.
+`examples/calc` and `examples/context` are rewritten for the new
+interface, and `examples/calc/big.txt` tests `SemErr`.
+
 ##### D3.5a: The parser-state section
 
-Open. Pick the section's keyword, add it to CR.ATG, and have CRX copy
+Done. Pick the section's keyword, add it to CR.ATG, and have CRX copy
 its field declarations into the parser record type. Decided
 (2026-12-14): the keyword is `FIELDS`, as `target/calc` uses.
+`CRT.fieldsPos` records it, from its first token to the end of its
+last; CRX indents it under the record's own fields.
 
 ##### D3.5b: Reserved names
 
-Open. CRX reports an error for a production or symbol named after one
+Done. CRX reports an error for a production or symbol named after one
 of `Parse`'s locals or helpers (D3.1), rather than leaving poc to
-report it in the generated module.
+report it in the generated module. `CRX.Reserved(name)` lists them;
+CR.ATG reports error 228, "name reserved by the generated parser", at
+a production so named (`tests/sections.ATG`). Only productions need
+it: tokens and pragmas become numbers in the generated parser.
 
 ##### D3.5c: Declarations inside Parse
 
-Open. CRX copies the grammar's declarations inside `Parse`, ahead of
+Done. CRX copies the grammar's declarations inside `Parse`, ahead of
 the productions (D3.1), and a new section, its keyword still to be
-picked, holds declarations for module level.
+picked, holds declarations for module level. Decided (2026-12-14): the
+keyword is `GLOBAL`. `CRT.globalPos` records it, and CRX copies it
+after the `Errors` type, before the `Parser` type, so the parser's
+fields can use its types. `GLOBAL` and `FIELDS` follow the plain
+declarations, in either order, each at most once (error 227). The
+declarations inside `Parse` come before `Get`, so that pragma actions
+can use them; that puts CONST and VAR after procedures, which poc
+accepts.
 
 #### Phase D3.6: Coco's front end on the new frames
 
 Open. Rewrite CR.ATG's actions for the new interface: `CRS.pos` becomes
-the token's position and `CRS.Error` becomes `SemErr`. Coco.Mod makes
+the token's position and `CRS.Error` (through `CocoErr`, D3.5) becomes
+`SemErr`, and drop the scanner frame's V2.2 bridge (`Reset`, the
+globals, `GetName`, `Error`). Coco.Mod makes
 the scanner, parser and errors objects. CRX's `CopySourcePart` and
 CRA's copying of comment text read from the `Buffer`, not from a
 `Texts.Text`. Regenerate CRS.Mod and CRP.Mod, which become the new

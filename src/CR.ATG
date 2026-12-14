@@ -13,10 +13,10 @@ VAR
   genScanner: BOOLEAN;
 
 
-PROCEDURE SemErr(nr: INTEGER);
+PROCEDURE CocoErr(nr: INTEGER);
 BEGIN
   CRS.Error(200+nr, CRS.pos);
-END SemErr;
+END CocoErr;
 
 PROCEDURE MatchLiteral(sp: INTEGER); (*store string either as token or as literal*)
   VAR sn, sn1: CRT.SymbolNode; matchedSp: INTEGER;
@@ -60,7 +60,7 @@ PROCEDURE FixString (VAR s: ARRAY OF CHAR; len: INTEGER);
 BEGIN
 	double := FALSE;
 	FOR i := 0 TO len-2 DO
-		IF s[i] = '"' THEN double := TRUE ELSIF s[i] = " " THEN SemErr(24) END
+		IF s[i] = '"' THEN double := TRUE ELSIF s[i] = " " THEN CocoErr(24) END
 	END;
 	IF ~ double THEN s[0] := '"'; s[len-1] := '"' END
 END FixString;
@@ -116,11 +116,23 @@ CR                              (. VAR undef, hasAttrs, ok, ok1: BOOLEAN; eofSy,
   | ANY 
   }                             (. CRT.semDeclPos.len := CRS.nextPos - CRT.semDeclPos.beg;
                                    CRT.semDeclPos.col := 0 .)
+  { "GLOBAL"                    (. IF CRT.globalPos.beg >= 0 THEN CocoErr(27) END;
+                                   CRT.globalPos.beg := CRS.nextPos;
+                                   CRT.globalPos.col := CRS.nextCol .)
+    {ANY}                       (. CRT.globalPos.len := CRS.pos + CRS.len - CRT.globalPos.beg;
+                                   IF CRT.globalPos.len < 0 THEN CRT.globalPos.len := 0 END .)
+  | "FIELDS"                    (. IF CRT.fieldsPos.beg >= 0 THEN CocoErr(27) END;
+                                   CRT.fieldsPos.beg := CRS.nextPos;
+                                   CRT.fieldsPos.col := CRS.nextCol .)
+    {ANY}                       (. CRT.fieldsPos.len := CRS.pos + CRS.len - CRT.fieldsPos.beg;
+                                   IF CRT.fieldsPos.len < 0 THEN CRT.fieldsPos.len := 0 END .)
+  }
   { Declaration }
                                 SYNC 
   "PRODUCTIONS"                 (. IF genScanner THEN CRA.MakeDeterministic(ok) END;
                                    CRT.nNodes := 0 .)
   { ident                       (. CRS.GetName(CRS.pos, CRS.len, name); 
+                                   IF CRX.Reserved(name) THEN CocoErr(28) END;
                                    sp := CRT.FindSym(name); undef := sp = CRT.noSym;
                                    IF undef THEN
                                      sp := CRT.NewSym(CRT.nt, name, CRS.line);
@@ -128,15 +140,15 @@ CR                              (. VAR undef, hasAttrs, ok, ok1: BOOLEAN; eofSy,
                                    ELSE
                                      CRT.GetSym(sp, sn);
                                      IF sn.typ = CRT.nt THEN
-                                       IF sn.struct > 0 THEN SemErr(7) END
-                                     ELSE SemErr(8)
+                                       IF sn.struct > 0 THEN CocoErr(7) END
+                                     ELSE CocoErr(8)
                                      END;
                                      sn.line := CRS.line
                                    END;
                                    hasAttrs := sn.attrPos.beg >= 0 .)
-    ( Attribs <sn.attrPos>      (. IF ~undef & ~hasAttrs THEN SemErr(9) END;
+    ( Attribs <sn.attrPos>      (. IF ~undef & ~hasAttrs THEN CocoErr(9) END;
                                    CRT.PutSym(sp, sn) .)
-    |                           (. IF ~undef & hasAttrs THEN SemErr(10) END .)
+    |                           (. IF ~undef & hasAttrs THEN CocoErr(10) END .)
     ) 
     [ SemText <sn.semPos>] 
     WEAK "="
@@ -144,14 +156,14 @@ CR                              (. VAR undef, hasAttrs, ok, ok1: BOOLEAN; eofSy,
                                    IF CRT.ddt[2] THEN CRT.PrintGraph END .) 
     WEAK "."
   }                             (. sp := CRT.FindSym(gramName);
-                                   IF sp = CRT.noSym THEN SemErr(11);
+                                   IF sp = CRT.noSym THEN CocoErr(11);
                                    ELSE
                                      CRT.GetSym(sp, sn); 
-                                     IF sn.attrPos.beg >= 0 THEN SemErr(12) END;
+                                     IF sn.attrPos.beg >= 0 THEN CocoErr(12) END;
                                      CRT.root := CRT.NewNode(CRT.nt, sp, gramLine);
                                    END .)
   "END" ident                   (. CRS.GetName(CRS.pos, CRS.len, name); 
-                                   IF name # gramName THEN SemErr(17) END;
+                                   IF name # gramName THEN CocoErr(17) END;
                                    IF CRS.errors = 0 THEN
                                      Texts.WriteString(w, " checking"); Texts.Append(Oberon.Log, w.buf);
                                      CRT.CompSymbolSets;
@@ -203,7 +215,7 @@ Declaration                     (. VAR gL1, gR1, gL2, gR2: INTEGER; nested: BOOL
 SetDecl                         (. VAR c: INTEGER; set: CRT.Set; name: CRT.Name; .)
 =
   ident                         (. CRS.GetName(CRS.pos, CRS.len, name);
-                                   c := CRT.ClassWithName(name); IF c >= 0 THEN SemErr(7) END .)
+                                   c := CRT.ClassWithName(name); IF c >= 0 THEN CocoErr(7) END .)
   "=" Set <set>                 (. c := CRT.NewClass(name, set) .)
   ".".
 (*------------------------------------------------------------------------------------*)
@@ -218,7 +230,7 @@ SimSet <VAR set: CRT.Set>       (. VAR c, n, i: INTEGER; name: CRT.Name; s: ARRA
 =
   ident                         (. CRS.GetName(CRS.pos, CRS.len, name);
                                    c := CRT.ClassWithName(name);
-                                   IF c < 0 THEN SemErr(15); Sets.Clear(set)
+                                   IF c < 0 THEN CocoErr(15); Sets.Clear(set)
                                    ELSE CRT.GetClass(c, set)
                                    END .)
 | string                        (. CRS.GetName(CRS.pos, CRS.len, s);
@@ -240,21 +252,21 @@ SimSet <VAR set: CRT.Set>       (. VAR c, n, i: INTEGER; name: CRT.Name; s: ARRA
 TokenDecl <typ: INTEGER>        (. VAR sp, kind, gL, gR: INTEGER; sn: CRT.SymbolNode;
                                        pos: CRT.Position; name: CRT.Name; .)
 =
-  Symbol <name, kind>           (. IF CRT.FindSym(name) # CRT.noSym THEN SemErr(7)
+  Symbol <name, kind>           (. IF CRT.FindSym(name) # CRT.noSym THEN CocoErr(7)
                                    ELSE 
                                      sp := CRT.NewSym(typ, name, CRS.line);
                                      CRT.GetSym(sp, sn); sn.struct := CRT.classToken;
                                      CRT.PutSym(sp, sn)
                                    END .)
   SYNC
-  ( "=" TokenExpr <gL, gR> "."  (. IF kind # ident THEN SemErr(13) END;
+  ( "=" TokenExpr <gL, gR> "."  (. IF kind # ident THEN CocoErr(13) END;
                                    CRT.CompleteGraph(gR);
                                    CRA.ConvertToStates(gL, sp) .)
   |                             (. IF kind = ident THEN genScanner := FALSE
                                    ELSE MatchLiteral(sp)
                                    END .)
   )
-  [ SemText <pos>               (. IF typ = CRT.t THEN SemErr(14) END;
+  [ SemText <pos>               (. IF typ = CRT.t THEN CocoErr(14) END;
                                    CRT.GetSym(sp, sn); sn.semPos := pos; CRT.PutSym(sp, sn) .)
   ].
 (*------------------------------------------------------------------------------------*)
@@ -295,9 +307,9 @@ Factor <VAR gL, gR: INTEGER>    (. VAR sp, kind, c: INTEGER; name: CRT.Name;
                                      END
                                    END;
                                    CRT.GetSym(sp, sn);
-                                   IF ~(sn.typ IN {CRT.t,CRT.nt}) THEN SemErr(4) END;
+                                   IF ~(sn.typ IN {CRT.t,CRT.nt}) THEN CocoErr(4) END;
                                    IF weak THEN 
-                                     IF sn.typ = CRT.t THEN sn.typ := CRT.wt ELSE SemErr(23) END
+                                     IF sn.typ = CRT.t THEN sn.typ := CRT.wt ELSE CocoErr(23) END
                                    END;
                                    gL := CRT.NewNode(sn.typ, sp, CRS.line); gR := gL .)
                                 
@@ -305,11 +317,11 @@ Factor <VAR gL, gR: INTEGER>    (. VAR sp, kind, c: INTEGER; name: CRT.Name;
                                    CRT.GetSym(sp, sn);
                                    IF undef THEN 
                                      sn.attrPos := pos; CRT.PutSym(sp, sn)
-                                   ELSIF sn.attrPos.beg < 0 THEN SemErr(5)
+                                   ELSIF sn.attrPos.beg < 0 THEN CocoErr(5)
                                    END;
-                                   IF kind # ident THEN SemErr(3) END .)
+                                   IF kind # ident THEN CocoErr(3) END .)
   |                             (. CRT.GetSym(sp, sn);
-                                   IF sn.attrPos.beg >= 0 THEN SemErr(6) END .)
+                                   IF sn.attrPos.beg >= 0 THEN CocoErr(6) END .)
   )
 | "(" Expression <gL, gR> ")"
 | "[" Expression <gL, gR> "]"   (. CRT.MakeOption(gL, gR) .)
@@ -348,7 +360,7 @@ TokenFactor <VAR gL, gR: INTEGER> (. VAR kind, c: INTEGER; set: CRT.Set; name: C
 ( Symbol <name, kind>           (. IF kind = ident THEN
                                      c := CRT.ClassWithName(name);
                                      IF c < 0 THEN
-                                       SemErr(15); 
+                                       CocoErr(15); 
                                        Sets.Clear(set); c := CRT.NewClass(name, set)
                                      END;
                                      gL := CRT.NewNode(CRT.class, c, 0); gR := gL
@@ -377,8 +389,8 @@ Attribs <VAR attrPos: CRT.Position> =
 SemText <VAR semPos: CRT.Position> = 
   "(."                          (. semPos.beg := CRS.nextPos; semPos.col := CRS.nextCol .)
   { ANY
-  | badString                   (. SemErr(18) .)
-  | "(."                        (. SemErr(19) .)
+  | badString                   (. CocoErr(18) .)
+  | "(."                        (. CocoErr(19) .)
   }
   ".)"                          (. semPos.len := CRS.pos - semPos.beg .).
 

@@ -1,0 +1,13 @@
+COMPILER X
+(* PLAN.md D3.5: GLOBAL given twice, and a production named after one
+   of the generated parser's helpers *)
+GLOBAL
+  CONST a = 1;
+FIELDS
+  n: INTEGER;
+GLOBAL
+  CONST b = 2;
+PRODUCTIONS
+  X = Get.
+  Get = "a".
+END X.

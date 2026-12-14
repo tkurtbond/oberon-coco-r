@@ -90,6 +90,8 @@ VAR
 	maxC*:    INTEGER; (* index of last character class                      *)
 	semDeclPos*:  Position;  (*position of global semantic declarations*)
 	importPos*: Position; (*position of imported identifiers*)
+	globalPos*: Position;  (*the GLOBAL section: module-level declarations (PLAN.md D3.5c)*)
+	fieldsPos*: Position;  (*the FIELDS section: the parser record's fields (PLAN.md D3.5a)*)
 	ignored*: Set;       (* characters ignored by the scanner            *)
 	ignoreCase*:  BOOLEAN;   (* TRUE: scanner treats lower case as upper case*)
 	ddt*: ARRAY 10 OF BOOLEAN; (* debug and test switches    *)
@@ -982,7 +984,8 @@ BEGIN
 	firstNt := maxSymbols; maxP := maxSymbols; maxT := -1; maxC := -1;
 	lastNt := maxP - 1;
 	dummyName := 0; generated := FALSE;
-	nNodes := 0 
+	nNodes := 0;
+	globalPos.beg := -1; fieldsPos.beg := -1  (*PLAN.md D3.5*)
 END Init;
 
 BEGIN (* CRT *)

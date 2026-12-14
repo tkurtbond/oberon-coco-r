@@ -1,6 +1,12 @@
 COMPILER Calc
+(* A calculator: each expression ended by ";" is printed. It shows the
+   parser's sections (PLAN.md D3.5): GLOBAL for module-level
+   declarations and FIELDS for the parser's own state. *)
 IMPORT Out;
-VAR result: LONGINT;
+GLOBAL
+  CONST maxNumber = 1000000;
+FIELDS
+  results*: LONGINT;  (* the values printed *)
 CHARACTERS
   digit = "0123456789".
   eol = CHR(10).
@@ -11,14 +17,16 @@ COMMENTS FROM "(*" TO "*)" NESTED
 IGNORE eol + cr + CHR(9) + CHR(32)
 PRODUCTIONS
   Calc                    (. VAR v: LONGINT; .)
-  = { Expr <v>            (. Out.Int(v, 0); Out.Ln .)
+  =                       (. p.results := 0 .)
+    { Expr <v>            (. Out.Int(v, 0); Out.Ln; INC(p.results) .)
       ";" }.
   Expr <VAR v: LONGINT>   (. VAR w: LONGINT; .)
   = Term <v> { "+" Term <w> (. v := v + w .) | "-" Term <w> (. v := v - w .) }.
   Term <VAR v: LONGINT>   (. VAR w: LONGINT; .)
   = Factor <v> { "*" Factor <w> (. v := v * w .) }.
-  Factor <VAR v: LONGINT> (. VAR i: INTEGER; s: ARRAY 32 OF CHAR; .)
-  = number                (. CalcS.GetName(CalcS.pos, CalcS.len, s); v := 0; i := 0;
-                             WHILE s[i] # 0X DO v := v * 10 + ORD(s[i]) - ORD("0"); INC(i) END .)
+  Factor <VAR v: LONGINT> (. VAR i: INTEGER; .)
+  = number                (. v := 0; i := 0;
+                             WHILE t.val[i] # 0X DO v := v * 10 + ORD(t.val[i]) - ORD("0"); INC(i) END;
+                             IF v > maxNumber THEN SemErr("number too large") END .)
   | "(" Expr <v> ")".
 END Calc.
