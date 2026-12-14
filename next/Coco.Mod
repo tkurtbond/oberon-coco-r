@@ -1,35 +1,35 @@
-(* Coco: the command line of Coco/R, as in Coco/R for C# (Coco.cs).
+(* Coco: Coco/R as a library, as in Coco/R for C# (Coco.cs).
 
    Derived from Coco/R for C#, Copyright (c) 1990, 2004 Hanspeter
    Moessenboeck, University of Linz, extended by M. Loeberbauer and
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-     coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
-
-   as V2.2's (src/Coco.Mod). PLAN.md D4: it reads the grammar, reports
-   its errors and checks it (D4.3), and writes the scanner (D4.4) and
-   the parser (D4.5). It exits with status 1 if the grammar has
-   errors, 2 if the command line is wrong. *)
+   PLAN.md D4.6. Compile does what C#'s Main does once it has read the
+   command line, which CocoMain reads: it makes the scanner, the parser,
+   Tab, DFA and ParserGen for the grammar, parses it, which checks it
+   and makes the modules, and writes them if there were no errors. Coco
+   keeps no state between calls, so a program may compile any number of
+   grammars. The traces go to Oberon.Log; C#'s go to trace.txt (D7.6). *)
 MODULE Coco;
 
-IMPORT Args, Oberon, Texts, CocoS, CocoP, Tab, DFA, ParserGen, CRF;
+IMPORT Oberon, Texts, CocoS, CocoP, Tab, DFA, ParserGen, CRF;
 
 TYPE
-	(* reports the scanner's and parser's errors to Oberon.Log *)
-	Errors = POINTER TO RECORD (CocoP.ErrorsDesc)
+	(* reports the scanner's, parser's and checks' errors to Oberon.Log *)
+	Errors* = POINTER TO ErrorsDesc;
+	ErrorsDesc* = RECORD (CocoP.ErrorsDesc)
 		name: ARRAY CRF.pathLength OF CHAR  (* the grammar's file *)
 	END;
-
-VAR
-	w: Texts.Writer;
 
 (* write msg, as file:line:col: (pos N) msg, or alone if line is 0 (a
    position Coco does not know), with "warning: " before a warning's;
    after a line end if the log is not at the start of a line *)
 PROCEDURE (e: Errors) Report (line, col, pos: LONGINT; warning: BOOLEAN; msg: ARRAY OF CHAR);
+	VAR w: Texts.Writer;
 BEGIN
-	Tab.BeginLine(w);  (* after the grammar's name, or a trace *)
+	Texts.OpenWriter(w);
+	Tab.BeginLine(w, Oberon.Log);  (* after the grammar's name, or a trace *)
 	IF line > 0 THEN
 		Texts.WriteString(w, e.name); Texts.Write(w, ":");
 		Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
@@ -50,73 +50,43 @@ BEGIN
 	e.Report(line, col, pos, TRUE, msg)
 END Warning;
 
-PROCEDURE Usage;
+(* errors that report to Oberon.Log, naming the grammar's file srcName *)
+PROCEDURE NewErrors* (srcName: ARRAY OF CHAR): Errors;
+	VAR e: Errors;
 BEGIN
-	Texts.WriteString(w, "usage: coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG"); Texts.WriteLn(w);
-	Texts.Append(Oberon.Log, w.buf)
-END Usage;
+	NEW(e); e.count := 0; e.fileName := NIL; COPY(srcName, e.name); RETURN e
+END NewErrors;
 
-PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
+(* Compile the grammar in the file srcName: write the parser and the
+   scanner made from the frames in frameDir into outDir ("" for either:
+   the grammar's directory), and report its errors and warnings to e
+   (NIL: NewErrors(srcName)), whose count it sets to 0 first. ddt holds
+   the trace switches, as -trace or the $ pragma gives them (Tab.SetDDT).
+   TRUE if there were no errors, and the modules were written. *)
+PROCEDURE Compile* (srcName, frameDir, outDir, ddt: ARRAY OF CHAR; e: CocoP.Errors): BOOLEAN;
+	VAR src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; w: Texts.Writer;
+		msg: ARRAY 2 * CRF.pathLength OF CHAR;
 BEGIN
-	Texts.WriteString(w, "coco: "); Texts.WriteString(w, s1); Texts.WriteString(w, s2); Texts.WriteLn(w);
-	Usage; HALT(2)
-END Fail;
-
-PROCEDURE Compile*;
-	VAR i, j: INTEGER; framesGiven, outGiven, xref, starts: BOOLEAN;
-		arg, dir, srcName: ARRAY CRF.pathLength OF CHAR;
-		src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; e: Errors; ok: BOOLEAN;
-BEGIN
-	srcName := ""; framesGiven := FALSE; outGiven := FALSE; xref := FALSE; starts := FALSE;
-	i := 1;
-	WHILE i < Args.argc DO
-		Args.Get(i, arg);
-		IF (arg = "-h") OR (arg = "-help") OR (arg = "--help") THEN Usage; RETURN
-		ELSIF arg = "-frames" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-frames needs a directory", "") END;
-			Args.Get(i, CRF.frameDir); framesGiven := TRUE
-		ELSIF arg = "-o" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-o needs a directory", "") END;
-			Args.Get(i, CRF.outDir); outGiven := TRUE
-		ELSIF (arg[0] = "-") & (arg[1] # 0X) THEN
-			j := 1;
-			WHILE arg[j] # 0X DO
-				IF CAP(arg[j]) = "X" THEN xref := TRUE
-				ELSIF CAP(arg[j]) = "S" THEN starts := TRUE
-				ELSE Fail("unknown option ", arg)
-				END;
-				INC(j)
-			END
-		ELSIF srcName # "" THEN Fail("more than one grammar: ", arg)
-		ELSE COPY(arg, srcName)
-		END;
-		INC(i)
-	END;
-	IF srcName = "" THEN Fail("no grammar given", "") END;
-	CRF.Dir(srcName, dir);
-	IF ~framesGiven THEN COPY(dir, CRF.frameDir) END;
-	IF ~outGiven THEN COPY(dir, CRF.outDir) END;
-
+	IF e = NIL THEN e := NewErrors(srcName) END;
+	e.count := 0;
 	src := CocoS.OpenFile(srcName);
-	IF src = NIL THEN Texts.WriteString(w, "coco: cannot read "); Texts.WriteString(w, srcName); Texts.WriteLn(w);
-		Texts.Append(Oberon.Log, w.buf); HALT(1)
+	IF src = NIL THEN
+		msg := "cannot read "; Tab.Append(msg, srcName); e.Error(0, 0, -1, msg);
+		RETURN FALSE
 	END;
-	Texts.WriteString(w, "Coco/R - Compiler-Compiler (PLAN.md D4)"); Texts.WriteLn(w);
-	Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
-	NEW(e); e.count := 0; e.fileName := NIL; COPY(srcName, e.name);
+	Texts.OpenWriter(w); Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
 	s := CocoS.NewScanner(src); p := CocoP.NewParser(s);
 	p.errors := e; s.errors := e;
 	p.tab := Tab.New(e);
-	p.tab.ddt[7] := xref; p.tab.ddt[1] := starts;
+	COPY(srcName, p.tab.srcName); CRF.Dir(srcName, p.tab.srcDir);
+	IF frameDir = "" THEN COPY(p.tab.srcDir, p.tab.frameDir) ELSE COPY(frameDir, p.tab.frameDir) END;
+	IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;
+	p.tab.SetDDT(ddt);
 	p.dfa := DFA.New(p.tab, e);
 	p.pgen := ParserGen.New(p.tab, p.dfa, src, e);
 	p.Parse;
-	IF e.count > 0 THEN HALT(1) END;
-	CRF.WriteOutputs(ok);  (* the parser and the scanner *)
-	IF ~ok THEN HALT(1) END
+	IF e.count = 0 THEN p.tab.WriteOutputs END;  (* the parser and the scanner *)
+	RETURN e.count = 0
 END Compile;
 
-BEGIN
-	Texts.OpenWriter(w);
-	Compile
 END Coco.

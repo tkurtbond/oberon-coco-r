@@ -30,10 +30,10 @@
    - The code is indented with spaces, as V2.2's is; actions keep their
      indentation, less the column they start at.
    - No checkEOF (PLAN.md D7.1) and no token constants (D7.3).
-   The statistics ($8) are C#'s, and go to Oberon.Log (D4.6). *)
+   The statistics ($8) are C#'s, and go to tab.trace. *)
 MODULE ParserGen;
 
-IMPORT Texts, Oberon, CocoS, Tab, DFA, BitSet, CRF;
+IMPORT Texts, CocoS, Tab, DFA, BitSet, CRF;
 
 CONST
 	maxTerm = 3;  (* sets of up to maxTerm terminals are enumerated *)
@@ -455,7 +455,8 @@ END InitSets;
 PROCEDURE Show (t: Texts.Text; op: INTEGER; beg, end: LONGINT);
 END Show;
 
-(* the parser, from the frame Parser.FRM, kept for CRF.WriteOutputs *)
+(* the parser, from the frame Parser.FRM, kept for tab.WriteOutputs;
+   nothing, with an error, if there is no frame *)
 PROCEDURE (pgen: ParserGen) WriteParser*;
 	VAR t: Texts.Text; i: INTEGER; nSetsPos, msgPos: LONGINT;
 		parser, scanner: ARRAY CRF.pathLength OF CHAR;
@@ -465,7 +466,9 @@ BEGIN
 	COPY(pgen.tab.gramSy.name^, parser); Append(parser, "P");
 	COPY(pgen.tab.gramSy.name^, scanner); Append(scanner, "S");
 
-	NEW(t); CRF.OpenFrame(t, "Parser.FRM"); Texts.OpenReader(pgen.fram, t, 0);
+	t := pgen.tab.OpenFrame("Parser.FRM");
+	IF t = NIL THEN RETURN END;
+	Texts.OpenReader(pgen.fram, t, 0);
 	Texts.OpenWriter(pgen.err);
 	FOR i := 0 TO pgen.tab.terminals.count - 1 DO pgen.GenErrorMsg(tErr, pgen.tab.terminals.Get(i)) END;
 
@@ -499,13 +502,13 @@ BEGIN
 	Texts.Append(t, pgen.gen.buf); Texts.Insert(t, msgPos, pgen.err.buf);
 	pgen.PutI(pgen.nSets); Texts.Insert(t, nSetsPos, pgen.gen.buf);
 	Append(parser, ".Mod");
-	CRF.StoreOutput(t, parser)
+	pgen.tab.StoreOutput(t, parser)
 END WriteParser;
 
-(* C#'s statistics, to Oberon.Log *)
+(* C#'s statistics, to tab.trace *)
 PROCEDURE (pgen: ParserGen) WriteStatistics*;
 BEGIN
-	Tab.BeginLine(pgen.w); Texts.WriteLn(pgen.w);
+	Tab.BeginLine(pgen.w, pgen.tab.trace); Texts.WriteLn(pgen.w);
 	Texts.WriteInt(pgen.w, pgen.tab.terminals.count, 0); Texts.WriteString(pgen.w, " terminals");
 	Texts.WriteLn(pgen.w);
 	Texts.WriteInt(pgen.w, pgen.tab.terminals.count + pgen.tab.pragmas.count
@@ -514,7 +517,7 @@ BEGIN
 	Texts.WriteInt(pgen.w, pgen.tab.nodes.count, 0); Texts.WriteString(pgen.w, " nodes");
 	Texts.WriteLn(pgen.w);
 	Texts.WriteInt(pgen.w, pgen.nSets, 0); Texts.WriteString(pgen.w, " sets"); Texts.WriteLn(pgen.w);
-	Texts.Append(Oberon.Log, pgen.w.buf)
+	Texts.Append(pgen.tab.trace, pgen.w.buf)
 END WriteStatistics;
 
 PROCEDURE New* (tab: Tab.Tab; dfa: DFA.DFA; src: CocoS.Buffer; errors: CocoS.Errors): ParserGen;

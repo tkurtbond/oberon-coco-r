@@ -21,10 +21,10 @@
      their sets are in state numbers that DeleteRedundantStates has
      since changed.
    - IGNORE CASE is not yet in the scanner: WriteScanner says so.
-   - Traces go to Oberon.Log, as Tab's do. *)
+   - Traces go to tab.trace, as Tab's do. *)
 MODULE DFA;
 
-IMPORT Texts, Oberon, CocoS, Tab, CharSet, BitSet, CRF;
+IMPORT Texts, CocoS, Tab, CharSet, BitSet, CRF;
 
 CONST
 	maxByte = 0FFH;  (* the largest character the scanner reads, until D8 *)
@@ -667,7 +667,7 @@ PROCEDURE (dfa: DFA) PrintStates*;
 	VAR state: State; action: Action; targ: Target; first: BOOLEAN;
 		s: ARRAY 12 OF CHAR; c: Tab.CharClass;
 BEGIN
-	Tab.BeginLine(dfa.w); Texts.WriteLn(dfa.w);
+	Tab.BeginLine(dfa.w, dfa.tab.trace); Texts.WriteLn(dfa.w);
 	Texts.WriteString(dfa.w, "---------- states ----------"); Texts.WriteLn(dfa.w);
 	state := dfa.firstState;
 	WHILE state # NIL DO
@@ -699,7 +699,7 @@ BEGIN
 	END;
 	Texts.WriteLn(dfa.w);
 	Texts.WriteString(dfa.w, "---------- character classes ----------"); Texts.WriteLn(dfa.w);
-	Texts.Append(Oberon.Log, dfa.w.buf);
+	Texts.Append(dfa.tab.trace, dfa.w.buf);
 	dfa.tab.WriteCharClasses
 END PrintStates;
 
@@ -993,7 +993,8 @@ END WriteStartTab;
 PROCEDURE Show (t: Texts.Text; op: INTEGER; beg, end: LONGINT);
 END Show;
 
-(* the scanner, from the frame Scanner.FRM, kept for CRF.WriteOutputs *)
+(* the scanner, from the frame Scanner.FRM, kept for tab.WriteOutputs;
+   nothing, with an error, if there is no frame *)
 PROCEDURE (dfa: DFA) WriteScanner*;
 	VAR t: Texts.Text; com: Comment; i: INTEGER; state: State; set: CharSet.Set;
 		name: ARRAY CRF.pathLength OF CHAR;
@@ -1002,7 +1003,9 @@ BEGIN
 	IF dfa.ignoreCase THEN
 		dfa.errors.Warning(0, 0, 0, "IGNORE CASE is not yet in the scanner (PLAN.md D4.4)")
 	END;
-	NEW(t); CRF.OpenFrame(t, "Scanner.FRM"); Texts.OpenReader(dfa.fram, t, 0);
+	t := dfa.tab.OpenFrame("Scanner.FRM");
+	IF t = NIL THEN RETURN END;
+	Texts.OpenReader(dfa.fram, t, 0);
 	Texts.OpenWriter(dfa.out);
 	COPY(dfa.tab.gramSy.name^, name); Append(name, "S");
 
@@ -1042,7 +1045,7 @@ BEGIN
 
 	NEW(t); t.notify := Show; Texts.Open(t, ""); Texts.Append(t, dfa.out.buf);
 	Append(name, ".Mod");
-	CRF.StoreOutput(t, name)
+	dfa.tab.StoreOutput(t, name)
 END WriteScanner;
 
 PROCEDURE New* (tab: Tab.Tab; errors: CocoS.Errors): DFA;

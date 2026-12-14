@@ -41,7 +41,8 @@ make clean
   `build/next/coco`: `build/coco` generates `CocoS.Mod` and `CocoP.Mod`
   from `next/Coco.ATG` into `build/next` (not committed), and poc
   compiles them with `next/*.Mod` and `src/CRF.Mod`. A new module goes
-  in `NEXT_MODULES`. It writes the scanner (`<Grammar>S.Mod`, D4.4) and
+  in `NEXT_MODULES`. `next/Coco.Mod` is a library (`Coco.Compile`, D4.6),
+  with no module state; `next/CocoMain.Mod` is the command line. It writes the scanner (`<Grammar>S.Mod`, D4.4) and
   the parser (`<Grammar>P.Mod`, D4.5) from `src/`'s frames, so it runs
   with `-frames src`. `make test-next` (part of `make test`) checks its
   messages and traces against `next/tests/expected-*.txt` (a grammar
@@ -53,7 +54,9 @@ make clean
   `next/tests/SetTest.Mod`, the tests of the sets and Tab's lists
   (`expected-sets.txt`); and checks the fixed point: a coco built from
   the `CocoS.Mod` and `CocoP.Mod` that `build/next/coco` writes
-  writes them again, byte for byte (`build/next/fix`). Its modules are GPL
+  writes them again, byte for byte (`build/next/fix`); and runs
+  `next/tests/TwiceTest.Mod`, which compiles several grammars, some
+  with errors, in one process (`expected-twice.txt`). Its modules are GPL
   (`COPYING`): each starts with a comment naming its C# origin and the
   license; keep that in new ones.
 

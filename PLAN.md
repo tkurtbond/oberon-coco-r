@@ -394,7 +394,8 @@ moves it into `src/`.
   lists, so that the actions find what they declared; everything else
   does nothing, and `GrammarOk` is FALSE. D4.3 to D4.5 fill them in.
   `CharSet` is a stand-in too, a bit set of `0X`–`0FFX` (D4.2a).
-- `next/Coco.Mod` has V2.2's command line and reuses `src/CRF.Mod`.
+- `next/Coco.Mod` has V2.2's command line and reuses `src/CRF.Mod`
+  (since D4.6, `next/CocoMain.Mod` has the command line).
 - `make test` runs `test-next`: the grammars here that read without
   errors still do, and those in `tests/` and `next/tests/errors.ATG`
   give the messages in `next/tests/`. The semantic messages are C#'s
@@ -620,16 +621,42 @@ No checkEOF (D7.1) and no token constants (D7.3) yet.
 
 #### Phase D4.6: Coco
 
-Open. `Coco.Mod` makes the objects and reads the command line. Coco has
-no module state, so a program could run Coco on two grammars in one
-process. Decide where the traces go: `Oberon.Log`, as now, or C#'s
-`trace.txt`.
+Done. Coco has no module state, so a program can run it on any number
+of grammars in one process. Decided (2026-12-14):
+- **A library and a command line.** `next/Coco.Mod` is the library:
+  `Compile(srcName, frameDir, outDir, ddt, errors)` does what C#'s
+  `Main` does once it has read the command line, and returns TRUE if
+  there were no errors. `""` for `frameDir` or `outDir` is the
+  grammar's directory; `ddt` is a string of trace switches
+  (`Tab.SetDDT`); `errors` NIL gives `Coco.NewErrors(srcName)`, which
+  reports to `Oberon.Log`. `next/CocoMain.Mod` reads the command line,
+  V2.2's until D7.6 (`-x` is `$7`, `-s` `$1`), and sets the exit status.
+- **Traces** go to `tab.trace`, a text that `Tab.New` sets to
+  `Oberon.Log`; DFA's states trace and ParserGen's statistics use it
+  too. D7.6 points it at `trace.txt`. `Tab.BeginLine` takes the text
+  it is to start a line in.
+- **CRF's globals** are Tab's fields, as in C#: `srcName`, `srcDir`,
+  `frameDir`, `outDir`, and the modules kept until all are made.
+  `tab.OpenFrame`, `tab.StoreOutput` and `tab.WriteOutputs` replace
+  `CRF.OpenFrame`, `CRF.StoreOutput` and `CRF.WriteOutputs`, which V2.2
+  keeps until D4.7. A missing or empty frame and a module that cannot
+  be written are errors through `errors`, not a `HALT`; after one,
+  `Coco.ATG` generates nothing more, and nothing is written. A grammar
+  that cannot be read is an error too.
+
+`next/tests/TwiceTest.Mod`, in `make test-next`, compiles six grammars
+in one process: two with errors, one with a missing frame, one that
+cannot be read, and two good ones, `Calc.ATG` twice. The good ones'
+modules must be those `build/next/coco` writes, and the others must
+write none.
 
 #### Phase D4.7: Retire V2.2
 
 Open. Delete CRS, CRP, CRT, CRA, CRX, Sets and CR.ATG from `src/`. The
 first commit and the `v2.2-poc` tag keep them. Update README, AGENTS.md
-and the `GNUmakefile`'s `MODULES`.
+and the `GNUmakefile`'s `MODULES`. CRF keeps `Join`, `Dir`, `Open` and `Store`;
+its globals, `OpenFrame`, `StoreOutput` and `WriteOutputs` go, as Tab
+does their work since D4.6.
 
 ### Development D5: The grammar notation of Coco/R 2014
 
@@ -818,7 +845,7 @@ the modules are `<Grammar>S` and `<Grammar>P` as now.
 #### Phase D7.6: Trace output
 
 Open. `-trace letters` and the `$` switches write to `trace.txt` in the
-output directory, which is deleted if it ends up empty. The output
+output directory (`tab.trace`, D4.6), which is deleted if it ends up empty. The output
 covers the automaton, first and follow sets, the graph, ANY and SYNC
 sets, statistics, the symbol table and the cross-reference. This
 replaces `-x` and `-s`.

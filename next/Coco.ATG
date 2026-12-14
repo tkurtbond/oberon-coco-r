@@ -168,13 +168,15 @@ Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: 
                                      IF p.tab.GrammarOk() THEN
                                        Log(" +parser");
                                        p.pgen.WriteParser;
-                                       IF genScanner THEN
+                                       IF genScanner & (p.errors.count = 0) THEN
                                          Log(" +scanner");
                                          p.dfa.WriteScanner;
                                          IF p.tab.ddt[0] THEN p.dfa.PrintStates END
                                        END;
-                                       Log(" generated");
-                                       IF p.tab.ddt[8] THEN p.pgen.WriteStatistics END
+                                       IF p.errors.count = 0 THEN
+                                         Log(" generated");
+                                         IF p.tab.ddt[8] THEN p.pgen.WriteStatistics END
+                                       END
                                      END
                                    END;
                                    IF p.tab.ddt[6] THEN p.tab.PrintSymbolTable END;

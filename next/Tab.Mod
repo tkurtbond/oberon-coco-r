@@ -17,15 +17,18 @@
      errors.SemErr(msg) gives no position. Their messages lose C#'s
      indentation, and the resolver warnings their "Warning: ", as
      errors.Warning marks every warning.
-   - The traces ($ switches) go to Oberon.Log, as V2.2's do; C# writes
-     them to trace.txt (D4.6).
+   - The traces ($ switches) go to the text trace, Oberon.Log unless
+     the caller gives another; C# writes them to trace.txt (D7.6).
+   - Tab also keeps the generated modules until they are all made, and
+     writes them only then (WriteOutputs), so that a run that fails
+     writes none of them (PLAN.md B2, D4.6).
    - Strings have no escapes until D5, so StrToGraph takes the
      characters between the quotes as they are, and Escape, Unescape
      and SetOption wait for D5. An empty string gives an eps graph,
      where C#'s gives one with no left end. *)
 MODULE Tab;
 
-IMPORT Texts, Oberon, CocoS, BitSet, CharSet;
+IMPORT Texts, Oberon, CocoS, BitSet, CharSet, CRF;
 
 CONST
 	(* node types (Node.typ) *)
@@ -151,9 +154,22 @@ TYPE
 		next: CNode
 	END;
 
+	(* a generated module, not yet written *)
+	Output = POINTER TO OutputDesc;
+	OutputDesc = RECORD
+		t: Texts.Text;
+		path: ARRAY CRF.pathLength OF CHAR;
+		next: Output
+	END;
+
 	Tab* = POINTER TO TabDesc;
 	TabDesc* = RECORD
 		errors*: CocoS.Errors;  (* where the checks report *)
+		trace*: Texts.Text;  (* where the traces go *)
+		srcName*: ARRAY CRF.pathLength OF CHAR;  (* the grammar's file *)
+		srcDir*: ARRAY CRF.pathLength OF CHAR;  (* its directory; "" for the current one *)
+		frameDir*: ARRAY CRF.pathLength OF CHAR;  (* where the frames are; "" for the current directory *)
+		outDir*: ARRAY CRF.pathLength OF CHAR;  (* where the generated modules go; "" likewise *)
 		semDeclPos*: Position;  (* the grammar's declarations, after COMPILER name *)
 		ignored*: CharSet.Set;  (* the characters the scanner skips *)
 		ddt*: ARRAY 10 OF BOOLEAN;  (* trace switches, $0 to $9 *)
@@ -172,6 +188,7 @@ TYPE
 		dummyName: INTEGER;  (* the next class "#A", "#B", ... *)
 		visited: BitSet.Set;  (* marks for graph walks *)
 		curSy: Symbol;  (* the symbol whose sets are being computed *)
+		outputs, lastOutput: Output;  (* in the order StoreOutput was called *)
 		w: Texts.Writer  (* traces *)
 	END;
 
@@ -263,19 +280,20 @@ END NewGraph;
 
 (* ---------- Trace output ---------- *)
 
-(* a line end in w, unless Oberon.Log is empty or ends in one: so that a
-   trace or message starts on a line of its own *)
-PROCEDURE BeginLine* (VAR w: Texts.Writer);
+(* a line end in w, unless the text t, which w is to be appended to, is
+   empty or ends in one: so that a trace or message starts on a line of
+   its own *)
+PROCEDURE BeginLine* (VAR w: Texts.Writer; t: Texts.Text);
 	VAR r: Texts.Reader; ch: CHAR;
 BEGIN
-	IF Oberon.Log.len > 0 THEN
-		Texts.OpenReader(r, Oberon.Log, Oberon.Log.len - 1); Texts.Read(r, ch);
+	IF t.len > 0 THEN
+		Texts.OpenReader(r, t, t.len - 1); Texts.Read(r, ch);
 		IF ch # 0DX THEN Texts.WriteLn(w) END
 	END
 END BeginLine;
 
 PROCEDURE Flush (tab: Tab);
-BEGIN Texts.Append(Oberon.Log, tab.w.buf)
+BEGIN Texts.Append(tab.trace, tab.w.buf)
 END Flush;
 
 PROCEDURE Spaces (VAR w: Texts.Writer; n: LONGINT);
@@ -284,7 +302,7 @@ BEGIN
 END Spaces;
 
 (* append s to d, cut to fit *)
-PROCEDURE Append (VAR d: ARRAY OF CHAR; s: ARRAY OF CHAR);
+PROCEDURE Append* (VAR d: ARRAY OF CHAR; s: ARRAY OF CHAR);
 	VAR i, j: LONGINT;
 BEGIN
 	i := 0; WHILE (i < LEN(d)) & (d[i] # 0X) DO INC(i) END;
@@ -465,7 +483,7 @@ END PrintSym;
 PROCEDURE (tab: Tab) PrintSymbolTable*;
 	VAR i: INTEGER; l: Literal;
 BEGIN
-	BeginLine(tab.w);
+	BeginLine(tab.w, tab.trace);
 	Texts.WriteString(tab.w, "Symbol Table:"); Texts.WriteLn(tab.w);
 	Texts.WriteString(tab.w, "------------"); Texts.WriteLn(tab.w); Texts.WriteLn(tab.w);
 	Texts.WriteString(tab.w, " nr name          typ  hasAt graph  del    line tokenKind"); Texts.WriteLn(tab.w);
@@ -645,7 +663,7 @@ END DelSubGraph;
 PROCEDURE (tab: Tab) PrintNodes*;
 	VAR i: INTEGER; p: Node; c: CharClass;
 BEGIN
-	BeginLine(tab.w);
+	BeginLine(tab.w, tab.trace);
 	Texts.WriteString(tab.w, "Graph nodes:"); Texts.WriteLn(tab.w);
 	Texts.WriteString(tab.w, "----------------------------------------------------"); Texts.WriteLn(tab.w);
 	Texts.WriteString(tab.w, "   n type name          next  down   sub   pos  line"); Texts.WriteLn(tab.w);
@@ -726,7 +744,7 @@ END WriteCh;
 PROCEDURE (tab: Tab) WriteCharClasses*;
 	VAR i: INTEGER; c: CharClass; r: CharSet.Range;
 BEGIN
-	BeginLine(tab.w);
+	BeginLine(tab.w, tab.trace);
 	FOR i := 0 TO tab.classes.count - 1 DO
 		c := tab.classes.elem[i];
 		WriteLeft(tab.w, c.name^, 10); Texts.WriteString(tab.w, ": ");
@@ -774,7 +792,7 @@ PROCEDURE (tab: Tab) First* (p: Node): BitSet.Set;
 BEGIN
 	fs := tab.First0(p, BitSet.New(tab.nodes.count));
 	IF tab.ddt[3] THEN
-		BeginLine(tab.w); Texts.WriteLn(tab.w);
+		BeginLine(tab.w, tab.trace); Texts.WriteLn(tab.w);
 		IF p # NIL THEN Texts.WriteString(tab.w, "First: node = "); Texts.WriteInt(tab.w, p.n, 0)
 		ELSE Texts.WriteString(tab.w, "First: node = null")
 		END;
@@ -998,7 +1016,7 @@ BEGIN
 	tab.CompFollowSets;
 	tab.CompSyncSets;
 	IF tab.ddt[1] THEN
-		BeginLine(tab.w); Texts.WriteLn(tab.w);
+		BeginLine(tab.w, tab.trace); Texts.WriteLn(tab.w);
 		Texts.WriteString(tab.w, "First & follow symbols:"); Texts.WriteLn(tab.w);
 		Texts.WriteString(tab.w, "----------------------"); Texts.WriteLn(tab.w); Texts.WriteLn(tab.w);
 		FOR i := 0 TO tab.nonterminals.count - 1 DO
@@ -1011,7 +1029,7 @@ BEGIN
 		Flush(tab)
 	END;
 	IF tab.ddt[4] THEN
-		BeginLine(tab.w); Texts.WriteLn(tab.w);
+		BeginLine(tab.w, tab.trace); Texts.WriteLn(tab.w);
 		Texts.WriteString(tab.w, "ANY and SYNC sets:"); Texts.WriteLn(tab.w);
 		Texts.WriteString(tab.w, "-----------------"); Texts.WriteLn(tab.w);
 		FOR i := 0 TO tab.nodes.count - 1 DO
@@ -1377,7 +1395,7 @@ BEGIN
 		p := tab.nodes.elem[i];
 		IF (p.typ = t) OR (p.typ = wt) OR (p.typ = nt) THEN AddLine(Entry(p.sym), p.line) END
 	END;
-	BeginLine(tab.w); Texts.WriteLn(tab.w);
+	BeginLine(tab.w, tab.trace); Texts.WriteLn(tab.w);
 	Texts.WriteString(tab.w, "Cross reference list:"); Texts.WriteLn(tab.w);
 	Texts.WriteString(tab.w, "--------------------"); Texts.WriteLn(tab.w); Texts.WriteLn(tab.w);
 	e := list;
@@ -1423,11 +1441,55 @@ BEGIN
 	END
 END SetDDT;
 
-(* a new table that reports to errors; it holds the symbol EOF and node 0 *)
+(* ---------- Frames and generated modules ---------- *)
+
+(* the frame name, from frameDir, or NIL, with an error, if it is not
+   there or is empty *)
+PROCEDURE (tab: Tab) OpenFrame* (name: ARRAY OF CHAR): Texts.Text;
+	VAR t: Texts.Text; path, msg: ARRAY 2 * CRF.pathLength OF CHAR; ok: BOOLEAN;
+BEGIN
+	CRF.Join(tab.frameDir, name, path); NEW(t); CRF.Open(t, path, ok);
+	IF ok & (t.len > 0) THEN RETURN t END;
+	msg := "frame file "; Append(msg, path);
+	IF ok THEN Append(msg, " is empty")
+	ELSE Append(msg, " not found; give the frame files' directory with -frames")
+	END;
+	tab.errors.Error(0, 0, -1, msg);
+	RETURN NIL
+END OpenFrame;
+
+(* keep t, to be written as the module name in outDir by WriteOutputs *)
+PROCEDURE (tab: Tab) StoreOutput* (t: Texts.Text; name: ARRAY OF CHAR);
+	VAR o: Output;
+BEGIN
+	NEW(o); o.next := NIL; o.t := t; CRF.Join(tab.outDir, name, o.path);
+	IF tab.outputs = NIL THEN tab.outputs := o ELSE tab.lastOutput.next := o END;
+	tab.lastOutput := o
+END StoreOutput;
+
+(* write the modules StoreOutput kept, and forget them; an error for
+   each that cannot be written *)
+PROCEDURE (tab: Tab) WriteOutputs*;
+	VAR o: Output; ok: BOOLEAN; msg: ARRAY 2 * CRF.pathLength OF CHAR;
+BEGIN
+	o := tab.outputs;
+	WHILE o # NIL DO
+		CRF.Store(o.t, o.path, ok);
+		IF ~ok THEN msg := "cannot write "; Append(msg, o.path); tab.errors.Error(0, 0, -1, msg) END;
+		o := o.next
+	END;
+	tab.outputs := NIL; tab.lastOutput := NIL
+END WriteOutputs;
+
+(* a new table that reports to errors and traces to Oberon.Log; it holds
+   the symbol EOF and node 0 *)
 PROCEDURE New* (errors: CocoS.Errors): Tab;
 	VAR tab: Tab; i: INTEGER;
 BEGIN
-	NEW(tab); tab.errors := errors; tab.ignored := CharSet.New();
+	NEW(tab); tab.errors := errors; tab.trace := Oberon.Log;
+	tab.srcName := ""; tab.srcDir := ""; tab.frameDir := ""; tab.outDir := "";
+	tab.outputs := NIL; tab.lastOutput := NIL;
+	tab.ignored := CharSet.New();
 	tab.terminals := NewSymbolList(); tab.pragmas := NewSymbolList();
 	tab.nonterminals := NewSymbolList(); tab.nodes := NewNodeList();
 	tab.classes := NewClassList();

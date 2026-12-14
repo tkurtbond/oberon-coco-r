@@ -36,7 +36,7 @@ $(BUILDDIR)/coco: $(SOURCES)
 # scanner and parser that V2.2 Coco generates from next/Coco.ATG, and
 # src/CRF.Mod
 NEXTDIR = $(BUILDDIR)/next
-NEXT_MODULES = BitSet CharSet Tab DFA ParserGen Coco
+NEXT_MODULES = BitSet CharSet Tab DFA ParserGen Coco CocoMain
 NEXT_SOURCES = $(addprefix next/,$(addsuffix .Mod,$(NEXT_MODULES)))
 
 next: $(NEXTDIR)/coco
@@ -46,7 +46,7 @@ $(NEXTDIR)/coco: $(BUILDDIR)/coco next/Coco.ATG $(NEXT_SOURCES) src/CRF.Mod src/
 	mkdir -p $(NEXTDIR)
 	$(BUILDDIR)/coco -frames src -o $(NEXTDIR) next/Coco.ATG > /dev/null
 	cd $(NEXTDIR) && for m in $(NEXT_MODULES); do ln -sf ../../next/$$m.Mod .; done
-	cd $(NEXTDIR) && ln -sf ../../src/CRF.Mod . && $(POC) -o coco Coco.Mod
+	cd $(NEXTDIR) && ln -sf ../../src/CRF.Mod . && $(POC) -o coco CocoMain.Mod
 
 # The grammars that must read without errors, those with errors,
 NEXT_GOOD = next/Coco.ATG src/CR.ATG examples/calc/Calc.ATG \
@@ -72,12 +72,19 @@ test-next: $(NEXTDIR)/coco
 	($(NEXTDIR)/out/parsetest next/tests/parse.txt 2>&1; echo "status $$?") | diff next/tests/expected-parse.txt -
 	cd $(NEXTDIR) && ln -sf ../../next/tests/SetTest.Mod . && $(POC) -o settest SetTest.Mod
 	$(NEXTDIR)/settest | diff next/tests/expected-sets.txt -
+	# several grammars in one process (PLAN.md D4.6)
+	rm -rf $(NEXTDIR)/twice && mkdir -p $(NEXTDIR)/twice/1 $(NEXTDIR)/twice/2
+	cd $(NEXTDIR) && ln -sf ../../next/tests/TwiceTest.Mod . && $(POC) -o twicetest TwiceTest.Mod
+	($(NEXTDIR)/twicetest $(NEXTDIR)/twice 2>&1; echo "status $$?") | diff next/tests/expected-twice.txt -
+	for m in CalcS CalcP; do cmp $(NEXTDIR)/out/$$m.Mod $(NEXTDIR)/twice/1/$$m.Mod || exit 1; done
+	for m in CalcS CalcP CocoS CocoP; do cmp $(NEXTDIR)/out/$$m.Mod $(NEXTDIR)/twice/2/$$m.Mod || exit 1; done
+	test `ls $(NEXTDIR)/twice/2 | wc -l` -eq 4  # none from the runs with errors
 	# the fixed point (PLAN.md D4.5): a coco built from the CocoS.Mod and
 	# CocoP.Mod that the new coco wrote into out/ writes them again
 	rm -rf $(NEXTDIR)/fix && mkdir -p $(NEXTDIR)/fix/gen
 	cp $(NEXTDIR)/out/CocoS.Mod $(NEXTDIR)/out/CocoP.Mod $(NEXTDIR)/fix/
 	cd $(NEXTDIR)/fix && for m in $(NEXT_MODULES); do ln -sf ../../../next/$$m.Mod .; done
-	cd $(NEXTDIR)/fix && ln -sf ../../../src/CRF.Mod . && $(POC) -o coco Coco.Mod
+	cd $(NEXTDIR)/fix && ln -sf ../../../src/CRF.Mod . && $(POC) -o coco CocoMain.Mod
 	$(NEXTDIR)/fix/coco -frames src -o $(NEXTDIR)/fix/gen next/Coco.ATG > /dev/null
 	cmp $(NEXTDIR)/out/CocoS.Mod $(NEXTDIR)/fix/gen/CocoS.Mod
 	cmp $(NEXTDIR)/out/CocoP.Mod $(NEXTDIR)/fix/gen/CocoP.Mod

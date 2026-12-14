@@ -1,0 +1,73 @@
+(* CocoMain: Coco/R's command line, as in Coco/R for C# (Coco.cs).
+
+   Derived from Coco/R for C#, Copyright (c) 1990, 2004 Hanspeter
+   Moessenboeck, University of Linz, extended by M. Loeberbauer and
+   A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
+   Coco/R exceptions: see COPYING and README.md.
+
+     coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
+
+   as V2.2's (src/Coco.Mod), until D7.6 (PLAN.md D4.6): -x lists the
+   cross reference ($7), -s the first and follow sets ($1); the frames
+   are read from, and the modules written to, the grammar's directory
+   unless -frames and -o say otherwise. It runs Coco.Compile, and exits
+   with status 1 if the grammar has errors, 2 if the command line is
+   wrong. *)
+MODULE CocoMain;
+
+IMPORT Args, Oberon, Texts, Tab, Coco, CRF;
+
+VAR
+	w: Texts.Writer;
+
+PROCEDURE Usage;
+BEGIN
+	Texts.WriteString(w, "usage: coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG"); Texts.WriteLn(w);
+	Texts.Append(Oberon.Log, w.buf)
+END Usage;
+
+PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
+BEGIN
+	Texts.WriteString(w, "coco: "); Texts.WriteString(w, s1); Texts.WriteString(w, s2); Texts.WriteLn(w);
+	Usage; HALT(2)
+END Fail;
+
+PROCEDURE Run;
+	VAR i, j: INTEGER; arg, srcName, frameDir, outDir: ARRAY CRF.pathLength OF CHAR;
+		ddt: ARRAY 3 OF CHAR;
+BEGIN
+	srcName := ""; frameDir := ""; outDir := ""; ddt := "";
+	i := 1;
+	WHILE i < Args.argc DO
+		Args.Get(i, arg);
+		IF (arg = "-h") OR (arg = "-help") OR (arg = "--help") THEN Usage; RETURN
+		ELSIF arg = "-frames" THEN
+			INC(i); IF i >= Args.argc THEN Fail("-frames needs a directory", "") END;
+			Args.Get(i, frameDir)
+		ELSIF arg = "-o" THEN
+			INC(i); IF i >= Args.argc THEN Fail("-o needs a directory", "") END;
+			Args.Get(i, outDir)
+		ELSIF (arg[0] = "-") & (arg[1] # 0X) THEN
+			j := 1;
+			WHILE arg[j] # 0X DO
+				IF CAP(arg[j]) = "X" THEN Tab.Append(ddt, "7")
+				ELSIF CAP(arg[j]) = "S" THEN Tab.Append(ddt, "1")
+				ELSE Fail("unknown option ", arg)
+				END;
+				INC(j)
+			END
+		ELSIF srcName # "" THEN Fail("more than one grammar: ", arg)
+		ELSE COPY(arg, srcName)
+		END;
+		INC(i)
+	END;
+	IF srcName = "" THEN Fail("no grammar given", "") END;
+	Texts.WriteString(w, "Coco/R - Compiler-Compiler (PLAN.md D4)"); Texts.WriteLn(w);
+	Texts.Append(Oberon.Log, w.buf);
+	IF ~Coco.Compile(srcName, frameDir, outDir, ddt, NIL) THEN HALT(1) END
+END Run;
+
+BEGIN
+	Texts.OpenWriter(w);
+	Run
+END CocoMain.

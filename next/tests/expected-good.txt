@@ -1,7 +1,7 @@
 Coco/R - Compiler-Compiler (PLAN.md D4)
 next/Coco.ATG checking
-next/Coco.ATG:284:1: (pos 13750) warning: Expression deletable
-next/Coco.ATG:292:1: (pos 14143) warning: Term deletable
+next/Coco.ATG:286:1: (pos 13886) warning: Expression deletable
+next/Coco.ATG:294:1: (pos 14279) warning: Term deletable
  +parser +scanner generated
 status 0
 Coco/R - Compiler-Compiler (PLAN.md D4)
