@@ -10,7 +10,9 @@
 #   make next     build build/next/coco, the C# design (PLAN.md D4), from
 #                 next/: build/coco generates its scanner and parser
 #   make test-next  check build/next/coco's messages on the grammars here,
-#                 and test next/'s sets (next/tests/SetTest.Mod)
+#                 run the scanner it generates from next/tests/states.ATG
+#                 (next/tests/ScanTest.Mod), and test next/'s sets
+#                 (next/tests/SetTest.Mod)
 #   make clean
 #
 # poc writes its .sym, .ll and .o files beside the sources it compiles, so
@@ -49,20 +51,22 @@ $(NEXTDIR)/coco: $(BUILDDIR)/coco next/Coco.ATG $(NEXT_SOURCES) src/CRF.Mod src/
 # The grammars that must read without errors, those with errors,
 NEXT_GOOD = next/Coco.ATG src/CR.ATG examples/calc/Calc.ATG \
 	examples/context/Ctx.ATG examples/include/Incl.ATG
-# and those whose messages or traces are checked (PLAN.md D4.3)
+# and those whose messages or traces are checked (PLAN.md D4.3, D4.4)
 NEXT_BAD = tests/open-comment.ATG tests/sections.ATG tests/syntax.ATG \
 	next/tests/errors.ATG next/tests/noprod.ATG next/tests/unreach.ATG \
 	next/tests/circular.ATG next/tests/underiv.ATG next/tests/ll1.ATG \
-	next/tests/trace.ATG
+	next/tests/trace.ATG next/tests/dfa.ATG next/tests/states.ATG
 
 test-next: $(NEXTDIR)/coco
 	rm -rf $(NEXTDIR)/out && mkdir -p $(NEXTDIR)/out
-	for g in $(NEXT_GOOD); do $(NEXTDIR)/coco -o $(NEXTDIR)/out $$g; echo "status $$?"; done 2>&1 \
+	for g in $(NEXT_GOOD); do $(NEXTDIR)/coco -frames src -o $(NEXTDIR)/out $$g; echo "status $$?"; done 2>&1 \
 	  | diff next/tests/expected-good.txt -
 	for g in $(NEXT_BAD); do \
-	  ($(NEXTDIR)/coco -o $(NEXTDIR)/out $$g; echo "status $$?") 2>&1 \
+	  ($(NEXTDIR)/coco -frames src -o $(NEXTDIR)/out $$g; echo "status $$?") 2>&1 \
 	    | diff next/tests/expected-`basename $$g .ATG`.txt - || exit 1; \
 	done
+	cd $(NEXTDIR)/out && ln -sf ../../../next/tests/ScanTest.Mod . && $(POC) -o scantest ScanTest.Mod
+	($(NEXTDIR)/out/scantest next/tests/states.txt 2>&1; echo "status $$?") | diff next/tests/expected-scan.txt -
 	cd $(NEXTDIR) && ln -sf ../../next/tests/SetTest.Mod . && $(POC) -o settest SetTest.Mod
 	$(NEXTDIR)/settest | diff next/tests/expected-sets.txt -
 

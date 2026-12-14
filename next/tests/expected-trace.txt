@@ -315,17 +315,17 @@ Symbol Table:
 
  nr name          typ  hasAt graph  del    line tokenKind
   0 EOF            t    false                 0 fixedToken
-  1 ident          t    false                 7 fixedToken
-  2 number         t    false                 7 fixedToken
-  3 "end"          t    false                 9 fixedToken
+  1 ident          t    false                 7 classLitToken
+  2 number         t    false                 7 classToken
+  3 "end"          t    false                 9 litToken
   4 "="            t    false                10 fixedToken
   5 "("            t    false                10 fixedToken
   6 ","            t    false                10 fixedToken
   7 ")"            t    false                10 fixedToken
   8 ";"            t    false                10 fixedToken
-  9 "if"           t    false                11 fixedToken
- 10 "else"         t    false                11 fixedToken
- 11 "skip"         t    false                12 fixedToken
+  9 "if"           t    false                11 litToken
+ 10 "else"         t    false                11 litToken
+ 11 "skip"         t    false                12 litToken
  12 "+"            t    false                13 fixedToken
  13 "-"            t    false                13 fixedToken
  14 ???            t    false                 0 fixedToken

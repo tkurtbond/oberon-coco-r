@@ -58,6 +58,10 @@ TYPE
 
 	Node* = POINTER TO NodeDesc;
 
+	(* a state of the scanner's automaton: DFA's State extends it *)
+	State* = POINTER TO StateDesc;
+	StateDesc* = RECORD END;
+
 	Symbol* = POINTER TO SymbolDesc;
 	SymbolDesc* = RECORD
 		n*: INTEGER;  (* number, in the order of the symbols' kind *)
@@ -91,7 +95,8 @@ TYPE
 		pos*: Position;  (* nt, t, wt: actual attributes; sem, rslv: the text *)
 		line*: LONGINT;  (* where the node is in the grammar; 0 for a node made by Tab *)
 		col*: LONGINT;  (* the column there, from 1 *)
-		beg*: LONGINT  (* the byte position there, from 0 *)
+		beg*: LONGINT;  (* the byte position there, from 0 *)
+		state*: State  (* in a token's graph: the DFA state the node stands for *)
 	END;
 
 	(* the start and end of a piece of graph *)

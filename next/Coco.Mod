@@ -65,7 +65,7 @@ END Fail;
 PROCEDURE Compile*;
 	VAR i, j: INTEGER; framesGiven, outGiven, xref, starts: BOOLEAN;
 		arg, dir, srcName: ARRAY CRF.pathLength OF CHAR;
-		src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; e: Errors;
+		src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; e: Errors; ok: BOOLEAN;
 BEGIN
 	srcName := ""; framesGiven := FALSE; outGiven := FALSE; xref := FALSE; starts := FALSE;
 	i := 1;
@@ -111,7 +111,9 @@ BEGIN
 	p.dfa := DFA.New(p.tab, e);
 	p.pgen := ParserGen.New(p.tab, p.dfa, src, e);
 	p.Parse;
-	IF e.count > 0 THEN HALT(1) END
+	IF e.count > 0 THEN HALT(1) END;
+	CRF.WriteOutputs(ok);  (* the scanner; the parser too from D4.5 *)
+	IF ~ok THEN HALT(1) END
 END Compile;
 
 BEGIN

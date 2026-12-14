@@ -41,9 +41,13 @@ make clean
   `build/next/coco`: `build/coco` generates `CocoS.Mod` and `CocoP.Mod`
   from `next/Coco.ATG` into `build/next` (not committed), and poc
   compiles them with `next/*.Mod` and `src/CRF.Mod`. A new module goes
-  in `NEXT_MODULES`. `make test-next` (part of `make test`) checks its
+  in `NEXT_MODULES`. Since D4.4 it writes the scanner (`<Grammar>S.Mod`,
+  from `src/Scanner.FRM`, so it runs with `-frames src`); the parser
+  comes in D4.5. `make test-next` (part of `make test`) checks its
   messages and traces against `next/tests/expected-*.txt` (a grammar
-  per check of Tab's, and `trace.ATG`), and runs
+  per check of Tab's and DFA's, `trace.ATG`, and the automaton of
+  `states.ATG`), runs `next/tests/ScanTest.Mod` on `states.txt` with the
+  scanner made from `states.ATG` (`expected-scan.txt`), and runs
   `next/tests/SetTest.Mod`, the tests of the sets and Tab's lists
   (`expected-sets.txt`). Its modules are GPL
   (`COPYING`): each starts with a comment naming its C# origin and the

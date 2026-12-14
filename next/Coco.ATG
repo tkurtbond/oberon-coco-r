@@ -375,26 +375,32 @@ TokenTerm <VAR g: Tab.Graph>    (. VAR g2: Tab.Graph; .)
     ")"
   ].
 (*------------------------------------------------------------------------------------*)
-TokenFactor <VAR g: Tab.Graph>  (. VAR name: CocoS.String; kind: INTEGER; c: Tab.CharClass; n: Tab.Node; .)
+TokenFactor <VAR g: Tab.Graph>  (. VAR name: CocoS.String; kind: INTEGER; c: Tab.CharClass; n: Tab.Node;
+                                   tok: CocoS.Token; .)
 =                               (. g := NIL .)
-( Sym <name, kind>              (. IF kind = id THEN
+( Sym <name, kind>              (. tok := t;
+                                   IF kind = id THEN
                                      c := p.tab.FindCharClass(name^);
                                      IF c = NIL THEN
                                        SemErr("undefined name");
                                        c := p.tab.NewCharClass(name^, CharSet.New())
                                      END;
                                      n := p.tab.NewNode(Tab.clas, NIL, 0); n.val := c.n;
-                                     g := Tab.NewGraph(n);
+                                     g := Tab.NewGraph(n); NodeAt(n, tok);
                                      tokenString := noString
                                    ELSE  (* str *)
                                      g := p.tab.StrToGraph(name^);
+                                     n := g.l;  (* every character is at the string *)
+                                     WHILE n # NIL DO NodeAt(n, tok); n := n.next END;
                                      IF tokenString = NIL THEN tokenString := name
                                      ELSE tokenString := noString
                                      END
                                    END .)
 | "(" TokenExpr <g> ")"
-| "[" TokenExpr <g> "]"         (. p.tab.MakeOption(g); tokenString := noString .)
-| "{" TokenExpr <g> "}"         (. p.tab.MakeIteration(g); tokenString := noString .)
+| "["                           (. tok := t .)
+  TokenExpr <g> "]"             (. p.tab.MakeOption(g); NodeAt(g.l, tok); tokenString := noString .)
+| "{"                           (. tok := t .)
+  TokenExpr <g> "}"             (. p.tab.MakeIteration(g); NodeAt(g.l, tok); tokenString := noString .)
 )                               (. IF g = NIL THEN  (* invalid start of TokenFactor *)
                                      g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
                                    END .)

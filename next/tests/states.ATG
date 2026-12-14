@@ -1,0 +1,26 @@
+(* The scanner's automaton (PLAN.md D4.4): $0 prints its states *)
+COMPILER States
+$0
+CHARACTERS
+  letter = "abcdefghijklmnopqrstuvwxyz".
+  digit = "0123456789".
+  hex = digit + "ABCDEF".
+  eol = CHR(10).
+  noEol = ANY - eol.
+TOKENS
+  ident = letter {letter | digit}.
+  number = digit {digit} | digit {hex} "H".
+  real = digit {digit} "." {digit}.
+  range = digit {digit} CONTEXT("..").
+  dots = "..".
+  arrow = "->".
+  str = "'" {noEol} "'".
+PRAGMAS
+  option = "$" {letter}.
+COMMENTS FROM "(*" TO "*)" NESTED
+COMMENTS FROM "//" TO eol
+IGNORE CHR(9) + CHR(10) + CHR(13)
+PRODUCTIONS
+  States = { ident | number | real | range | dots | arrow | str
+    | "if" | "-" | "." | "<" | "<<=" | "->>" }.
+END States.

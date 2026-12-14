@@ -1,0 +1,18 @@
+(* The errors found in making the scanner's automaton (PLAN.md D4.4) *)
+COMPILER Dfa
+CHARACTERS
+  letter = "abc".
+  two = "xy".
+TOKENS
+  ident = letter {letter}.
+  empty = [letter].
+  loop = "x" {["y"]}.
+  kw = "if".
+  kw2 = "if".
+  ctx = "a" CONTEXT("b").
+COMMENTS FROM two TO "z"
+COMMENTS FROM ["a"] TO "b"
+COMMENTS FROM "abc" TO "c"
+PRODUCTIONS
+  Dfa = ident empty loop kw kw2 ctx "ab".
+END Dfa.

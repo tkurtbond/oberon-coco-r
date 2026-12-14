@@ -280,7 +280,8 @@ BEGIN
 END SetScannerBehindT;
 
 PROCEDURE (s: Scanner) NextToken(): Token;
-	VAR t: Token; state: INTEGER; apx, i: LONGINT;
+	VAR t: Token; state, recKind: INTEGER; apx, i, recLen: LONGINT;
+		(*recKind, recLen: the longest token seen so far, to go back to (PLAN.md D4.4)*)
 BEGIN
 	LOOP
     WHILE (s.ch = 32) OR ((s.ch>=9) & (s.ch<=10) OR (s.ch=13) OR (s.ch=28)) DO s.NextCh END;
@@ -291,7 +292,7 @@ BEGIN
 	ELSIF s.ch < LEN(start) THEN state := start[s.ch]
 	ELSE state := 0
 	END;
-	s.tlen := 0; apx := 0;
+	s.tlen := 0; apx := 0; recKind := noSym; recLen := 0;
 	LOOP
 		s.AddCh;
 		CASE state OF

@@ -9,6 +9,10 @@ next/tests/errors.ATG:12:9: (pos 249) undefined name
 next/tests/errors.ATG:13:11: (pos 275) literal tokens must not contain blanks
 next/tests/errors.ATG:14:20: (pos 301) semantic action not allowed here
 next/tests/errors.ATG:15:11: (pos 314) empty token not allowed
+next/tests/errors.ATG:11:3: (pos 225) Tokens ident and "lit" cannot be distinguished
+next/tests/errors.ATG:14:3: (pos 284) Tokens ident and act cannot be distinguished
+next/tests/errors.ATG:11:3: (pos 225) Tokens ident and "lit" cannot be distinguished
+next/tests/errors.ATG:14:3: (pos 284) Tokens ident and act cannot be distinguished
 next/tests/errors.ATG:19:24: (pos 382) a literal must not have attributes
 next/tests/errors.ATG:19:31: (pos 389) only terminals may be weak
 next/tests/errors.ATG:19:43: (pos 401) empty token not allowed
