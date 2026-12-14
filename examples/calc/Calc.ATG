@@ -3,11 +3,12 @@ IMPORT Out;
 VAR result: LONGINT;
 CHARACTERS
   digit = "0123456789".
-  eol = CHR(13).
+  eol = CHR(10).
+  cr = CHR(13).
 TOKENS
   number = digit {digit}.
 COMMENTS FROM "(*" TO "*)" NESTED
-IGNORE eol + CHR(9) + CHR(32)
+IGNORE eol + cr + CHR(9) + CHR(32)
 PRODUCTIONS
   Calc                    (. VAR v: LONGINT; .)
   = { Expr <v>            (. Out.Int(v, 0); Out.Ln .)

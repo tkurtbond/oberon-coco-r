@@ -41,19 +41,21 @@ CONST minErrDist = 8;
 
 VAR
 	w: Texts.Writer; lastErrPos: LONGINT;
-	src: Texts.Text;  (* the grammar *)
+	src: CRS.Buffer;  (* the grammar (PLAN.md D3.2) *)
 	srcName: ARRAY CRF.pathLength OF CHAR;
 
 
 (* line and col (both from 1) of the character at pos in src *)
 PROCEDURE LineCol (pos: LONGINT; VAR line, col: LONGINT);
-	VAR r: Texts.Reader; ch: CHAR; i: LONGINT;
+	VAR s: CRS.String; i: LONGINT;
 BEGIN
 	line := 1; col := 1; i := 0;
-	Texts.OpenReader(r, src, 0);
-	WHILE i < pos DO
-		Texts.Read(r, ch);
-		IF ch = 0DX THEN INC(line); col := 1 ELSE INC(col) END;
+	s := src.GetString(0, pos + 1);  (* a copy, so the scanner's place is kept *)
+	WHILE (i < pos) & (s[i] # 0X) DO
+		(* LF, CR LF and a lone CR are line ends (PLAN.md D3.2) *)
+		IF (s[i] = 0AX) OR (s[i] = 0DX) & (s[i+1] # 0AX) THEN INC(line); col := 1
+		ELSIF s[i] # 0DX THEN INC(col)
+		END;
 		INC(i)
 	END
 END LineCol;
@@ -215,13 +217,13 @@ BEGIN
 	IF ~framesGiven THEN COPY(dir, CRF.frameDir) END;
 	IF ~outGiven THEN COPY(dir, CRF.outDir) END;
 
-	NEW(src); CRF.Open(src, srcName, ok);
-	IF ~ok THEN Texts.WriteString(w, "coco: cannot read "); Texts.WriteString(w, srcName); Texts.WriteLn(w);
+	src := CRS.OpenFile(srcName);
+	IF src = NIL THEN Texts.WriteString(w, "coco: cannot read "); Texts.WriteString(w, srcName); Texts.WriteLn(w);
 		Texts.Append(Oberon.Log, w.buf); HALT(1)
 	END;
 	Texts.WriteString(w, "Coco/R - Compiler-Compiler V2.2"); Texts.WriteLn(w);
 	Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
-	CRS.Reset(src, 0, Error); lastErrPos := -10;
+	CRS.Reset(src, Error); lastErrPos := -10;
 	CRP.Parse;
 	IF ~CRT.generated THEN HALT(1) END;
 	CRF.WriteOutputs(ok);  (* only now, so a run that fails writes nothing (B2) *)

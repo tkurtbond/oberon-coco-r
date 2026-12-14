@@ -4,7 +4,7 @@ IMPORT Oberon, Texts, Sets, CRS, CRT, CRF;
 
 CONST
 	maxStates = 300;
-	EOL = 0DX;
+	EOL = 0AX;  (*PLAN.md D3.2*)
 	
 TYPE
 	State = POINTER TO StateNode;
@@ -720,7 +720,7 @@ PROCEDURE GenComment(com:Comment; i: INTEGER);
 				PutS("        END;$");
 			END;
 			END;
-		PutS("      ELSIF ch = EOF THEN RETURN FALSE$");
+		PutS("      ELSIF ch = eofCh THEN RETURN FALSE$");
 		PutS("      ELSE NextCh END;$");
 		PutS("    END;$");
 		END GenBody;
@@ -740,7 +740,7 @@ BEGIN
 		GenBody;
 		PutS("  ELSE$");
 		PutS("    IF ch = EOL THEN DEC(chLine); lineStart := oldLineStart END;$");
-		PutS("    DEC(chPos, 2); Texts.OpenReader(r, src, chPos+1); NextCh; RETURN FALSE$");
+		PutS("    buffer.SetPos(chPos - 1); NextCh; RETURN FALSE$");  (*PLAN.md D3.2*)
 		PutS("  END$");
 	END;
 	PutS("END Comment"); PutI(i); PutS(";$$$")
@@ -834,7 +834,7 @@ BEGIN
 	ELSE (*final state*)
 		CRT.GetSym(endOf, sn);
 		IF ctxEnd THEN (*final context state: cut appendix*)
-			PutS("chPos := chPos - apx - 1; Texts.OpenReader(r, src, chPos+1); NextCh; ")
+			PutS("buffer.SetPos(chPos - apx); NextCh; ")  (*PLAN.md D3.2*)
 		END;
 		PutS("sym := "); PutI(endOf); PutS("; ");
 		IF sn.struct = CRT.classLitToken THEN PutS("CheckLiteral; ") END

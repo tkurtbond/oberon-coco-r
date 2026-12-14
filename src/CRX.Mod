@@ -7,7 +7,7 @@ CONST
 	maxTerm     =   3;   (* sets of size < maxTerm are enumerated *)
 
 	tErr = 0; altErr = 1; syncErr = 2;
-	EOL = 0DX;
+	EOL = 0AX; CR = 0DX;  (*PLAN.md D3.2*)
 
 VAR
 	maxSS:    INTEGER;       (* number of symbol sets *)
@@ -109,24 +109,35 @@ END CopyFramePart;
 
 PROCEDURE CopySourcePart (pos: CRT.Position; indent: INTEGER);
 (*Copy sequence <position> from <src> to <syn>*)
-	VAR ch: CHAR; i: INTEGER; nChars: LONGINT; r: Texts.Reader;
+	VAR ch: CHAR; i: INTEGER; nChars, k: LONGINT; s: CRS.String;
+
+	(*the next character of s in ch, a CR LF or a lone CR as EOL (PLAN.md D3.2)*)
+	PROCEDURE Read;
+	BEGIN
+		ch := s[k]; INC(k); DEC(nChars);
+		IF ch = CR THEN
+			IF (nChars > 0) & (s[k] = EOL) THEN INC(k); DEC(nChars) END;
+			ch := EOL
+		END
+	END Read;
+
 BEGIN
 	IF (pos.beg >= 0) & (pos.len > 0) THEN
-		Texts.OpenReader(r, CRS.src, pos.beg); Texts.Read(r, ch);
-		nChars := pos.len - 1;
+		s := CRS.buffer.GetString(pos.beg, pos.beg + pos.len); k := 0;
+		nChars := pos.len; Read;
 		Indent(indent);
 		LOOP
 			WHILE ch = EOL DO
 				Texts.WriteLn(syn); Indent(indent);
-				IF nChars > 0 THEN Texts.Read(r, ch); DEC(nChars) ELSE EXIT END ;
+				IF nChars > 0 THEN Read ELSE EXIT END ;
 				i := pos.col;
 				WHILE (ch = " ") & (i > 0) DO (* skip blanks at beginning of line *)
-					IF nChars > 0 THEN Texts.Read(r, ch); DEC (nChars) ELSE EXIT END ;
+					IF nChars > 0 THEN Read ELSE EXIT END ;
 					DEC(i)
 				END
 			END ;
 			Texts.Write (syn, ch);
-			IF nChars > 0 THEN Texts.Read(r, ch); DEC (nChars) ELSE EXIT END
+			IF nChars > 0 THEN Read ELSE EXIT END
 		END
 	END
 

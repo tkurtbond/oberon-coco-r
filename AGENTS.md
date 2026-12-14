@@ -43,11 +43,14 @@ make clean
   then regenerate them (`build/coco -o src src/CR.ATG`, or into a
   scratch directory and copy) and commit them together. A change made
   only by hand in CRP.Mod or CRS.Mod fails `make test`.
-- **Line ends are CR in memory.** CRS, the generated scanners
-  (`EOL = 0DX`), CR.ATG (`eol = CHR(13)`) and CRX's copying of source
-  text all assume Oberon texts. `CRF.Open` makes every LF or CR LF a CR
-  as it reads; `CRF.Store` makes CRs LFs as it writes. Read every file
-  through CRF, never with `Texts.Open` on a plain file.
+- **Line ends: the grammar is read as bytes, frames as Oberon texts.**
+  Since D3.2 Coco reads the grammar with `CRS.OpenFile` into a
+  `CRS.Buffer`; the scanners (`EOL = 0AX`) make a lone CR an LF and
+  give CR LF as CR then LF, so grammars say `eol = CHR(10)` and put
+  `CHR(13)` in `IGNORE`. Frames are still read with `CRF.OpenFrame`,
+  which makes every line end a CR, and output written with
+  `CRF.Store`, which makes CRs LFs: read them through CRF, never with
+  `Texts.Open` on a plain file.
 - **Texts.WriteLn writes a CR**; the code generators' `$` in `PutS`
   strings is a line end too. Both become LF on output.
 - Generated code must compile with poc: test a change to the code

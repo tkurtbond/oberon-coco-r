@@ -141,13 +141,34 @@ runs them (`test-target`). What it settled:
 
 #### Phase D3.2: Buffer
 
-Open. A `Buffer` object that reads a file through `Files.Rider`
-(seekable, of any size) and has `Read`, `Peek`, `Pos`, `SetPos`, and
-`GetString(beg, end)` for source copying. It ends in an EOF value that
-cannot be a character, so `0X` may appear in input. Lone CRs and CR LFs
-both become a line end, so input may use CR, LF or CR LF; the CR-only
-convention (`EOL = 0DX`) ends. Positions and line numbers are LONGINT
-(see E4).
+Done. `Scanner.FRM` has the `Buffer` of `target/calc/CalcS.Mod`: the
+whole input in memory (D3.1 chose that over reading through
+`Files.Rider`), made by `OpenFile(name)`, which returns NIL if the file
+cannot be read, or `OpenString(s)`, with `Read` and `Peek` (which give
+`EOF = -1` at the end), `Pos`, `SetPos` and `GetString(beg, end)`. The
+scanner is still module-global (the `Scanner` object is D3.3), and
+`Reset(buffer, errProc)` starts it.
+
+- Line ends: `EOL = 0AX`. `NextCh` makes a lone CR an LF, and gives a
+  CR LF as CR then LF, so grammars put `CHR(13)` in `IGNORE` (C# does
+  the same). Input may use LF, CR LF or CR. `CR.ATG` and
+  `examples/calc/Calc.ATG` now say `eol = CHR(10)` and ignore `cr =
+  CHR(13)`.
+- Coco reads the grammar with `CRS.OpenFile`, not `CRF.Open`;
+  `Coco.LineCol` and `CRX.CopySourcePart` take CR LF and a lone CR as
+  one line end, so a grammar with any line ends gives the same
+  modules. Frames still go through `CRF` and `Texts`, which is fine
+  until D7.4.
+- CRA's generated code for a comment start that turns out not to be
+  one, and for the end of a `CONTEXT` token, moves back with
+  `buffer.SetPos` instead of reopening a `Texts.Reader`.
+- `make test` also runs `CR.ATG` with CR LF and with CR line ends (both
+  must give the same `CRS.Mod` and `CRP.Mod`) and the calc example on
+  input with each kind of line end.
+
+Left for D3.3, which replaces `ch: CHAR` with a LONGINT: `0X` in the
+input still ends it (`NextCh` makes `EOF` the character `0X`), and
+lines, columns and lengths are still INTEGER.
 
 #### Phase D3.3: Token and Scanner
 
@@ -590,3 +611,12 @@ by a run that failed, and the original wrote `XS.Mod` even then.
 output directory cannot be written, poc's `Files` stops coco itself,
 with `-- file not created: <path>` and status 99, before anything is
 written.
+
+### Bug B3: A CONTEXT token's length includes its context
+
+Open. For `number = digit {digit} CONTEXT("..")`, the scanner backs up
+to the end of the number but leaves `len` (`nextLen`) counting the
+`..`, so `GetName` on `1..2` gives `1..`. The original V2.2 does the
+same. C# subtracts the appendix (`tlen -= apx`); CRA's code for a final
+context state should emit `DEC(nextLen, apx)` as well. Found while
+testing D3.2.

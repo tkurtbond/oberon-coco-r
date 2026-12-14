@@ -69,12 +69,13 @@ END FixString;
 CHARACTERS
   letter   = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".
   digit    = "0123456789".
-  eol      = CHR(13).
+  eol      = CHR(10).  (* PLAN.md D3.2 *)
+  cr       = CHR(13).
   tab      = CHR(9).
   noQuote1 = ANY - '"' - eol.
   noQuote2 = ANY - "'" - eol.
 
-IGNORE eol + tab + CHR(28)
+IGNORE eol + cr + tab + CHR(28)
 
 
 TOKENS

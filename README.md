@@ -42,11 +42,13 @@ so a failed run writes none of them. A grammar can also set
 the trace switches with the pragma `$digits` (see the comment at the
 top of `src/Coco.Mod`).
 
-The generated scanner reads a `Texts.Text` whose lines end in CR
-(`0DX`), as in the Oberon system. To read a plain file, with LF or
-CR LF line ends, into such a text, use `CRF.Open` from `src/CRF.Mod`.
-`examples/calc/` shows a complete program: a grammar, a main module
-that reads its input with `CRF.Open`, and the input it is tested on.
+The generated scanner reads a `Buffer`: `XS.OpenFile(name)` reads a
+file (NIL if it cannot), `XS.OpenString(s)` takes a string, and
+`XS.Reset(buffer, errorProc)` starts scanning. Lines may end in LF,
+CR LF or CR. A lone CR reaches the grammar as LF, but a CR LF as CR
+then LF, so a grammar declares `eol = CHR(10)` and ignores CHR(13).
+`examples/calc/` shows a complete program: a grammar, a main module,
+and the input it is tested on.
 
 ## Layout
 

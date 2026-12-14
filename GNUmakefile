@@ -25,17 +25,28 @@ $(BUILDDIR)/coco: $(SOURCES)
 	cd $(BUILDDIR) && for m in $(MODULES); do ln -sf ../src/$$m.Mod .; done
 	cd $(BUILDDIR) && $(POC) -o coco Coco.Mod
 
+# PLAN.md D3.2: CR.ATG is also run with CR LF and with CR line ends, and
+# must give the same modules.
 test: $(BUILDDIR)/coco test-target
 	rm -rf $(BUILDDIR)/boot $(BUILDDIR)/calc
 	mkdir -p $(BUILDDIR)/boot $(BUILDDIR)/calc
 	$(BUILDDIR)/coco -o $(BUILDDIR)/boot src/CR.ATG
 	cmp src/CRS.Mod $(BUILDDIR)/boot/CRS.Mod
 	cmp src/CRP.Mod $(BUILDDIR)/boot/CRP.Mod
+	for e in crlf cr; do \
+	  rm -rf $(BUILDDIR)/boot-$$e && mkdir -p $(BUILDDIR)/boot-$$e && \
+	  if [ $$e = crlf ]; then sed 's/$$/\r/' src/CR.ATG; else tr '\n' '\r' < src/CR.ATG; fi \
+	    > $(BUILDDIR)/boot-$$e/CR.ATG && \
+	  $(BUILDDIR)/coco -frames src $(BUILDDIR)/boot-$$e/CR.ATG > /dev/null && \
+	  cmp src/CRS.Mod $(BUILDDIR)/boot-$$e/CRS.Mod && \
+	  cmp src/CRP.Mod $(BUILDDIR)/boot-$$e/CRP.Mod || exit 1; \
+	done
 	cp examples/calc/Calc.ATG examples/calc/CalcMain.Mod $(BUILDDIR)/calc/
-	ln -sf ../../src/CRF.Mod $(BUILDDIR)/calc/
 	cd $(BUILDDIR)/calc && ../coco -frames ../../src Calc.ATG
 	cd $(BUILDDIR)/calc && $(POC) -o calcmain CalcMain.Mod
-	$(BUILDDIR)/calc/calcmain examples/calc/in.txt | diff examples/calc/expected.txt -
+	for f in in in-crlf in-cr; do \
+	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
+	done
 	@echo "all tests passed"
 
 # PLAN.md D3.1: the scanner and parser the new frames are to generate,
