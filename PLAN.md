@@ -58,6 +58,424 @@ Done. `make test`: CR.ATG regenerates CRS.Mod and CRP.Mod unchanged
 (and a coco built from those reproduces them); `examples/calc`
 generates, compiles and runs.
 
+### Development D3: Reentrant generated compilers
+
+Open. This effort, with D4 to D9, makes Coco/R for Oberon reentrant and
+adds what the maintained versions (C#, Java and C++, 2014–2018, from
+<https://ssw.jku.at/Research/Projects/Coco/>) add to V2.2. Their home
+page says of the Oberon version that it "is not further developed and
+differs from the C# and Java versions. It is also non-reentrant."
+
+In V2.2 every module keeps its state in globals: the generated scanner
+(`src`, `pos`, `nextPos`, ...), the generated parser (`sym`, `errDist`),
+and Coco's own CRS, CRP, CRT, CRA and CRX. A program can run only one
+generated parser at a time, and an action cannot start a second parser,
+for example to read an included file. Since 2005 the C# version makes
+`Buffer`, `Scanner`, `Parser` and `Errors` objects, and the generated
+code keeps only read-only tables in statics.
+
+D3 changes only the frames, and the parts of CRA and CRX that fill
+them, so that V2.2 Coco generates the new shape. Coco's own CRS and CRP
+are generated from those frames, so D3 also makes Coco's front end
+reentrant. D4 then makes Coco's internals reentrant.
+
+#### Phase D3.1: The target, written by hand
+
+Open. Write `examples/calc`'s scanner and parser by hand in the shape
+the frames will produce, and compile and run them with poc, before
+changing the generator.
+
+Decided (2026-12-14):
+
+- Productions are procedures nested inside `Parse`. `t`, `la` and
+  `errDist` are locals of `Parse`, so actions write `t.val`, as in
+  C#, and each call of `Parse` has its own state. poc handles this:
+  a test of nested forward declarations (`PROCEDURE ^Expr`), mutual
+  recursion through them, procedures three levels deep using an outer
+  procedure's locals, value and VAR parameters, and `Parse` calling
+  itself, gave the right values in every frame.
+- A grammar's per-parser state is declared in a new grammar section
+  whose fields Coco copies into the parser record. Nested procedures
+  could also keep it in locals of `Parse`, but the record lets a
+  program read the results after `Parse` returns.
+- Token constants take a `Sym` suffix: `identSym`, `numberSym`.
+
+#### Phase D3.2: Buffer
+
+Open. A `Buffer` object that reads a file through `Files.Rider`
+(seekable, of any size) and has `Read`, `Peek`, `Pos`, `SetPos`, and
+`GetString(beg, end)` for source copying. It ends in an EOF value that
+cannot be a character, so `0X` may appear in input. Lone CRs and CR LFs
+both become a line end, so input may use CR, LF or CR LF; the CR-only
+convention (`EOL = 0DX`) ends. Positions and line numbers are LONGINT
+(see E4).
+
+#### Phase D3.3: Token and Scanner
+
+Open. A `Token` record with `kind`, `pos`, `col`, `line`, `val` and
+`next`, where `val` is `POINTER TO ARRAY OF CHAR` and grows as needed,
+without the 127-character `maxLexLen`. A `Scanner` object with `Scan`,
+and with `Peek` and `ResetPeek`, which look ahead through a token list
+and skip pragmas. The start table, literal table and character classes
+stay as module variables, filled in once by the module body and only
+read after that.
+
+#### Phase D3.4: Errors
+
+Open. An `Errors` object with `count`, `SynErr(line, col, n)`,
+`SemErr(line, col, msg)`, `Error` and `Warning`. Coco generates the
+syntax messages into the parser at `-->errors` as a CASE on `n`, rather
+than leaving them as a comment for the user to copy. By default messages
+go to standard error as `file:line:col: message`, and a program can
+replace that with its own handler. This covers E3 and the generated
+compilers' half of E2.
+
+#### Phase D3.5: Parser
+
+Open. A `Parser` object holding `scanner`, `errors`, `t` (the last token
+read), `la` (the lookahead token) and `errDist` (minErrDist = 2), with
+`Get`, `Expect`, `ExpectWeak`, `WeakSeparator`, `StartOf`, `SynErr`,
+`SemErr` and `Parse`. A grammar's per-parser state is held in the
+parser too (D3.1). The productions, and `Get` and the other helpers
+they call, are nested inside `Parse`. Actions use `t` and `la`, not
+the scanner's `pos` and `len`.
+
+##### D3.5a: The parser-state section
+
+Open. Pick the section's keyword, add it to CR.ATG, and have CRX copy
+its field declarations into the parser record type.
+
+#### Phase D3.6: Coco's front end on the new frames
+
+Open. Rewrite CR.ATG's actions for the new interface: `CRS.pos` becomes
+the token's position and `CRS.Error` becomes `SemErr`. Coco.Mod makes
+the scanner, parser and errors objects. CRX's `CopySourcePart` and
+CRA's copying of comment text read from the `Buffer`, not from a
+`Texts.Text`. Regenerate CRS.Mod and CRP.Mod, which become the new
+fixed point for `make test`. Keep CRF only for output.
+
+#### Phase D3.7: Tests
+
+Open. `examples/calc` moves to the new interface. A new test proves
+reentrancy: an `include "file"` statement whose action runs a second
+parser to the end while the first is part-way through, then lets the
+first continue. Update AGENTS.md (the CR line-end notes) and README.
+
+### Development D4: Coco's internals as objects, without fixed limits
+
+Open. CRT, CRA and CRX keep their tables in module globals with fixed
+sizes: 300 symbols, 256 terminals, 128 nonterminals, 1500 graph nodes,
+128 condition sets, 50 character classes, and 16-character names. The
+C# version splits Coco into a `Tab` object (symbols, graph, sets and
+checks), a `DFA` object (the automaton and the scanner generator) and
+a `ParserGen` object. They reach each other through the parser and have
+no limits but memory. D4 ports that design to Oberon-2 as new modules,
+using V2.2 Coco to bootstrap them.
+
+Decided (2026-12-14): port the C# design rather than evolve V2.2. The
+C# sources are GPL v2 or later, with an exception for the code Coco
+generates, so Coco itself becomes GPL once the port lands. D4.1 adds
+the license file and says so in the README; generated compilers stay
+free of that license, as in C#.
+
+#### Phase D4.1: Bootstrap
+
+Open. Tag the last commit of the V2.2 design (`v2.2-poc`). Write the new
+grammar, `Coco.ATG`, in the notation V2.2 accepts, generate its scanner
+and parser with V2.2 Coco, and build the new Coco from them. Once the
+new Coco reproduces its own scanner and parser, `make test` checks that
+fixed point instead, and the V2.2 modules are deleted (D4.7).
+
+#### Phase D4.2: Sets and lists
+
+Open. A growable bit set module, `BitSet`, in place of `Sets` and its
+fixed `CRT.Set`, with `Get`, `Set`, `Or`, `And`, `Equals`, `Elements`
+and `Clone`. Dynamic arrays or lists for symbols, nodes, classes and
+states.
+
+##### D4.2a: CharSet
+
+Open. A character set that is a list of ranges, as in C# `CharSet`,
+with `Fill`, `Or`, `And`, `Subtract`, `Includes`, `Intersects` and
+`Equals`. The sets hold code points, not only `0X`–`0FFX` (D8).
+
+#### Phase D4.3: Tab
+
+Open. Symbols (`t`, `nt` and `pr`, with a token kind of class, literal,
+classLit or fixed), and `Node`s with `typ`, `next`, `down`, `sub`, `up`,
+`sym`, `val`, `code`, `set`, `pos`, `line` and `state`, as pointers
+rather than indices. The graph operations (`MakeFirstAlt`,
+`MakeAlternative`, `MakeSequence`, `MakeIteration`, `MakeOption`,
+`Finish`, `StrToGraph`, `SetContextTrans`, `DelGraph`). First, follow,
+ANY and SYNC sets. Then the checks: `NtsComplete`, `AllNtReached`,
+`NoCircularProductions`, `AllNtToTerm`, `CheckResolvers` (D6) and
+`CheckLL1`.
+
+#### Phase D4.4: DFA
+
+Open. `State`, `Action`, `Target`, `Melted` and `Comment`, with
+`NewState`, `NewTransition`, `CombineShifts`, `FindUsedStates`,
+`DeleteRedundantStates`, `MakeUnique`, `MeltStates`, `FindCtxStates`
+and `MakeDeterministic`, plus re-making the automaton deterministic
+when `WriteScanner` finds it changed (`dirtyDFA`). Number the nodes the
+way C#'s `renumIter` fix does.
+
+#### Phase D4.5: ParserGen
+
+Open. Writes the parser from the frame. It keeps CRX's forward
+declarations, which Oberon needs and C# does not.
+
+#### Phase D4.6: Coco
+
+Open. `Coco.Mod` makes the objects and reads the command line. Coco has
+no module state, so a program could run Coco on two grammars in one
+process.
+
+#### Phase D4.7: Retire V2.2
+
+Open. Delete CRS, CRP, CRT, CRA, CRX, Sets and CR.ATG from `src/`. The
+first commit and the `v2.2-poc` tag keep them. Update README, AGENTS.md
+and the `GNUmakefile`'s `MODULES`.
+
+### Development D5: The grammar notation of Coco/R 2014
+
+Open. What the C# `Coco.atg` accepts and V2.2's CR.ATG does not. Each
+item comes with a test grammar, and with error tests where it adds an
+error.
+
+Decided (2026-12-14): comments in grammars stay `(* *)` only, nested,
+since grammars carry Oberon code; C#'s `//` and `/* */` are not taken
+over. V2.2's `CHR(n)` and `IGNORE CASE` are still accepted, with a
+warning that names the new form, so old grammars keep working.
+
+#### Phase D5.1: Characters and sets
+
+Open.
+
+##### D5.1a: Character literals
+
+Open. `'x'` as a character, with the escapes `\\ \' \" \r \n \t \0 \a
+\b \f \v \uXXXX \xXXXX`, in sets and in tokens. Strings accept the same
+escapes. (In V2.2, `'...'` and `"..."` are both strings.)
+
+##### D5.1b: Ranges
+
+Open. `'a' .. 'z'` in CHARACTERS.
+
+##### D5.1c: Underscores
+
+Open. `_` in identifiers.
+
+#### Phase D5.2: Declarations
+
+Open.
+
+##### D5.2a: IGNORECASE
+
+Open. `IGNORECASE`, one keyword placed right after the COMPILER name,
+in place of V2.2's `IGNORE CASE` among the declarations. It makes
+literals case-insensitive, and character sets too.
+
+##### D5.2b: Fixed section order
+
+Open. The sections come in a fixed order: `[IGNORECASE] [CHARACTERS]
+[TOKENS] [PRAGMAS] {COMMENTS} {IGNORE}`.
+
+##### D5.2c: Named literal tokens
+
+Open. `name = "literal".` in TOKENS, so a production can name the token
+or spell out the literal. Literals that only appear in productions stay
+unnamed.
+
+##### D5.2d: Fixed tokens
+
+Open. Tokens such as `'a' ('b' | 'c')`, which have more than one
+spelling but are not a character class (C#'s `fixedToken`).
+
+##### D5.2e: Token checks
+
+Open. The errors "literal tokens must not contain blanks", "empty token
+not allowed" and "token might be empty".
+
+##### D5.2f: Comment delimiters
+
+Open. The check that comment delimiters are one or two characters long.
+
+##### D5.2g: Pragmas in character classes
+
+Open. A pragma that matches a terminal class is allowed.
+
+#### Phase D5.3: Attributes and actions
+
+Open. `<. .>` attributes, which may contain `>`. Report an unterminated
+string inside an attribute or an action (`badString`) at that string,
+not at the end of the file.
+
+#### Phase D5.4: Options
+
+Open. Option pragmas `$name=value`. `$checkEOF=true|false` (D7.1) and a
+module-name option (D7.5) are the first. The `$` trace switches take
+C#'s letters (`A F G I J P S X`) as well as V2.2's digits.
+
+#### Phase D5.5: Coco.ATG in the new notation
+
+Open. Once D5.1–D5.4 work, rewrite Coco.ATG with them, for example
+`letter = 'A'..'Z' + 'a'..'z' + '_'.`, and regenerate. This is the
+point after which V2.2 Coco can no longer build the new one.
+
+### Development D6: Grammar analysis
+
+Open.
+
+#### Phase D6.1: Conflict resolvers
+
+Open. `IF (condition)` at the start of an alternative, or of the body
+of an option or iteration, makes a `rslv` node. The parser tests the
+condition, which is copied from the source, in place of the lookahead
+set. This is the C# way to parse non-LL(1) grammars, usually with
+`scanner.Peek` (D3.3). `CheckResolvers` warns "Misplaced resolver: no
+LL(1) conflict" and "Misplaced resolver: no alternative", and reports
+"Resolver will never be evaluated". `Expected0` does not look through
+resolvers.
+
+#### Phase D6.2: Warnings
+
+Open. As in C#, report these as warnings that do not stop generation,
+where V2.2 reports errors or nothing:
+
+##### D6.2a: Deletable nonterminals
+
+Open. "X deletable" for a nonterminal that can derive the empty string.
+
+##### D6.2b: Unreachable nonterminals
+
+Open. A nonterminal that the start symbol cannot reach.
+
+##### D6.2c: New LL(1) warnings
+
+Open. "contents of [...] or {...} must not be deletable", and an ANY
+node that matches no symbol.
+
+#### Phase D6.3: Messages
+
+Open. Coco's messages give `file:line:col`, warnings say "warning",
+and the run ends with "N errors detected" and status 1. Errors go to
+standard error, the rest to standard output: this finishes E2.
+
+### Development D7: Generated-code features
+
+Open.
+
+#### Phase D7.1: checkEOF
+
+Open. Unless `$checkEOF=false`, the parser expects EOF after the start
+symbol.
+
+#### Phase D7.2: CASE for alternatives
+
+Open. A choice of more than 5 alternatives, with no resolvers and no
+LL(1) overlap, becomes a `CASE la.kind OF`. Up to 3 tokens test as
+`(la.kind = n) OR ...`, and larger sets use `StartOf(n)`. Set 0 is the
+union of all SYNC sets.
+
+#### Phase D7.3: Token constants
+
+Open. A constant for each named terminal and pragma, and `maxT`, so that
+actions and main modules can name token kinds. C# writes `_name`, which
+is not an Oberon identifier, so the Oberon names take a `Sym` suffix:
+`identSym` (D3.1).
+
+#### Phase D7.4: Frames
+
+Open.
+
+##### D7.4a: Copyright.frame
+
+Open. An optional `Copyright.frame` copied to the top of each generated
+module.
+
+##### D7.4b: Frame lookup
+
+Open. Look in the `-frames` directory, then the grammar's directory,
+then the installed frames (E1).
+
+##### D7.4c: Frame markers and checks
+
+Open. Skip everything before a `-->begin` marker. Report "incomplete or
+corrupt frame file" when a marker is missing, rather than copying to
+the end.
+
+##### D7.4d: Old output
+
+Open. Keep the previous generated module as `name.Mod.old`.
+
+#### Phase D7.5: Module names
+
+Open. The equivalent of C#'s `-namespace` and Java's `-package`: a
+`-module prefix` option and a `$module=` pragma, which name the
+generated modules `<prefix>Scanner` and `<prefix>Parser`. Without them,
+the modules are `<Grammar>S` and `<Grammar>P` as now.
+
+#### Phase D7.6: Trace output
+
+Open. `-trace letters` and the `$` switches write to `trace.txt` in the
+output directory, which is deleted if it ends up empty. The output
+covers the automaton, first and follow sets, the graph, ANY and SYNC
+sets, statistics, the symbol table and the cross-reference. This
+replaces `-x` and `-s`.
+
+#### Phase D7.7: Not carried over
+
+Open. Record these in the README and do not implement them:
+
+##### D7.7a: -lines
+
+Open. C# and C++ write `#line` directives. poc has no such directive.
+
+##### D7.7b: Header and include guards
+
+Open. C++'s `-->headerdef`, namespace guards and `COCO_` macros have no
+counterpart in Oberon.
+
+##### D7.7c: Init and Destroy
+
+Open. C++'s generated parser calls `Init` and `Destroy` if the grammar
+declares them. In Oberon, code at the start and end of the start
+symbol's production does the same, so there is no counterpart.
+
+### Development D8: Unicode input
+
+Open. C# reads UTF-8 when the file starts with a byte order mark (EF BB
+BF), and its scanner works on 16-bit characters. In poc, CHAR is 8 bits
+and INTEGER is 16 bits under `-O2` (E4), and there is no LONGCHAR. The
+plan: `Buffer` decodes UTF-8 to code points in LONGINT; character
+classes and the DFA use the range sets of D4.2a; a token's `val` holds
+the UTF-8 bytes. Without a byte order mark, input is read as Latin-1
+bytes. V2.2's mapping of everything above `7FX` to a blank ends.
+
+### Development D9: Examples, tests and documentation
+
+Open.
+
+#### Phase D9.1: Taste
+
+Open. Port the C# Taste example (a small language and its compiler to a
+stack machine) to Oberon as `examples/taste`, and make it part of
+`make test`.
+
+#### Phase D9.2: Error tests
+
+Open. A `tests/` directory of bad grammars, each with the messages it
+should produce, covering every Coco error and warning.
+
+#### Phase D9.3: Documentation
+
+Open. README: the notation, the generated interface, the command line,
+and how this version differs from C# Coco/R. This closes E5. The C#
+user manual (UserManual.pdf on the home page) describes the notation;
+the README gives the Oberon differences. AGENTS.md: the new modules
+and the bootstrap.
+
 ## Enhancements
 
 ### Enhancement E1: Install
@@ -71,20 +489,24 @@ with `coco` looking there after the grammar's directory.
 Open. Everything goes to `Oberon.Log`, which is standard output. Errors
 (Coco's `Error`, CRT's grammar checks) would go to standard error, as
 poc's do; the progress line (`checking +parser +scanner done`) and the
-traces stay on standard output.
+traces stay on standard output. D3.4 does this for generated compilers,
+D6.3 for Coco.
 
 ### Enhancement E3: Line and column in generated compilers' errors
 
 Open. A generated parser calls its error procedure with a position
 only. A helper in CRF (`LineCol(t, pos, line, col)`, as in Coco.Mod)
 would let a compiler report `file:line:col`, and `examples/calc` would
-show it.
+show it. D3.4 replaces this: tokens carry their line and column.
 
 ### Enhancement E4: Size model
 
 Open. Built with the default `-O2` (16-bit INTEGER, as on the Oberon
 system). Check the limits that follow (CRS's `col` and line counts,
 table sizes in CRT) and whether `-OC` builds and passes `make test`.
+Decided (2026-12-14): stay with `-O2`; D3 onward uses LONGINT for
+positions, line and column numbers, and anything else that can grow
+past 32767.
 
 ### Enhancement E5: Documentation of the grammar notation
 
