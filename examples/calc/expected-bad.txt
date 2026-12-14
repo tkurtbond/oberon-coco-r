@@ -1,6 +1,6 @@
-examples/calc/bad.txt:1:5: invalid Factor
+examples/calc/bad.txt:1:5: (pos 4) invalid Factor
 1
-examples/calc/bad.txt:2:7: ')' expected
+examples/calc/bad.txt:2:7: (pos 12) ')' expected
 6
 4
 status 1

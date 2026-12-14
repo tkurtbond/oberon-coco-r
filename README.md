@@ -34,7 +34,8 @@ coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
 - `-o dir` writes the generated modules to `dir`. Default: the
   grammar's directory.
 
-Errors are reported as `file:line:col: message`. The exit status is 0
+Errors are reported as `file:line:col: (pos N) message`, where `N` is
+the byte offset in the file, from 0, as V2.2 reported positions. The exit status is 0
 on success, 1 if the grammar has errors or a frame file is missing,
 2 if the command line is wrong, and 99 if poc's `Files` cannot create
 an output file (it says `-- file not created: <path>`). Coco writes the
@@ -49,15 +50,17 @@ file (NIL if it cannot) and `XS.OpenString(s)` takes a string.
 `Token` (`kind`, `pos`, `line`, `col`, `val`), and whose `Peek` and
 `ResetPeek` look ahead; it reports errors, such as a comment not
 closed, through its `errors` (`XS.Errors`, which writes
-`file:line:col: message` to standard error). Input may contain any
+`file:line:col: (pos N) message` to standard error; its `Error` and
+`Warning` take `line, col, pos, msg`). Input may contain any
 byte, `0X` included. Lines may end in LF, CR LF or CR. A lone CR
 reaches the grammar as LF, but a CR LF as CR then LF, so a grammar
 declares `eol = CHR(10)` and ignores CHR(13).
 
 The parser module `XP` has a parser object: `XP.NewParser(scanner)`
 makes one, with its `errors` (`XP.Errors`, which extends `XS.Errors`
-with `SynErr(line, col, n)`, giving the message Coco made for syntax
-error `n`, and `SemErr(line, col, msg)`), which the scanner shares;
+with `SynErr(line, col, pos, n)`, giving the message Coco made for
+syntax error `n`, and `SemErr(line, col, pos, msg)`), which the scanner
+shares;
 `p.Parse` parses, and `p.errors.count` says how many errors it found.
 Set `p.errors.fileName` to begin each message with the file's name,
 or give the parser an extension of `XP.Errors` to report them some

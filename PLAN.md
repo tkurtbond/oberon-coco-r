@@ -701,6 +701,19 @@ the Oberon system. Write a plain guide to the notation and to writing a
 main module for a generated compiler, or find Coco.Report and point to
 it.
 
+### Enhancement E6: Byte position in error messages
+
+Done. V2.2 reported an error by its byte position in the input, which
+Coco turned into a line and column. Since D3.4 errors give line and
+column only. Decided (2026-12-14): give the byte offset too, from 0,
+for those used to V2.2's positions. `Errors.Error` and `Warning`,
+`WritePos`, and the parser's `SynErr` and `SemErr` take a `pos` after
+`col` (the token's `pos`, or the start of a comment left open), so an
+extension of `Errors` gets it, and messages read
+`file:line:col: (pos N) message`, which editors still parse as
+`file:line:col:`. Coco's own `Errors` and the generated `Errors` both
+write it; `target/calc` and the tests' expected outputs are updated.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path

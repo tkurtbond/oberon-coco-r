@@ -36,7 +36,7 @@ TYPE
 		pos: LONGINT     (* position of the next byte to read *)
 	END;
 
-	(* Reports errors on standard error as file:line:col: message. Extend it
+	(* Reports errors on standard error as file:line:col: (pos N) message. Extend it
 	   and override Error and Warning to report them some other way; the
 	   parser module extends it with the parser's messages (PLAN.md D3.3). *)
 	Errors* = POINTER TO ErrorsDesc;
@@ -143,24 +143,27 @@ END GetString;
 
 (* ---------- Errors ---------- *)
 
-PROCEDURE (e: Errors) WritePos*(line, col: LONGINT);
+(*Write "file:line:col: (pos N) ", leaving out the parts that are not
+  given: fileName NIL, line 0, pos < 0 (PLAN.md E6)*)
+PROCEDURE (e: Errors) WritePos*(line, col, pos: LONGINT);
 BEGIN
 	IF e.fileName # NIL THEN Err.String(e.fileName^); Err.Char(":") END;
 	IF line > 0 THEN Err.Int(line, 0); Err.Char(":"); Err.Int(col, 0); Err.Char(":") END;
-	IF (e.fileName # NIL) OR (line > 0) THEN Err.Char(" ") END
+	IF (e.fileName # NIL) OR (line > 0) THEN Err.Char(" ") END;
+	IF (line > 0) & (pos >= 0) THEN Err.String("(pos "); Err.Int(pos, 0); Err.String(") ") END
 END WritePos;
 
 (* An error at line and column (none if line is 0). *)
-PROCEDURE (e: Errors) Error*(line, col: LONGINT; msg: ARRAY OF CHAR);
+PROCEDURE (e: Errors) Error*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	e.WritePos(line, col); Err.String(msg); Err.Ln;
+	e.WritePos(line, col, pos); Err.String(msg); Err.Ln;
 	INC(e.count)
 END Error;
 
 (* A warning at line and column (none if line is 0); not counted. *)
-PROCEDURE (e: Errors) Warning*(line, col: LONGINT; msg: ARRAY OF CHAR);
+PROCEDURE (e: Errors) Warning*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	e.WritePos(line, col); Err.String("warning: "); Err.String(msg); Err.Ln
+	e.WritePos(line, col, pos); Err.String("warning: "); Err.String(msg); Err.Ln
 END Warning;
 
 PROCEDURE NewErrors*(): Errors;
@@ -215,7 +218,7 @@ BEGIN
 				s.NextCh;
 				IF s.ch = ORD("*") THEN INC(level); s.NextCh END
 			ELSIF s.ch = EOF THEN (* PLAN.md D3.3 *)
-				s.errors.Error(line0, col0, "comment not closed"); RETURN TRUE
+				s.errors.Error(line0, col0, pos0, "comment not closed"); RETURN TRUE
 			ELSE s.NextCh
 			END
 		END

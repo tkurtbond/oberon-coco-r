@@ -42,26 +42,26 @@ VAR
 
 (* ---------- Errors ---------- *)
 
-PROCEDURE (e: Errors) SemErr*(line, col: LONGINT; msg: ARRAY OF CHAR);
-BEGIN e.Error(line, col, msg)
+PROCEDURE (e: Errors) SemErr*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
+BEGIN e.Error(line, col, pos, msg)
 END SemErr;
 
 (* Syntax error n, with the message Coco made for it. *)
-PROCEDURE (e: Errors) SynErr*(line, col: LONGINT; n: INTEGER);
+PROCEDURE (e: Errors) SynErr*(line, col, pos: LONGINT; n: INTEGER);
 BEGIN
 	CASE n OF
 	(* grammar: *)
-	| 0: e.Error(line, col, "EOF expected")
-	| 1: e.Error(line, col, "number expected")
-	| 2: e.Error(line, col, "';' expected")
-	| 3: e.Error(line, col, "'+' expected")
-	| 4: e.Error(line, col, "'-' expected")
-	| 5: e.Error(line, col, "'*' expected")
-	| 6: e.Error(line, col, "'(' expected")
-	| 7: e.Error(line, col, "')' expected")
-	| 8: e.Error(line, col, "??? expected")
-	| 9: e.Error(line, col, "invalid Factor")
-	ELSE e.Error(line, col, "syntax error")
+	| 0: e.Error(line, col, pos, "EOF expected")
+	| 1: e.Error(line, col, pos, "number expected")
+	| 2: e.Error(line, col, pos, "';' expected")
+	| 3: e.Error(line, col, pos, "'+' expected")
+	| 4: e.Error(line, col, pos, "'-' expected")
+	| 5: e.Error(line, col, pos, "'*' expected")
+	| 6: e.Error(line, col, pos, "'(' expected")
+	| 7: e.Error(line, col, pos, "')' expected")
+	| 8: e.Error(line, col, pos, "??? expected")
+	| 9: e.Error(line, col, pos, "invalid Factor")
+	ELSE e.Error(line, col, pos, "syntax error")
 	END
 END SynErr;
 
@@ -82,20 +82,20 @@ PROCEDURE (p: Parser) Parse*;
 	(* A syntax error at la. *)
 	PROCEDURE SynErr(n: INTEGER);
 	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, n) END;
+		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
 		errDist := 0
 	END SynErr;
 
 	(* A semantic error at t. *)
 	PROCEDURE SemErr(msg: ARRAY OF CHAR);
 	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, msg) END;
+		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
 		errDist := 0
 	END SemErr;
 
 	(* A warning at t. *)
 	PROCEDURE Warning(msg: ARRAY OF CHAR);
-	BEGIN p.errors.Warning(t.line, t.col, msg)
+	BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
 	END Warning;
 
 	PROCEDURE Get;

@@ -1,4 +1,4 @@
-examples/calc/big.txt:1:1: number too large
+examples/calc/big.txt:1:1: (pos 0) number too large
 2000001
 3
 status 1

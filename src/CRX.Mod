@@ -174,7 +174,7 @@ BEGIN
 	(*a case of SynErr in the parser frame (PLAN.md D3.4)*)
 	IF errNr > 0 THEN Texts.WriteLn(err) END;  (*the frame ends the last line*)
 	Texts.Write(err, 9X); Texts.WriteString(err, "| ");
-	Texts.WriteInt (err, errNr, 0); Texts.WriteString (err, ": e.Error(line, col, "); Texts.Write(err, CHR(34));
+	Texts.WriteInt (err, errNr, 0); Texts.WriteString (err, ": e.Error(line, col, pos, "); Texts.Write(err, CHR(34));
 	CASE errTyp OF
 	| tErr   : Texts.WriteString (err, name); Texts.WriteString (err, " expected")
 	| altErr : Texts.WriteString (err, "invalid "); Texts.WriteString (err, name)

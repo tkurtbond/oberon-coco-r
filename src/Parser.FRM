@@ -32,17 +32,17 @@ VAR
 
 (* ---------- Errors ---------- *)
 
-(*A semantic error at line and col*)
-PROCEDURE (e: Errors) SemErr*(line, col: LONGINT; msg: ARRAY OF CHAR);
-BEGIN e.Error(line, col, msg)
+(*A semantic error at line, col and byte position pos*)
+PROCEDURE (e: Errors) SemErr*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
+BEGIN e.Error(line, col, pos, msg)
 END SemErr;
 
-(*Syntax error n at line and col, with the message Coco made for it*)
-PROCEDURE (e: Errors) SynErr*(line, col: LONGINT; n: INTEGER);
+(*Syntax error n at line, col and pos, with the message Coco made for it*)
+PROCEDURE (e: Errors) SynErr*(line, col, pos: LONGINT; n: INTEGER);
 BEGIN
 	CASE n OF
 -->messages
-	ELSE e.Error(line, col, "syntax error")
+	ELSE e.Error(line, col, pos, "syntax error")
 	END
 END SynErr;
 
@@ -65,20 +65,20 @@ PROCEDURE (p: Parser) Parse*;
 	(*A syntax error at la*)
 	PROCEDURE SynErr(n: INTEGER);
 	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, n) END;
+		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
 		errDist := 0
 	END SynErr;
 
 	(*A semantic error at t*)
 	PROCEDURE SemErr(msg: ARRAY OF CHAR);
 	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, msg) END;
+		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
 		errDist := 0
 	END SemErr;
 
 	(*A warning at t*)
 	PROCEDURE Warning(msg: ARRAY OF CHAR);
-	BEGIN p.errors.Warning(t.line, t.col, msg)
+	BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
 	END Warning;
 
 -->declarations

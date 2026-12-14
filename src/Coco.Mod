@@ -28,7 +28,7 @@
    -o dir        writes the generated modules to dir
                  (default: the grammar's directory)
 
-   It reports errors as file:line:col: message, and exits with status 1
+   It reports errors as file:line:col: (pos N) message, and exits with status 1
    if the grammar has errors or a frame file is missing, 2 if the
    command line is wrong (99, from Files, if an output file cannot be
    created). It writes the generated modules only if all succeeded.
@@ -47,14 +47,15 @@ VAR
 	srcName: ARRAY CRF.pathLength OF CHAR;
 
 
-(* write the error as file:line:col: message, after a line end if it is the first *)
-PROCEDURE (e: Errors) Error* (line, col: LONGINT; msg: ARRAY OF CHAR);
+(* write the error as file:line:col: (pos N) message, after a line end if it is the first (PLAN.md E6) *)
+PROCEDURE (e: Errors) Error* (line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
 	IF e.count = 0 THEN Texts.WriteLn(w) END;  (* after the grammar's name *)
 	INC(e.count);
 	Texts.WriteString(w, srcName); Texts.Write(w, ":");
 	Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
-	Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": ");
+	Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": (pos ");
+	Texts.WriteInt(w, pos, 0); Texts.WriteString(w, ") ");
 	Texts.WriteString(w, msg); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
 END Error;
 

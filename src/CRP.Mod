@@ -33,74 +33,74 @@ VAR
 
 (* ---------- Errors ---------- *)
 
-(*A semantic error at line and col*)
-PROCEDURE (e: Errors) SemErr*(line, col: LONGINT; msg: ARRAY OF CHAR);
-BEGIN e.Error(line, col, msg)
+(*A semantic error at line, col and byte position pos*)
+PROCEDURE (e: Errors) SemErr*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
+BEGIN e.Error(line, col, pos, msg)
 END SemErr;
 
-(*Syntax error n at line and col, with the message Coco made for it*)
-PROCEDURE (e: Errors) SynErr*(line, col: LONGINT; n: INTEGER);
+(*Syntax error n at line, col and pos, with the message Coco made for it*)
+PROCEDURE (e: Errors) SynErr*(line, col, pos: LONGINT; n: INTEGER);
 BEGIN
 	CASE n OF
-	| 0: e.Error(line, col, "EOF expected")
-	| 1: e.Error(line, col, "ident expected")
-	| 2: e.Error(line, col, "string expected")
-	| 3: e.Error(line, col, "badString expected")
-	| 4: e.Error(line, col, "number expected")
-	| 5: e.Error(line, col, "'COMPILER' expected")
-	| 6: e.Error(line, col, "'IMPORT' expected")
-	| 7: e.Error(line, col, "';' expected")
-	| 8: e.Error(line, col, "'GLOBAL' expected")
-	| 9: e.Error(line, col, "'FIELDS' expected")
-	| 10: e.Error(line, col, "'PRODUCTIONS' expected")
-	| 11: e.Error(line, col, "'=' expected")
-	| 12: e.Error(line, col, "'.' expected")
-	| 13: e.Error(line, col, "'END' expected")
-	| 14: e.Error(line, col, "'CHARACTERS' expected")
-	| 15: e.Error(line, col, "'TOKENS' expected")
-	| 16: e.Error(line, col, "'PRAGMAS' expected")
-	| 17: e.Error(line, col, "'COMMENTS' expected")
-	| 18: e.Error(line, col, "'FROM' expected")
-	| 19: e.Error(line, col, "'TO' expected")
-	| 20: e.Error(line, col, "'NESTED' expected")
-	| 21: e.Error(line, col, "'IGNORE' expected")
-	| 22: e.Error(line, col, "'CASE' expected")
-	| 23: e.Error(line, col, "'+' expected")
-	| 24: e.Error(line, col, "'-' expected")
-	| 25: e.Error(line, col, "'CHR' expected")
-	| 26: e.Error(line, col, "'(' expected")
-	| 27: e.Error(line, col, "')' expected")
-	| 28: e.Error(line, col, "'ANY' expected")
-	| 29: e.Error(line, col, "'|' expected")
-	| 30: e.Error(line, col, "'WEAK' expected")
-	| 31: e.Error(line, col, "'[' expected")
-	| 32: e.Error(line, col, "']' expected")
-	| 33: e.Error(line, col, "'{' expected")
-	| 34: e.Error(line, col, "'}' expected")
-	| 35: e.Error(line, col, "'SYNC' expected")
-	| 36: e.Error(line, col, "'CONTEXT' expected")
-	| 37: e.Error(line, col, "'<' expected")
-	| 38: e.Error(line, col, "'>' expected")
-	| 39: e.Error(line, col, "'<.' expected")
-	| 40: e.Error(line, col, "'.>' expected")
-	| 41: e.Error(line, col, "'(.' expected")
-	| 42: e.Error(line, col, "'.)' expected")
-	| 43: e.Error(line, col, "??? expected")
-	| 44: e.Error(line, col, "invalid TokenFactor")
-	| 45: e.Error(line, col, "invalid Factor")
-	| 46: e.Error(line, col, "invalid Factor")
-	| 47: e.Error(line, col, "invalid Term")
-	| 48: e.Error(line, col, "invalid Symbol")
-	| 49: e.Error(line, col, "invalid SimSet")
-	| 50: e.Error(line, col, "this symbol not expected in TokenDecl")
-	| 51: e.Error(line, col, "invalid TokenDecl")
-	| 52: e.Error(line, col, "invalid Attribs")
-	| 53: e.Error(line, col, "invalid Declaration")
-	| 54: e.Error(line, col, "invalid Declaration")
-	| 55: e.Error(line, col, "invalid Declaration")
-	| 56: e.Error(line, col, "this symbol not expected in CR")
-	| 57: e.Error(line, col, "invalid CR")
-	ELSE e.Error(line, col, "syntax error")
+	| 0: e.Error(line, col, pos, "EOF expected")
+	| 1: e.Error(line, col, pos, "ident expected")
+	| 2: e.Error(line, col, pos, "string expected")
+	| 3: e.Error(line, col, pos, "badString expected")
+	| 4: e.Error(line, col, pos, "number expected")
+	| 5: e.Error(line, col, pos, "'COMPILER' expected")
+	| 6: e.Error(line, col, pos, "'IMPORT' expected")
+	| 7: e.Error(line, col, pos, "';' expected")
+	| 8: e.Error(line, col, pos, "'GLOBAL' expected")
+	| 9: e.Error(line, col, pos, "'FIELDS' expected")
+	| 10: e.Error(line, col, pos, "'PRODUCTIONS' expected")
+	| 11: e.Error(line, col, pos, "'=' expected")
+	| 12: e.Error(line, col, pos, "'.' expected")
+	| 13: e.Error(line, col, pos, "'END' expected")
+	| 14: e.Error(line, col, pos, "'CHARACTERS' expected")
+	| 15: e.Error(line, col, pos, "'TOKENS' expected")
+	| 16: e.Error(line, col, pos, "'PRAGMAS' expected")
+	| 17: e.Error(line, col, pos, "'COMMENTS' expected")
+	| 18: e.Error(line, col, pos, "'FROM' expected")
+	| 19: e.Error(line, col, pos, "'TO' expected")
+	| 20: e.Error(line, col, pos, "'NESTED' expected")
+	| 21: e.Error(line, col, pos, "'IGNORE' expected")
+	| 22: e.Error(line, col, pos, "'CASE' expected")
+	| 23: e.Error(line, col, pos, "'+' expected")
+	| 24: e.Error(line, col, pos, "'-' expected")
+	| 25: e.Error(line, col, pos, "'CHR' expected")
+	| 26: e.Error(line, col, pos, "'(' expected")
+	| 27: e.Error(line, col, pos, "')' expected")
+	| 28: e.Error(line, col, pos, "'ANY' expected")
+	| 29: e.Error(line, col, pos, "'|' expected")
+	| 30: e.Error(line, col, pos, "'WEAK' expected")
+	| 31: e.Error(line, col, pos, "'[' expected")
+	| 32: e.Error(line, col, pos, "']' expected")
+	| 33: e.Error(line, col, pos, "'{' expected")
+	| 34: e.Error(line, col, pos, "'}' expected")
+	| 35: e.Error(line, col, pos, "'SYNC' expected")
+	| 36: e.Error(line, col, pos, "'CONTEXT' expected")
+	| 37: e.Error(line, col, pos, "'<' expected")
+	| 38: e.Error(line, col, pos, "'>' expected")
+	| 39: e.Error(line, col, pos, "'<.' expected")
+	| 40: e.Error(line, col, pos, "'.>' expected")
+	| 41: e.Error(line, col, pos, "'(.' expected")
+	| 42: e.Error(line, col, pos, "'.)' expected")
+	| 43: e.Error(line, col, pos, "??? expected")
+	| 44: e.Error(line, col, pos, "invalid TokenFactor")
+	| 45: e.Error(line, col, pos, "invalid Factor")
+	| 46: e.Error(line, col, pos, "invalid Factor")
+	| 47: e.Error(line, col, pos, "invalid Term")
+	| 48: e.Error(line, col, pos, "invalid Symbol")
+	| 49: e.Error(line, col, pos, "invalid SimSet")
+	| 50: e.Error(line, col, pos, "this symbol not expected in TokenDecl")
+	| 51: e.Error(line, col, pos, "invalid TokenDecl")
+	| 52: e.Error(line, col, pos, "invalid Attribs")
+	| 53: e.Error(line, col, pos, "invalid Declaration")
+	| 54: e.Error(line, col, pos, "invalid Declaration")
+	| 55: e.Error(line, col, pos, "invalid Declaration")
+	| 56: e.Error(line, col, pos, "this symbol not expected in CR")
+	| 57: e.Error(line, col, pos, "invalid CR")
+	ELSE e.Error(line, col, pos, "syntax error")
 	END
 END SynErr;
 
@@ -123,20 +123,20 @@ PROCEDURE (p: Parser) Parse*;
 	(*A syntax error at la*)
 	PROCEDURE SynErr(n: INTEGER);
 	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, n) END;
+		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
 		errDist := 0
 	END SynErr;
 
 	(*A semantic error at t*)
 	PROCEDURE SemErr(msg: ARRAY OF CHAR);
 	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, msg) END;
+		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
 		errDist := 0
 	END SemErr;
 
 	(*A warning at t*)
 	PROCEDURE Warning(msg: ARRAY OF CHAR);
-	BEGIN p.errors.Warning(t.line, t.col, msg)
+	BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
 	END Warning;
 
 CONST

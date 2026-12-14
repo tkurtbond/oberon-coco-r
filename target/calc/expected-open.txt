@@ -1,6 +1,6 @@
 3
-open.txt:2:3: comment not closed
+open.txt:2:3: (pos 9) comment not closed
 4
-open.txt:3:1: ';' expected
+open.txt:3:1: (pos 21) ';' expected
 2 results
 status 1
