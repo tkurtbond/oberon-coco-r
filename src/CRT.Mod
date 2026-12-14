@@ -95,7 +95,7 @@ VAR
 	ddt*: ARRAY 10 OF BOOLEAN; (* debug and test switches    *)
 	nNodes*: INTEGER;   (* index of last graph node          *)
 	root*: INTEGER;   (* index of root node, filled by ATG *)
-	generated*: BOOLEAN; (* TRUE: the grammar was correct and its modules were written *)
+	generated*: BOOLEAN; (* TRUE: the grammar was correct and its modules were made (CRF.WriteOutputs writes them) *)
 
 	w: Texts.Writer;
 	st: SymbolTable;

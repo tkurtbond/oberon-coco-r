@@ -102,3 +102,15 @@ and stopped with `HALT(99)`. `CRF.OpenFrame` now checks for them: a
 missing frame file gives `coco: frame file <path> not found; give the
 frame files' directory with -frames`, an empty one `coco: frame file
 <path> is empty`, and either stops coco with status 1.
+
+### Bug B2: A failed run leaves some generated modules written
+
+Fixed. CRX wrote the parser as soon as it was made, before CRA opened
+`Scanner.FRM`; so a missing scanner frame, or a scanner that could not
+be made deterministic (CRA.WriteScanner's `ok`), left `XP.Mod` written
+by a run that failed, and the original wrote `XS.Mod` even then.
+`CRF.StoreOutput` now only keeps each module; Coco writes them with
+`CRF.WriteOutputs` after the parse, and only if `CRT.generated`. If the
+output directory cannot be written, poc's `Files` stops coco itself,
+with `-- file not created: <path>` and status 99, before anything is
+written.

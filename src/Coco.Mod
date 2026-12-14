@@ -29,8 +29,9 @@
                  (default: the grammar's directory)
 
    It reports errors as file:line:col: message, and exits with status 1
-   if the grammar has errors or its modules cannot be written, 2 if the
-   command line is wrong.
+   if the grammar has errors or a frame file is missing, 2 if the
+   command line is wrong (99, from Files, if an output file cannot be
+   created). It writes the generated modules only if all succeeded.
 ==========================================================================*)
 MODULE Coco;
 
@@ -222,7 +223,9 @@ BEGIN
 	Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
 	CRS.Reset(src, 0, Error); lastErrPos := -10;
 	CRP.Parse;
-	IF ~CRT.generated THEN HALT(1) END
+	IF ~CRT.generated THEN HALT(1) END;
+	CRF.WriteOutputs(ok);  (* only now, so a run that fails writes nothing (B2) *)
+	IF ~ok THEN HALT(1) END
 END Compile;
 
 BEGIN

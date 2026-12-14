@@ -8,9 +8,10 @@ MODULE CRF;  (* plain text files for Coco/R built with poc *)
    system; a text is written out with every CR made an LF.
 
    Open and Store are for any program; a compiler that Coco/R generated
-   may use Open to read its source. OpenFrame and StoreOutput are
-   Coco/R's own: they find the frame files in frameDir and write the
-   generated modules in outDir. *)
+   may use Open to read its source. OpenFrame, StoreOutput and
+   WriteOutputs are Coco/R's own: they find the frame files in frameDir
+   and write the generated modules in outDir, all at the end, so that a
+   run that fails writes none of them (B2). *)
 
 IMPORT Files, Texts, Oberon;
 
@@ -18,7 +19,16 @@ CONST
 	CR = 0DX; LF = 0AX;
 	pathLength* = 256;
 
+TYPE
+	Output = POINTER TO OutputDesc;  (* a generated module, not yet written *)
+	OutputDesc = RECORD
+		next: Output;
+		t: Texts.Text;
+		path: ARRAY pathLength OF CHAR
+	END;
+
 VAR
+	outputs, lastOutput: Output;  (* in the order StoreOutput was called *)
 	frameDir*: ARRAY pathLength OF CHAR;  (* where Parser.FRM and Scanner.FRM are; "" for the current directory *)
 	outDir*: ARRAY pathLength OF CHAR;  (* where the generated modules go; "" for the current directory *)
 
@@ -110,13 +120,35 @@ BEGIN
 	END
 END OpenFrame;
 
-(* Writes t as the generated module name, in outDir. *)
-PROCEDURE StoreOutput* (t: Texts.Text; name: ARRAY OF CHAR; VAR ok: BOOLEAN);
-	VAR path: ARRAY pathLength OF CHAR;
+(* Keeps t, to be written as the generated module name, in outDir, by
+   WriteOutputs. *)
+PROCEDURE StoreOutput* (t: Texts.Text; name: ARRAY OF CHAR);
+	VAR o: Output;
 BEGIN
-	Join(outDir, name, path); Store(t, path, ok)
+	NEW(o); o.next := NIL; o.t := t; Join(outDir, name, o.path);
+	IF outputs = NIL THEN outputs := o ELSE lastOutput.next := o END;
+	lastOutput := o
 END StoreOutput;
 
+(* Writes the modules StoreOutput kept, and forgets them. If one cannot
+   be written, says so, and ok is FALSE. *)
+PROCEDURE WriteOutputs* (VAR ok: BOOLEAN);
+	VAR o: Output; stored: BOOLEAN; w: Texts.Writer;
 BEGIN
-	frameDir := ""; outDir := ""
+	ok := TRUE; o := outputs;
+	WHILE o # NIL DO
+		Store(o.t, o.path, stored);
+		IF ~stored THEN
+			Texts.OpenWriter(w);
+			Texts.WriteString(w, "coco: cannot write "); Texts.WriteString(w, o.path);
+			Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf);
+			ok := FALSE
+		END;
+		o := o.next
+	END;
+	outputs := NIL; lastOutput := NIL
+END WriteOutputs;
+
+BEGIN
+	frameDir := ""; outDir := ""; outputs := NIL; lastOutput := NIL
 END CRF.

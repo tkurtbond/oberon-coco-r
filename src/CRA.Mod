@@ -858,7 +858,6 @@ VAR
 	sn:       CRT.SymbolNode;
 	state: State;
 	t: Texts.Text;
-	stored: BOOLEAN;
 	
 	PROCEDURE FillStartTab;
 		VAR action: Action; i, targetState: INTEGER; class: CRT.Set;
@@ -931,11 +930,7 @@ BEGIN
 	CopyFramePart("-->modulename"); PutS(scanner); Put(".");
 	NEW(t); t.notify := Show; Texts.Open(t, ""); Texts.Append(t, out.buf);
 	l := Length(scanner); scanner[l] := "."; scanner[l+1] := "M"; scanner[l+2] := "o"; scanner[l+3] := "d"; scanner[l+4] := 0X;
-	CRF.StoreOutput(t, scanner, stored);
-	IF ~stored THEN
-		Texts.WriteLn(out); Texts.WriteString(out, "cannot write "); Texts.WriteString(out, scanner);
-		Texts.WriteLn(out); Texts.Append(Oberon.Log, out.buf); ok := FALSE
-	END
+	CRF.StoreOutput(t, scanner)
 END WriteScanner;
 
 

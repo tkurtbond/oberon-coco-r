@@ -408,7 +408,6 @@ PROCEDURE GenCompiler*;
 			parser: ARRAY 32 OF CHAR;
 			t: Texts.Text; pos: LONGINT;
 			ch1, ch2: CHAR;
-			stored: BOOLEAN;
 BEGIN
 	CRT.GetNode(CRT.root, gn); CRT.GetSym(gn.p1, sn);
 	COPY(sn.name, parser); i := Length(parser); parser[i] := "P"; parser[i+1] := 0X;
@@ -449,11 +448,7 @@ BEGIN
 	Texts.Append(t, syn.buf); Texts.Append(t, err.buf);
 	PutI(maxSS+1); (*if no set, maxSS = -1*) Texts.Insert(t, pos, syn.buf);
 	i := Length(parser); parser[i] := "."; parser[i+1] := "M"; parser[i+2] := "o"; parser[i+3] := "d"; parser[i+4] := 0X;
-	CRF.StoreOutput(t, parser, stored);
-	IF ~stored THEN
-		Texts.WriteLn(w); Texts.WriteString(w, "cannot write "); Texts.WriteString(w, parser);
-		Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf); HALT(1)
-	END
+	CRF.StoreOutput(t, parser)
 END GenCompiler;
 
 PROCEDURE WriteStatistics*;

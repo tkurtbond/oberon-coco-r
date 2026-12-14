@@ -34,8 +34,11 @@ coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
   grammar's directory.
 
 Errors are reported as `file:line:col: message`. The exit status is 0
-on success, 1 if the grammar has errors or the modules cannot be
-written, and 2 if the command line is wrong. A grammar can also set
+on success, 1 if the grammar has errors or a frame file is missing,
+2 if the command line is wrong, and 99 if poc's `Files` cannot create
+an output file (it says `-- file not created: <path>`). Coco writes the
+generated modules only at the end, and only if everything succeeded,
+so a failed run writes none of them. A grammar can also set
 the trace switches with the pragma `$digits` (see the comment at the
 top of `src/Coco.Mod`).
 
