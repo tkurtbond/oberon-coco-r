@@ -616,6 +616,7 @@ BEGIN
   END;
   IF CRT.ddt[6] THEN CRT.PrintSymbolTable END;
   IF ok THEN Texts.WriteString(w, " done") END;
+  CRT.generated := ok;
   Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf) ;
   Expect(10);
 END CR;

@@ -1,0 +1,111 @@
+MODULE CRF;  (* plain text files for Coco/R built with poc *)
+
+(* Under the Oberon system Coco/R read and wrote Oberon texts, whose
+   lines end in CR (0DX). Built with poc it reads and writes plain text
+   files, whose lines end in LF (0AX) or CR LF. A file is read into a
+   text with every line end made a CR, so the scanners, which take EOL
+   to be 0DX, and the code generators see what they saw in the Oberon
+   system; a text is written out with every CR made an LF.
+
+   Open and Store are for any program; a compiler that Coco/R generated
+   may use Open to read its source. OpenFrame and StoreOutput are
+   Coco/R's own: they find the frame files in frameDir and write the
+   generated modules in outDir. *)
+
+IMPORT Files, Texts;
+
+CONST
+	CR = 0DX; LF = 0AX;
+	pathLength* = 256;
+
+VAR
+	frameDir*: ARRAY pathLength OF CHAR;  (* where Parser.FRM and Scanner.FRM are; "" for the current directory *)
+	outDir*: ARRAY pathLength OF CHAR;  (* where the generated modules go; "" for the current directory *)
+
+
+(* path := dir/name, or name when dir is "". *)
+PROCEDURE Join* (dir, name: ARRAY OF CHAR; VAR path: ARRAY OF CHAR);
+	VAR i, j: INTEGER;
+BEGIN
+	i := 0;
+	WHILE (dir[i] # 0X) & (i < LEN(path) - 1) DO path[i] := dir[i]; INC(i) END;
+	IF (i > 0) & (path[i-1] # "/") & (i < LEN(path) - 1) THEN path[i] := "/"; INC(i) END;
+	j := 0;
+	WHILE (name[j] # 0X) & (i < LEN(path) - 1) DO path[i] := name[j]; INC(i); INC(j) END;
+	path[i] := 0X
+END Join;
+
+(* dir := the directory part of path, without its last "/"; "" if none. *)
+PROCEDURE Dir* (path: ARRAY OF CHAR; VAR dir: ARRAY OF CHAR);
+	VAR i, last: INTEGER;
+BEGIN
+	i := 0; last := -1;
+	WHILE path[i] # 0X DO
+		IF path[i] = "/" THEN last := i END;
+		INC(i)
+	END;
+	IF last = 0 THEN last := 1 END;  (* "/name": the root *)
+	i := 0;
+	WHILE (i < last) & (i < LEN(dir) - 1) DO dir[i] := path[i]; INC(i) END;
+	dir[i] := 0X
+END Dir;
+
+(* Opens t as the text of the file name, its line ends made CRs.
+   ok is FALSE, and t empty, if there is no such file. *)
+PROCEDURE Open* (t: Texts.Text; name: ARRAY OF CHAR; VAR ok: BOOLEAN);
+	VAR f: Files.File; r: Files.Rider; w: Texts.Writer; ch: CHAR; afterCR: BOOLEAN;
+BEGIN
+	Texts.Open(t, "");
+	f := Files.Old(name); ok := f # NIL;
+	IF ok THEN
+		Texts.OpenWriter(w); afterCR := FALSE;
+		Files.Set(r, f, 0); Files.Read(r, ch);
+		WHILE ~r.eof DO
+			IF ch = CR THEN Texts.Write(w, CR); afterCR := TRUE
+			ELSIF ch = LF THEN
+				IF ~afterCR THEN Texts.Write(w, CR) END;
+				afterCR := FALSE
+			ELSE Texts.Write(w, ch); afterCR := FALSE
+			END;
+			Files.Read(r, ch)
+		END;
+		Texts.Append(t, w.buf);
+		Files.Close(f)
+	END
+END Open;
+
+(* Writes t to the file name, its CRs made LFs, ending in a line end.
+   ok is FALSE if the file cannot be made. *)
+PROCEDURE Store* (t: Texts.Text; name: ARRAY OF CHAR; VAR ok: BOOLEAN);
+	VAR f: Files.File; r: Files.Rider; tr: Texts.Reader; ch, last: CHAR;
+BEGIN
+	f := Files.New(name); ok := f # NIL;
+	IF ok THEN
+		Files.Set(r, f, 0); last := CR;
+		Texts.OpenReader(tr, t, 0); Texts.Read(tr, ch);
+		WHILE ~tr.eot DO
+			IF ch = CR THEN Files.Write(r, LF) ELSE Files.Write(r, ch) END;
+			last := ch; Texts.Read(tr, ch)
+		END;
+		IF last # CR THEN Files.Write(r, LF) END;
+		Files.Register(f)
+	END
+END Store;
+
+(* Opens t as the frame file name, from frameDir. *)
+PROCEDURE OpenFrame* (t: Texts.Text; name: ARRAY OF CHAR; VAR ok: BOOLEAN);
+	VAR path: ARRAY pathLength OF CHAR;
+BEGIN
+	Join(frameDir, name, path); Open(t, path, ok)
+END OpenFrame;
+
+(* Writes t as the generated module name, in outDir. *)
+PROCEDURE StoreOutput* (t: Texts.Text; name: ARRAY OF CHAR; VAR ok: BOOLEAN);
+	VAR path: ARRAY pathLength OF CHAR;
+BEGIN
+	Join(outDir, name, path); Store(t, path, ok)
+END StoreOutput;
+
+BEGIN
+	frameDir := ""; outDir := ""
+END CRF.

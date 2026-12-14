@@ -16,27 +16,63 @@
 		6	Prints the symbol list
 		7	Prints a cross reference list  (also option /x)
 		8	Write statistics
+   Built with poc, Coco is a program:
+
+     coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
+
+   -x   prints a cross reference list (ddt 7)
+   -s   prints start symbols and followers of nonterminals (ddt 1)
+        (options may be combined: -xs)
+   -frames dir   reads Parser.FRM and Scanner.FRM from dir
+                 (default: the grammar's directory)
+   -o dir        writes the generated modules to dir
+                 (default: the grammar's directory)
+
+   It reports errors as file:line:col: message, and exits with status 1
+   if the grammar has errors or its modules cannot be written, 2 if the
+   command line is wrong.
 ==========================================================================*)
 MODULE Coco;
 
-IMPORT Oberon, TextFrames, Texts, Viewers, CRS, CRP, CRT;
+IMPORT Args, Oberon, Texts, CRS, CRP, CRT, CRF;
 
 CONST minErrDist = 8;
 
-VAR w: Texts.Writer; lastErrPos: LONGINT;
+VAR
+	w: Texts.Writer; lastErrPos: LONGINT;
+	src: Texts.Text;  (* the grammar *)
+	srcName: ARRAY CRF.pathLength OF CHAR;
 
+
+(* line and col (both from 1) of the character at pos in src *)
+PROCEDURE LineCol (pos: LONGINT; VAR line, col: LONGINT);
+	VAR r: Texts.Reader; ch: CHAR; i: LONGINT;
+BEGIN
+	line := 1; col := 1; i := 0;
+	Texts.OpenReader(r, src, 0);
+	WHILE i < pos DO
+		Texts.Read(r, ch);
+		IF ch = 0DX THEN INC(line); col := 1 ELSE INC(col) END;
+		INC(i)
+	END
+END LineCol;
 
 PROCEDURE Error (n: INTEGER; pos: LONGINT);
-	
+	VAR line, col: LONGINT;
+
 	PROCEDURE Msg (s: ARRAY OF CHAR);
 	BEGIN Texts.WriteString(w, s)
 	END Msg;
-	
+
 BEGIN
+	IF CRS.errors = 0 THEN Texts.WriteLn(w) END;  (* after the grammar's name *)
 	INC(CRS.errors);
 	IF pos < lastErrPos + minErrDist THEN lastErrPos := pos; RETURN END;
 	lastErrPos := pos;
-	Texts.WriteInt(w, pos, 3); Texts.WriteString(w, ": ");
+	LineCol(pos, line, col);
+	Texts.WriteString(w, srcName); Texts.Write(w, ":");
+	Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
+	Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": ");
 	IF n < 200 THEN
 		CASE n OF
   |  0: Msg("EOF expected")
@@ -131,55 +167,65 @@ BEGIN
 Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
 END Error;
 
-PROCEDURE Options(VAR s: Texts.Scanner);
-	VAR i: INTEGER;
+PROCEDURE Usage;
 BEGIN
-	IF s.nextCh = "\" THEN Texts.Scan(s); Texts.Scan(s);
-		IF s.class = Texts.Name THEN i := 0;
-			WHILE s.s[i] # 0X DO
-				IF CAP(s.s[i]) = "X" THEN CRT.ddt[7] := TRUE
-				ELSIF CAP(s.s[i]) = "S" THEN CRT.ddt[1] := TRUE
-				END;
-				INC(i)
-			END
-		END
-	END;
-END Options;
+	Texts.WriteString(w, "usage: coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG"); Texts.WriteLn(w);
+	Texts.Append(Oberon.Log, w.buf)
+END Usage;
 
+PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
+BEGIN
+	Texts.WriteString(w, "coco: "); Texts.WriteString(w, s1); Texts.WriteString(w, s2); Texts.WriteLn(w);
+	Usage; HALT(2)
+END Fail;
 
 PROCEDURE Compile*;
-	VAR v: Viewers.Viewer; f: TextFrames.Frame; s: Texts.Scanner; src, t: Texts.Text;
-		pos, beg, end, time: LONGINT; i: INTEGER;
+	VAR i, j: INTEGER; ok, framesGiven, outGiven: BOOLEAN;
+		arg, dir: ARRAY CRF.pathLength OF CHAR;
 BEGIN
-	Texts.OpenScanner(s, Oberon.Par.text, Oberon.Par.pos); Texts.Scan(s);
-	f := Oberon.Par.frame(TextFrames.Frame);
-	src := NIL; pos := 0;
-	IF (s.class = Texts.Char) & (s.c = "^") THEN
-		Oberon.GetSelection(t, beg, end, time);
-		IF time >= 0 THEN Texts.OpenScanner(s, t, beg); Texts.Scan(s) END
+	i := 0; WHILE i < 10 DO CRT.ddt[i] := FALSE; INC(i) END;
+	srcName := ""; framesGiven := FALSE; outGiven := FALSE;
+	i := 1;
+	WHILE i < Args.argc DO
+		Args.Get(i, arg);
+		IF (arg = "-h") OR (arg = "-help") OR (arg = "--help") THEN Usage; RETURN
+		ELSIF arg = "-frames" THEN
+			INC(i); IF i >= Args.argc THEN Fail("-frames needs a directory", "") END;
+			Args.Get(i, CRF.frameDir); framesGiven := TRUE
+		ELSIF arg = "-o" THEN
+			INC(i); IF i >= Args.argc THEN Fail("-o needs a directory", "") END;
+			Args.Get(i, CRF.outDir); outGiven := TRUE
+		ELSIF (arg[0] = "-") & (arg[1] # 0X) THEN
+			j := 1;
+			WHILE arg[j] # 0X DO
+				IF CAP(arg[j]) = "X" THEN CRT.ddt[7] := TRUE
+				ELSIF CAP(arg[j]) = "S" THEN CRT.ddt[1] := TRUE
+				ELSE Fail("unknown option ", arg)
+				END;
+				INC(j)
+			END
+		ELSIF srcName # "" THEN Fail("more than one grammar: ", arg)
+		ELSE COPY(arg, srcName)
+		END;
+		INC(i)
 	END;
-	IF s.class = Texts.Name THEN
-		NEW(src); Texts.Open(src, s.s);
-	ELSIF (s.class = Texts.Char) & (s.c = "*") THEN
-		v := Oberon.MarkedViewer();
-		IF (v # NIL) & (v.dsc.next IS TextFrames.Frame) THEN
-			src := v.dsc.next(TextFrames.Frame).text;
-			Texts.OpenScanner(s, v.dsc(TextFrames.Frame).text, 0); Texts.Scan(s)
-		END
-	ELSIF (s.class = Texts.Char) & (s.c = "@") THEN
-		Oberon.GetSelection(t, beg, end, time);
-		IF time >= 0 THEN src := t; pos := beg; s.s := " " END
+	IF srcName = "" THEN Fail("no grammar given", "") END;
+	CRF.Dir(srcName, dir);
+	IF ~framesGiven THEN COPY(dir, CRF.frameDir) END;
+	IF ~outGiven THEN COPY(dir, CRF.outDir) END;
+
+	NEW(src); CRF.Open(src, srcName, ok);
+	IF ~ok THEN Texts.WriteString(w, "coco: cannot read "); Texts.WriteString(w, srcName); Texts.WriteLn(w);
+		Texts.Append(Oberon.Log, w.buf); HALT(1)
 	END;
-	IF src # NIL THEN
-		Texts.WriteString (w, "Coco/R - Compiler-Compiler V2.2"); Texts.Append(Oberon.Log, w.buf);
-		i := 0; WHILE i < 10 DO CRT.ddt[i] := FALSE; INC(i) END;
-		Options(s);
-		Texts.WriteLn(w); Texts.WriteString(w, s.s); Texts.Append(Oberon.Log, w.buf);
-		CRS.Reset(src, pos, Error); lastErrPos := -10;
-		CRP.Parse
-	END
+	Texts.WriteString(w, "Coco/R - Compiler-Compiler V2.2"); Texts.WriteLn(w);
+	Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
+	CRS.Reset(src, 0, Error); lastErrPos := -10;
+	CRP.Parse;
+	IF ~CRT.generated THEN HALT(1) END
 END Compile;
 
 BEGIN
-	Texts.OpenWriter(w)
+	Texts.OpenWriter(w);
+	Compile
 END Coco.

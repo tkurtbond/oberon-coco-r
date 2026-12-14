@@ -1,6 +1,6 @@
 MODULE CRA;  (* handles the DFA *) 
 
-IMPORT Oberon, Texts, Sets, CRS, CRT;
+IMPORT Oberon, Texts, Sets, CRS, CRT, CRF;
 
 CONST
 	maxStates = 300;
@@ -843,7 +843,7 @@ BEGIN
 	IF state.firstAction # NIL THEN PutS("          END;$") END
 END WriteState;
 
-PROCEDURE *Show (t: Texts.Text; op: INTEGER; beg, end: LONGINT);
+PROCEDURE Show (t: Texts.Text; op: INTEGER; beg, end: LONGINT);
 END Show;
 	
 
@@ -858,6 +858,7 @@ VAR
 	sn:       CRT.SymbolNode;
 	state: State;
 	t: Texts.Text;
+	stored: BOOLEAN;
 	
 	PROCEDURE FillStartTab;
 		VAR action: Action; i, targetState: INTEGER; class: CRT.Set;
@@ -885,7 +886,7 @@ BEGIN
 	FillStartTab;
 	CRT.GetNode(CRT.root, gn); CRT.GetSym(gn.p1, sn);
 	COPY(sn.name, scanner); l := Length(scanner); scanner[l] := "S"; scanner[l+1] := 0X;
-	NEW(t); Texts.Open(t, "Scanner.FRM"); Texts.OpenReader(fram, t, 0);
+	NEW(t); CRF.OpenFrame(t, "Scanner.FRM", stored); Texts.OpenReader(fram, t, 0);
 	IF t.len = 0 THEN
 		Texts.WriteString(out, "Scanner.FRM not found"); Texts.WriteLn(out);
 		Texts.Append(Oberon.Log, out.buf); HALT(99)
@@ -934,7 +935,11 @@ BEGIN
 	CopyFramePart("-->modulename"); PutS(scanner); Put(".");
 	NEW(t); t.notify := Show; Texts.Open(t, ""); Texts.Append(t, out.buf);
 	l := Length(scanner); scanner[l] := "."; scanner[l+1] := "M"; scanner[l+2] := "o"; scanner[l+3] := "d"; scanner[l+4] := 0X;
-	Texts.Close(t, scanner)
+	CRF.StoreOutput(t, scanner, stored);
+	IF ~stored THEN
+		Texts.WriteLn(out); Texts.WriteString(out, "cannot write "); Texts.WriteString(out, scanner);
+		Texts.WriteLn(out); Texts.Append(Oberon.Log, out.buf); ok := FALSE
+	END
 END WriteScanner;
 
 

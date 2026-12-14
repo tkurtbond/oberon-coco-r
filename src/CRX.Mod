@@ -1,6 +1,6 @@
 MODULE CRX;
 
-IMPORT Oberon, Texts, Sets, CRS, CRT, SYSTEM;
+IMPORT Oberon, Texts, Sets, CRS, CRT, CRF, SYSTEM;
 
 CONST
 	symSetSize  = 100;
@@ -399,7 +399,7 @@ BEGIN
 	END
 END InitSets;
 
-PROCEDURE *Show(t: Texts.Text; op: INTEGER; beg, end: LONGINT);
+PROCEDURE Show(t: Texts.Text; op: INTEGER; beg, end: LONGINT);
 BEGIN END Show;
 
 PROCEDURE GenCompiler*;
@@ -408,12 +408,13 @@ PROCEDURE GenCompiler*;
 			parser: ARRAY 32 OF CHAR;
 			t: Texts.Text; pos: LONGINT;
 			ch1, ch2: CHAR;
+			stored: BOOLEAN;
 BEGIN
 	CRT.GetNode(CRT.root, gn); CRT.GetSym(gn.p1, sn);
 	COPY(sn.name, parser); i := Length(parser); parser[i] := "P"; parser[i+1] := 0X;
 	COPY(parser, scanner); scanner[i] := "S";
 
-	NEW(t); Texts.Open(t, "Parser.FRM"); Texts.OpenReader(fram, t, 0);
+	NEW(t); CRF.OpenFrame(t, "Parser.FRM", stored); Texts.OpenReader(fram, t, 0);
 	IF t.len = 0 THEN
 		Texts.WriteString(w, "Parser.FRM not found"); Texts.WriteLn(w);
 		Texts.Append(Oberon.Log, w.buf); HALT(99)
@@ -452,7 +453,11 @@ BEGIN
 	Texts.Append(t, syn.buf); Texts.Append(t, err.buf);
 	PutI(maxSS+1); (*if no set, maxSS = -1*) Texts.Insert(t, pos, syn.buf);
 	i := Length(parser); parser[i] := "."; parser[i+1] := "M"; parser[i+2] := "o"; parser[i+3] := "d"; parser[i+4] := 0X;
-	Texts.Close(t, parser)
+	CRF.StoreOutput(t, parser, stored);
+	IF ~stored THEN
+		Texts.WriteLn(w); Texts.WriteString(w, "cannot write "); Texts.WriteString(w, parser);
+		Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf); HALT(1)
+	END
 END GenCompiler;
 
 PROCEDURE WriteStatistics*;

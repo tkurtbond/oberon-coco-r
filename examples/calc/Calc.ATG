@@ -1,0 +1,23 @@
+COMPILER Calc
+IMPORT Out;
+VAR result: LONGINT;
+CHARACTERS
+  digit = "0123456789".
+  eol = CHR(13).
+TOKENS
+  number = digit {digit}.
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE eol + CHR(9) + CHR(32)
+PRODUCTIONS
+  Calc                    (. VAR v: LONGINT; .)
+  = { Expr <v>            (. Out.Int(v, 0); Out.Ln .)
+      ";" }.
+  Expr <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Term <v> { "+" Term <w> (. v := v + w .) | "-" Term <w> (. v := v - w .) }.
+  Term <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Factor <v> { "*" Factor <w> (. v := v * w .) }.
+  Factor <VAR v: LONGINT> (. VAR i: INTEGER; s: ARRAY 32 OF CHAR; .)
+  = number                (. CalcS.GetName(CalcS.pos, CalcS.len, s); v := 0; i := 0;
+                             WHILE s[i] # 0X DO v := v * 10 + ORD(s[i]) - ORD("0"); INC(i) END .)
+  | "(" Expr <v> ")".
+END Calc.

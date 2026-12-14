@@ -95,6 +95,7 @@ VAR
 	ddt*: ARRAY 10 OF BOOLEAN; (* debug and test switches    *)
 	nNodes*: INTEGER;   (* index of last graph node          *)
 	root*: INTEGER;   (* index of root node, filled by ATG *)
+	generated*: BOOLEAN; (* TRUE: the grammar was correct and its modules were written *)
 
 	w: Texts.Writer;
 	st: SymbolTable;
@@ -980,7 +981,7 @@ BEGIN
 	maxSet := 0; Sets.Clear(set[0]); Sets.Incl(set[0], eofSy);
 	firstNt := maxSymbols; maxP := maxSymbols; maxT := -1; maxC := -1;
 	lastNt := maxP - 1;
-	dummyName := 0;
+	dummyName := 0; generated := FALSE;
 	nNodes := 0 
 END Init;
 
