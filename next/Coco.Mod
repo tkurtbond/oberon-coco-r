@@ -8,8 +8,8 @@
      coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
 
    as V2.2's (src/Coco.Mod). PLAN.md D4: it reads the grammar, reports
-   its errors and checks it (D4.3); DFA and ParserGen are stand-ins, so
-   it generates nothing yet. It exits with status 1 if the grammar has
+   its errors and checks it (D4.3), and writes the scanner (D4.4) and
+   the parser (D4.5). It exits with status 1 if the grammar has
    errors, 2 if the command line is wrong. *)
 MODULE Coco;
 
@@ -112,7 +112,7 @@ BEGIN
 	p.pgen := ParserGen.New(p.tab, p.dfa, src, e);
 	p.Parse;
 	IF e.count > 0 THEN HALT(1) END;
-	CRF.WriteOutputs(ok);  (* the scanner; the parser too from D4.5 *)
+	CRF.WriteOutputs(ok);  (* the parser and the scanner *)
 	IF ~ok THEN HALT(1) END
 END Compile;
 

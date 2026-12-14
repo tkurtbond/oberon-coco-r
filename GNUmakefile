@@ -51,11 +51,12 @@ $(NEXTDIR)/coco: $(BUILDDIR)/coco next/Coco.ATG $(NEXT_SOURCES) src/CRF.Mod src/
 # The grammars that must read without errors, those with errors,
 NEXT_GOOD = next/Coco.ATG src/CR.ATG examples/calc/Calc.ATG \
 	examples/context/Ctx.ATG examples/include/Incl.ATG
-# and those whose messages or traces are checked (PLAN.md D4.3, D4.4)
+# and those whose messages or traces are checked (PLAN.md D4.3-D4.5)
 NEXT_BAD = tests/open-comment.ATG tests/sections.ATG tests/syntax.ATG \
 	next/tests/errors.ATG next/tests/noprod.ATG next/tests/unreach.ATG \
 	next/tests/circular.ATG next/tests/underiv.ATG next/tests/ll1.ATG \
-	next/tests/trace.ATG next/tests/dfa.ATG next/tests/states.ATG
+	next/tests/trace.ATG next/tests/dfa.ATG next/tests/states.ATG \
+	next/tests/parser.ATG
 
 test-next: $(NEXTDIR)/coco
 	rm -rf $(NEXTDIR)/out && mkdir -p $(NEXTDIR)/out
@@ -67,8 +68,19 @@ test-next: $(NEXTDIR)/coco
 	done
 	cd $(NEXTDIR)/out && ln -sf ../../../next/tests/ScanTest.Mod . && $(POC) -o scantest ScanTest.Mod
 	($(NEXTDIR)/out/scantest next/tests/states.txt 2>&1; echo "status $$?") | diff next/tests/expected-scan.txt -
+	cd $(NEXTDIR)/out && ln -sf ../../../next/tests/ParseTest.Mod . && $(POC) -o parsetest ParseTest.Mod
+	($(NEXTDIR)/out/parsetest next/tests/parse.txt 2>&1; echo "status $$?") | diff next/tests/expected-parse.txt -
 	cd $(NEXTDIR) && ln -sf ../../next/tests/SetTest.Mod . && $(POC) -o settest SetTest.Mod
 	$(NEXTDIR)/settest | diff next/tests/expected-sets.txt -
+	# the fixed point (PLAN.md D4.5): a coco built from the CocoS.Mod and
+	# CocoP.Mod that the new coco wrote into out/ writes them again
+	rm -rf $(NEXTDIR)/fix && mkdir -p $(NEXTDIR)/fix/gen
+	cp $(NEXTDIR)/out/CocoS.Mod $(NEXTDIR)/out/CocoP.Mod $(NEXTDIR)/fix/
+	cd $(NEXTDIR)/fix && for m in $(NEXT_MODULES); do ln -sf ../../../next/$$m.Mod .; done
+	cd $(NEXTDIR)/fix && ln -sf ../../../src/CRF.Mod . && $(POC) -o coco Coco.Mod
+	$(NEXTDIR)/fix/coco -frames src -o $(NEXTDIR)/fix/gen next/Coco.ATG > /dev/null
+	cmp $(NEXTDIR)/out/CocoS.Mod $(NEXTDIR)/fix/gen/CocoS.Mod
+	cmp $(NEXTDIR)/out/CocoP.Mod $(NEXTDIR)/fix/gen/CocoP.Mod
 
 # PLAN.md D3.2: CR.ATG is also run with CR LF and with CR line ends, and
 # must give the same modules.

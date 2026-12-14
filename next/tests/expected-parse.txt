@@ -1,0 +1,30 @@
+option $x
+print 6
+error 4:12: ',' expected
+list of 4
+list of 0
+skip ident a
+skip number 7
+skip any (
+skip any print
+skip any )
+skip any +
+go home
+call
+nop
+assign
+number
++
+-
+*
+error 13:4: ident expected
+go go
+error 14:11: invalid Term
+print 1
+error 16:1: ',' expected
+list of 2
+nop
+error 17:5: '=' expected
+assign
+5 errors
+status 1

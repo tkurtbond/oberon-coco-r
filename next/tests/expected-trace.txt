@@ -309,7 +309,101 @@ number
 
 First: node = 43
 "(" 
- +parser +scanner generated
+ +parser
+
+First: node = 2
+ident "if" "skip" 
+
+First: node = 25
+ident "if" "skip" 
+
+First: node = 6
+ident 
+
+First: node = 19
+"if" 
+
+First: node = 27
+"skip" 
+
+First: node = 6
+ident 
+
+First: node = 16
+"=" "(" 
+
+First: node = 7
+"=" 
+
+First: node = 9
+"(" 
+
+First: node = 7
+"=" 
+
+First: node = 8
+ident number "(" "-" 
+
+First: node = 9
+"(" 
+
+First: node = 10
+ident number "(" "-" 
+
+First: node = 11
+"," 
+
+First: node = 19
+"if" 
+
+First: node = 22
+"else" 
+
+First: node = 27
+"skip" 
+
+First: node = 33
+"+" "-" 
+
+First: node = 33
+"+" "-" 
+
+First: node = 31
+"+" 
+
+First: node = 32
+"-" 
+
+First: node = 31
+"+" 
+
+First: node = 32
+"-" 
+
+First: node = 37
+"-" 
+
+First: node = 41
+ident number "(" 
+
+First: node = 39
+ident 
+
+First: node = 40
+number 
+
+First: node = 43
+"(" 
+
+First: node = 39
+ident 
+
+First: node = 40
+number 
+
+First: node = 43
+"(" 
+ +scanner generated
 Symbol Table:
 ------------
 
