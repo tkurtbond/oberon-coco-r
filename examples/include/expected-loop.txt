@@ -1,0 +1,12 @@
+1
+1
+1
+1
+1
+examples/include/loop.txt:2:9: (pos 11) includes nested too deeply
+end of examples/include/loop.txt, results: 1
+end of examples/include/loop.txt, results: 1
+end of examples/include/loop.txt, results: 1
+end of examples/include/loop.txt, results: 1
+end of examples/include/loop.txt, results: 1
+status 1

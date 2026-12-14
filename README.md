@@ -64,7 +64,9 @@ shares;
 `p.Parse` parses, and `p.errors.count` says how many errors it found.
 Set `p.errors.fileName` to begin each message with the file's name,
 or give the parser an extension of `XP.Errors` to report them some
-other way. Each parser has its own state, so several can run at once.
+other way. Each parser has its own state, so several can run at once:
+an action may even make another parser with `NewParser` and run it to
+the end before its own goes on.
 
 The productions become procedures nested inside `Parse`, and so do the
 grammar's declarations (those after `IMPORT`). An action can use `t`
@@ -84,7 +86,9 @@ FIELDS
 ```
 
 `examples/calc/` shows a complete program: a grammar using both, a
-main module, and the input it is tested on.
+main module, and the input it is tested on. `examples/include/` adds an
+`include "file"` statement, whose action parses the file with a parser
+of its own.
 
 ## Layout
 
@@ -98,6 +102,12 @@ main module, and the input it is tested on.
 - `examples/calc/`: a small grammar, used by `make test`.
 - `examples/context/`: a grammar with a `CONTEXT` token (B3), used by
   `make test`.
+- `examples/include/`: the calculator with an `include` statement,
+  which runs a second parser from an action (D3.7), used by
+  `make test`.
+- `target/calc/`: the scanner and parser that D3's frames generate,
+  written by hand first (D3.1), used by `make test`.
+- `tests/`: grammars with errors, and the messages Coco gives for them.
 - `PLAN.md`: what was done and what is left.
 
 `src/Coco.Tool` is the original's tool text, which describes how Coco

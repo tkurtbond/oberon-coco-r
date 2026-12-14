@@ -468,6 +468,7 @@ BEGIN
 	CopyFramePart("-->scanner"); PutS(scanner);
 	CopyFramePart("-->fields"); CopySection(CRT.fieldsPos, 4, FALSE);
 	CopyFramePart("-->messages"); Texts.Append(t, syn.buf); msgPos := t.len;
+	CopyFramePart("-->scanner"); PutS(scanner);  (*NewParser, before Parse (PLAN.md D3.7)*)
 	CopyFramePart("-->scanner"); PutS(scanner);
 	CopyFramePart("-->scanner"); PutS(scanner);
 	CopyFramePart("-->scanner"); PutS(scanner);
@@ -475,7 +476,6 @@ BEGIN
 	CopyFramePart("-->pragmas"); GenCodePragmas;
 	CopyFramePart("-->productions"); GenForwardRefs; GenProductions;
 	CopyFramePart("-->parseRoot"); Sets.Clear(checked); GenCode (CRT.root, 2, checked);
-	CopyFramePart("-->scanner"); PutS(scanner);
 	CopyFramePart("-->initialization"); InitSets;
 	CopyFramePart("-->modulename"); PutS(parser); Texts.Write(syn, ".");
 	Texts.Append(t, syn.buf); Texts.Insert(t, msgPos, err.buf);

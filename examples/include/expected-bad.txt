@@ -1,0 +1,12 @@
+1
+5
+examples/include/badsub.txt:2:7: (pos 9) ')' expected
+42
+8
+end of examples/include/badsub.txt, results: 3
+examples/include/bad.txt:3:5: (pos 29) invalid Factor
+2
+examples/include/bad.txt:4:9: (pos 39) cannot read the file
+3
+end of examples/include/bad.txt, results: 3
+status 1

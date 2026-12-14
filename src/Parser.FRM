@@ -53,6 +53,17 @@ END NewErrors;
 
 (* ---------- Parser ---------- *)
 
+(*A parser reading from s, reporting its errors and s's with a new
+  Errors. It comes before Parse, so that the grammar's actions can make
+  a parser of their own (PLAN.md D3.7).*)
+PROCEDURE NewParser*(s: -->scanner.Scanner): Parser;
+	VAR p: Parser;
+BEGIN
+	NEW(p); p.scanner := s; p.errors := NewErrors();
+	s.errors := p.errors;  (*one count for the scanner's errors and the parser's*)
+	RETURN p
+END NewParser;
+
 (*Parse the input. The grammar's declarations and productions are
   nested in Parse, and its actions use t, la, SemErr and p.*)
 PROCEDURE (p: Parser) Parse*;
@@ -131,15 +142,6 @@ BEGIN
 	Get;
 -->parseRoot
 END Parse;
-
-(*A parser reading from s, reporting its errors and s's with a new Errors*)
-PROCEDURE NewParser*(s: -->scanner.Scanner): Parser;
-	VAR p: Parser;
-BEGIN
-	NEW(p); p.scanner := s; p.errors := NewErrors();
-	s.errors := p.errors;  (*one count for the scanner's errors and the parser's*)
-	RETURN p
-END NewParser;
 
 PROCEDURE InitSets;
 BEGIN

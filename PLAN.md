@@ -60,7 +60,7 @@ generates, compiles and runs.
 
 ### Development D3: Reentrant generated compilers
 
-Open. This effort, with D4 to D9, makes Coco/R for Oberon reentrant and
+Done (D3.1 to D3.7). This effort, with D4 to D9, makes Coco/R for Oberon reentrant and
 adds what the maintained versions (C#, Java and C++, 2014–2018, from
 <https://ssw.jku.at/Research/Projects/Coco/>) add to V2.2. Their home
 page says of the Oberon version that it "is not further developed and
@@ -338,10 +338,25 @@ not change.
 
 #### Phase D3.7: Tests
 
-Open. `examples/calc` moves to the new interface. A new test proves
+Done. `examples/calc` moves to the new interface. A new test proves
 reentrancy: an `include "file"` statement whose action runs a second
 parser to the end while the first is part-way through, then lets the
 first continue. Update AGENTS.md (the CR line-end notes) and README.
+
+`examples/calc` moved to the new interface in D3.5. `examples/include`
+is the calculator with `include "file";`, whose action makes a parser
+with `NewParser`, gives it the file (relative to the including file's
+directory), runs it to the end, and adds its error count to its own;
+the outer parser then goes on from its lookahead token. Each parser
+prints its results at its end, so `make test` checks the order
+(`main.txt` includes `sub.txt`, which includes `subsub.txt`), that
+errors in an included file carry its name and positions (`bad.txt`),
+and that a `FIELDS` field limits the nesting (`loop.txt` includes
+itself). For an action to call `NewParser`, the parser frame now
+declares it before `Parse`, and CRX writes that `-->scanner` marker
+before `Parse`'s. AGENTS.md's line-end notes were already right after
+D3.6; it now says that moving a frame marker needs a bootstrap. README
+describes the example and lists `target/` and `tests/`.
 
 ### Development D4: Coco's internals as objects, without fixed limits
 

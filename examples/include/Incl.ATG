@@ -1,0 +1,70 @@
+COMPILER Incl
+(* The calculator of examples/calc with an include statement, to test
+   that parsers are reentrant (PLAN.md D3.7). The action of
+   include "file" runs a second parser over the file, to its end, while
+   this one waits with its lookahead token read, then this one goes on.
+   Each parser has its own scanner, state and errors. *)
+IMPORT Out;
+GLOBAL
+  CONST maxDepth = 4;  (* how deeply includes may nest *)
+
+  (* the path of the file name, taken relative to the directory of the
+     file from, unless it begins with "/" *)
+  PROCEDURE Path(from, name: ARRAY OF CHAR; VAR path: ARRAY OF CHAR);
+    VAR i, j, k: INTEGER;
+  BEGIN
+    i := 0; j := 0;
+    WHILE from[i] # 0X DO IF from[i] = "/" THEN j := i + 1 END; INC(i) END;
+    IF name[0] = "/" THEN j := 0 END;
+    k := 0; WHILE k < j DO path[k] := from[k]; INC(k) END;
+    i := 0; WHILE name[i] # 0X DO path[k] := name[i]; INC(k); INC(i) END;
+    path[k] := 0X
+  END Path;
+FIELDS
+  results*: LONGINT;  (* the values printed *)
+  depth*: INTEGER;  (* how many includes this parser is inside *)
+CHARACTERS
+  digit = "0123456789".
+  eol = CHR(10).
+  cr = CHR(13).
+  noQuote = ANY - '"' - eol - cr.
+TOKENS
+  number = digit {digit}.
+  string = '"' {noQuote} '"'.
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE eol + cr + CHR(9) + CHR(32)
+PRODUCTIONS
+  Incl                    (. VAR v: LONGINT; .)
+  =                       (. p.results := 0 .)
+    { Expr <v>            (. Out.Int(v, 0); Out.Ln; INC(p.results) .)
+      ";"
+    | Include
+    }                     (. Out.String("end of "); Out.String(p.errors.fileName^);
+                             Out.String(", results: "); Out.Int(p.results, 0); Out.Ln .)
+  .
+  Include                 (. VAR name, path: ARRAY 256 OF CHAR; i: LONGINT; q: Parser; b: InclS.Buffer; .)
+  = "include" string      (. i := 1; WHILE t.val[i] # '"' DO name[i-1] := t.val[i]; INC(i) END;
+                             name[i-1] := 0X;
+                             IF p.depth >= maxDepth THEN SemErr("includes nested too deeply")
+                             ELSE
+                               Path(p.errors.fileName^, name, path);
+                               b := InclS.OpenFile(path);
+                               IF b = NIL THEN SemErr("cannot read the file")
+                               ELSE
+                                 q := NewParser(InclS.NewScanner(b));
+                                 q.errors.fileName := InclS.NewString(path);
+                                 q.depth := p.depth + 1;
+                                 q.Parse;  (* to the end of the file, while p waits at la *)
+                                 INC(p.errors.count, q.errors.count)
+                               END
+                             END .)
+    ";".
+  Expr <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Term <v> { "+" Term <w> (. v := v + w .) | "-" Term <w> (. v := v - w .) }.
+  Term <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Factor <v> { "*" Factor <w> (. v := v * w .) }.
+  Factor <VAR v: LONGINT> (. VAR i: INTEGER; .)
+  = number                (. v := 0; i := 0;
+                             WHILE t.val[i] # 0X DO v := v * 10 + ORD(t.val[i]) - ORD("0"); INC(i) END .)
+  | "(" Expr <v> ")".
+END Incl.

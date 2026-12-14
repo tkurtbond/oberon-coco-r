@@ -1,0 +1,9 @@
+3
+10
+100
+end of examples/include/subsub.txt, results: 1
+20
+end of examples/include/sub.txt, results: 2
+12
+end of examples/include/main.txt, results: 2
+status 0

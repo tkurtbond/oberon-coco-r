@@ -54,7 +54,9 @@ make clean
   `CRF.Store`, which makes CRs LFs: read them through CRF, never with
   `Texts.Open` on a plain file.
 - **A frame change that the running coco cannot generate** (new
-  `-->` markers, say) needs a bootstrap: in a scratch directory, build a
+  `-->` markers, or ones moved: CRX and CRA consume them in a fixed
+  order, `GenCompiler`'s and `WriteScanner`'s, so moving `NewParser`
+  before `Parse` moved a `-->scanner` in CRX too) needs a bootstrap: in a scratch directory, build a
   coco from the committed `CRS.Mod` and the new CRA/CRX/Coco, generate
   the new `CRS.Mod` with it, copy that to `src`, then `make` and check
   the fixed point with `make test`.

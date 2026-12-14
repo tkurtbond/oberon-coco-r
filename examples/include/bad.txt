@@ -1,0 +1,5 @@
+1;
+include "badsub.txt";
+2 + ;
+include "missing.txt";
+3;
