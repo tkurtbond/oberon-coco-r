@@ -35,100 +35,27 @@
 ==========================================================================*)
 MODULE Coco;
 
-IMPORT Args, Oberon, Texts, CRS, CRP, CRT, CRF;
-
-CONST minErrDist = 8;
+IMPORT Args, Oberon, Texts, CRS, CRP, CRT, CRX, CRF;
 
 TYPE
-	(* reports the parser's syntax errors to Oberon.Log, as Error does (PLAN.md D3.5) *)
+	(* reports the scanner's and parser's errors to Oberon.Log (PLAN.md D3.6) *)
 	Errors = POINTER TO RECORD (CRP.ErrorsDesc) END;
 
 VAR
-	w: Texts.Writer; lastErrPos: LONGINT;
+	w: Texts.Writer;
 	src: CRS.Buffer;  (* the grammar (PLAN.md D3.2) *)
 	srcName: ARRAY CRF.pathLength OF CHAR;
 
 
-(* line and col (both from 1) of the character at pos in src *)
-PROCEDURE LineCol (pos: LONGINT; VAR line, col: LONGINT);
-	VAR s: CRS.String; i: LONGINT;
-BEGIN
-	line := 1; col := 1; i := 0;
-	s := src.GetString(0, pos + 1);  (* a copy, so the scanner's place is kept *)
-	WHILE (i < pos) & (s[i] # 0X) DO
-		(* LF, CR LF and a lone CR are line ends (PLAN.md D3.2) *)
-		IF (s[i] = 0AX) OR (s[i] = 0DX) & (s[i+1] # 0AX) THEN INC(line); col := 1
-		ELSIF s[i] # 0DX THEN INC(col)
-		END;
-		INC(i)
-	END
-END LineCol;
-
-(* count an error and write file:line:col: for it *)
-PROCEDURE ErrorPos (line, col: LONGINT);
-BEGIN
-	IF CRS.errors = 0 THEN Texts.WriteLn(w) END;  (* after the grammar's name *)
-	INC(CRS.errors);
-	Texts.WriteString(w, srcName); Texts.Write(w, ":");
-	Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
-	Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": ")
-END ErrorPos;
-
+(* write the error as file:line:col: message, after a line end if it is the first *)
 PROCEDURE (e: Errors) Error* (line, col: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	INC(e.count); ErrorPos(line, col);
+	IF e.count = 0 THEN Texts.WriteLn(w) END;  (* after the grammar's name *)
+	INC(e.count);
+	Texts.WriteString(w, srcName); Texts.Write(w, ":");
+	Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
+	Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": ");
 	Texts.WriteString(w, msg); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
-END Error;
-
-(* the errors that the grammar's actions and the scanner report by number *)
-PROCEDURE Error (n: INTEGER; pos: LONGINT);
-	VAR line, col: LONGINT;
-
-	PROCEDURE Msg (s: ARRAY OF CHAR);
-	BEGIN Texts.WriteString(w, s)
-	END Msg;
-
-BEGIN
-	IF pos < lastErrPos + minErrDist THEN
-		IF CRS.errors = 0 THEN Texts.WriteLn(w) END;
-		INC(CRS.errors); lastErrPos := pos; RETURN
-	END;
-	lastErrPos := pos;
-	LineCol(pos, line, col);
-	ErrorPos(line, col);
-	CASE n OF
-  |  201: Msg("unexpected end of file");
-  |  202: Msg("string terminator not on this line");
-  |  203: Msg("a literal must not have attributes");
-  |  204: Msg("this symbol kind not allowed in production");
-  |  205: Msg("symbol declared without attributes");
-  |  206: Msg("symbol declared with attributes");
-  |  207: Msg("name declared twice");
-  |  208: Msg("this type not allowed on left side of production");
-  |  209: Msg("symbol earlier referenced without attributes");
-  | 210: Msg("symbol earlier referenced with attributes");
-  | 211: Msg("missing production for grammar name");
-  | 212: Msg("grammar symbol must not have attributes");
-  | 213: Msg("a literal must not be declared with a structure")
-  | 214: Msg("semantic action not allowed here")
-  | 215: Msg("undefined name")
-  | 216: Msg("attributes not allowed in token declaration")
-  | 217: Msg("name does not match name in heading")
-  | 218: Msg("bad string in semantic action")
-  | 219: Msg("Missing end of previous semantic action")
-  | 220: Msg("token may be empty")
-  | 221: Msg("token must not start with an iteration")
-  | 222: Msg("only characters allowed in comment declaration")
-  | 223: Msg("only terminals may be weak")
-  | 224: Msg("tokens must not contain blanks")
-  | 225: Msg("comment delimiter must not exceed 2 characters")
-  | 226: Msg("character set contains more than one character")
-  | 227: Msg("GLOBAL or FIELDS given twice")  (* PLAN.md D3.5 *)
-  | 228: Msg("name reserved by the generated parser")  (* PLAN.md D3.5 *)
-  | CRS.commentNotClosed: Msg("comment not closed")  (* PLAN.md D3.3 *)
-	ELSE Texts.WriteString(w, "error "); Texts.WriteInt(w, n, 0)
-	END;
-	Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
 END Error;
 
 PROCEDURE Usage;
@@ -146,7 +73,7 @@ END Fail;
 PROCEDURE Compile*;
 	VAR i, j: INTEGER; ok, framesGiven, outGiven: BOOLEAN;
 		arg, dir: ARRAY CRF.pathLength OF CHAR;
-		p: CRP.Parser; e: Errors;
+		s: CRS.Scanner; p: CRP.Parser; e: Errors;
 BEGIN
 	i := 0; WHILE i < 10 DO CRT.ddt[i] := FALSE; INC(i) END;
 	srcName := ""; framesGiven := FALSE; outGiven := FALSE;
@@ -185,9 +112,9 @@ BEGIN
 	END;
 	Texts.WriteString(w, "Coco/R - Compiler-Compiler V2.2"); Texts.WriteLn(w);
 	Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
-	CRS.Reset(src, Error); lastErrPos := -10;
-	p := CRP.NewParser(CRS.scanner);  (* PLAN.md D3.5 *)
-	NEW(e); e.count := 0; e.fileName := NIL; p.errors := e; CRS.scanner.errors := e;
+	CRX.src := src;  (* PLAN.md D3.6 *)
+	s := CRS.NewScanner(src); p := CRP.NewParser(s);
+	NEW(e); e.count := 0; e.fileName := NIL; p.errors := e; s.errors := e;
 	p.Parse;
 	IF ~CRT.generated THEN HALT(1) END;
 	CRF.WriteOutputs(ok);  (* only now, so a run that fails writes nothing (B2) *)

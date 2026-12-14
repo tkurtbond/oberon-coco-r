@@ -16,7 +16,7 @@ VAR
 	curSy:    INTEGER;       (* symbol whose production is currently generated *)
 	err, w:   Texts.Writer;
 	fram:     Texts.Reader;
-	src:      Texts.Reader;
+	src*:     CRS.Buffer;    (* the grammar, read by CopySourcePart (PLAN.md D3.6) *)
 	syn:      Texts.Writer;
 	scanner:  ARRAY 32 OF CHAR;
 	symSet:   ARRAY symSetSize OF CRT.Set;
@@ -124,7 +124,7 @@ PROCEDURE CopySourcePart (pos: CRT.Position; indent: INTEGER);
 
 BEGIN
 	IF (pos.beg >= 0) & (pos.len > 0) THEN
-		s := CRS.buffer.GetString(pos.beg, pos.beg + pos.len); k := 0;
+		s := src.GetString(pos.beg, pos.beg + pos.len); k := 0;
 		nChars := pos.len; Read;
 		Indent(indent);
 		LOOP

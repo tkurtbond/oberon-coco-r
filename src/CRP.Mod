@@ -148,16 +148,53 @@ VAR
   genScanner: BOOLEAN;
 
 
+(* report error nr at t, the token last recognized (PLAN.md D3.6) *)
 PROCEDURE CocoErr(nr: INTEGER);
 BEGIN
-  CRS.Error(200+nr, CRS.pos);
+  CASE nr OF
+  |  1: SemErr("unexpected end of file")
+  |  2: SemErr("string terminator not on this line")
+  |  3: SemErr("a literal must not have attributes")
+  |  4: SemErr("this symbol kind not allowed in production")
+  |  5: SemErr("symbol declared without attributes")
+  |  6: SemErr("symbol declared with attributes")
+  |  7: SemErr("name declared twice")
+  |  8: SemErr("this type not allowed on left side of production")
+  |  9: SemErr("symbol earlier referenced without attributes")
+  | 10: SemErr("symbol earlier referenced with attributes")
+  | 11: SemErr("missing production for grammar name")
+  | 12: SemErr("grammar symbol must not have attributes")
+  | 13: SemErr("a literal must not be declared with a structure")
+  | 14: SemErr("semantic action not allowed here")
+  | 15: SemErr("undefined name")
+  | 16: SemErr("attributes not allowed in token declaration")
+  | 17: SemErr("name does not match name in heading")
+  | 18: SemErr("bad string in semantic action")
+  | 19: SemErr("Missing end of previous semantic action")
+  | 20: SemErr("token may be empty")
+  | 21: SemErr("token must not start with an iteration")
+  | 22: SemErr("only characters allowed in comment declaration")
+  | 23: SemErr("only terminals may be weak")
+  | 24: SemErr("tokens must not contain blanks")
+  | 25: SemErr("comment delimiter must not exceed 2 characters")
+  | 26: SemErr("character set contains more than one character")
+  | 27: SemErr("GLOBAL or FIELDS given twice")
+  | 28: SemErr("name reserved by the generated parser")
+  ELSE SemErr("semantic error")
+  END
 END CocoErr;
+
+(* report the first error CRA found in its last call, if any (PLAN.md D3.6) *)
+PROCEDURE CRAErr;
+BEGIN
+  IF CRA.errNr # 0 THEN CocoErr(CRA.errNr); CRA.errNr := 0 END
+END CRAErr;
 
 PROCEDURE MatchLiteral(sp: INTEGER); (*store string either as token or as literal*)
   VAR sn, sn1: CRT.SymbolNode; matchedSp: INTEGER;
 BEGIN
   CRT.GetSym(sp, sn);
-  CRA.MatchDFA(sn.name, sp, matchedSp);
+  CRA.MatchDFA(sn.name, sp, matchedSp); CRAErr;
   IF matchedSp # CRT.noSym THEN
     CRT.GetSym(matchedSp, sn1); sn1.struct := CRT.classLitToken; CRT.PutSym(matchedSp, sn1);
     sn.struct := CRT.litToken
@@ -209,7 +246,7 @@ END FixString;
 			t := la; la := scanner.Scan();
 			IF la.kind <= maxT THEN INC(errDist); EXIT END;
       IF la.kind = 44 THEN
-         CRS.GetName(CRS.nextPos, CRS.nextLen, str); SetDDT(str) 
+         COPY(la.val^, str); SetDDT(str) 
       END ;
 			la := t
 		END
@@ -333,7 +370,7 @@ END FixString;
         IF kind = ident THEN  (*forward nt*)
           sp := CRT.NewSym(CRT.nt, name, 0)
         ELSE  (*undefined string in production*)
-          sp := CRT.NewSym(CRT.t, name, CRS.line);
+          sp := CRT.NewSym(CRT.t, name, SHORT(t.line));
           MatchLiteral(sp)
         END
       END;
@@ -342,7 +379,7 @@ END FixString;
       IF weak THEN 
         IF sn.typ = CRT.t THEN sn.typ := CRT.wt ELSE CocoErr(23) END
       END;
-      gL := CRT.NewNode(sn.typ, sp, CRS.line); gR := gL ;
+      gL := CRT.NewNode(sn.typ, sp, SHORT(t.line)); gR := gL ;
       IF (la.kind = 37) OR (la.kind = 39) THEN
         Attribs(pos);
         CRT.GetNode(gL, gn); gn.pos := pos; CRT.PutNode(gL, gn);
@@ -407,8 +444,8 @@ END FixString;
       kind := string ;
     ELSE SynErr(48)
     END ;
-    CRS.GetName(CRS.pos, CRS.len, name);
-    IF kind = string THEN FixString(name, CRS.len) END ;
+    COPY(t.val^, name);
+    IF kind = string THEN FixString(name, CRA.Length(name)) END ;
   END Symbol;
 
   PROCEDURE SimSet(VAR set: CRT.Set);
@@ -416,14 +453,14 @@ END FixString;
   BEGIN
     IF (la.kind = 1) THEN
       Get;
-      CRS.GetName(CRS.pos, CRS.len, name);
+      COPY(t.val^, name);
       c := CRT.ClassWithName(name);
       IF c < 0 THEN CocoErr(15); Sets.Clear(set)
       ELSE CRT.GetClass(c, set)
       END ;
     ELSIF (la.kind = 2) THEN
       Get;
-      CRS.GetName(CRS.pos, CRS.len, s);
+      COPY(t.val^, s);
       Sets.Clear(set); i := 1; 
       WHILE s[i] # s[0] DO
         Sets.Incl(set, ORD(s[i])); INC(i)
@@ -432,7 +469,7 @@ END FixString;
       Get;
       Expect(26);
       Expect(4);
-      CRS.GetName(CRS.pos, CRS.len, name);
+      COPY(t.val^, name);
       n := 0; i := 0;
       WHILE name[i] # 0X DO
         n := 10 * n + (ORD(name[i]) - ORD("0"));
@@ -485,7 +522,7 @@ END FixString;
     Symbol(name, kind);
     IF CRT.FindSym(name) # CRT.noSym THEN CocoErr(7)
     ELSE 
-      sp := CRT.NewSym(typ, name, CRS.line);
+      sp := CRT.NewSym(typ, name, SHORT(t.line));
       CRT.GetSym(sp, sn); sn.struct := CRT.classToken;
       CRT.PutSym(sp, sn)
     END ;
@@ -496,7 +533,7 @@ END FixString;
       Expect(12);
       IF kind # ident THEN CocoErr(13) END;
       CRT.CompleteGraph(gR);
-      CRA.ConvertToStates(gL, sp) ;
+      CRA.ConvertToStates(gL, sp); CRAErr ;
     ELSIF StartOf(7)  THEN
       IF kind = ident THEN genScanner := FALSE
       ELSE MatchLiteral(sp)
@@ -514,7 +551,7 @@ END FixString;
     VAR c: INTEGER; set: CRT.Set; name: CRT.Name;  
   BEGIN
     Expect(1);
-    CRS.GetName(CRS.pos, CRS.len, name);
+    COPY(t.val^, name);
     c := CRT.ClassWithName(name); IF c >= 0 THEN CocoErr(7) END ;
     Expect(11);
     Set(set);
@@ -539,7 +576,7 @@ END FixString;
   PROCEDURE SemText(VAR semPos: CRT.Position);
   BEGIN
     Expect(41);
-    semPos.beg := CRS.nextPos; semPos.col := CRS.nextCol ;
+    semPos.beg := la.pos; semPos.col := SHORT(la.col - 1) ;
     WHILE StartOf(9)  DO
       IF StartOf(10)  THEN
         Get;
@@ -552,27 +589,27 @@ END FixString;
       END ;
     END ;
     Expect(42);
-    semPos.len := CRS.pos - semPos.beg ;
+    semPos.len := t.pos - semPos.beg ;
   END SemText;
 
   PROCEDURE Attribs(VAR attrPos: CRT.Position);
   BEGIN
     IF (la.kind = 37) THEN
       Get;
-      attrPos.beg := CRS.nextPos; attrPos.col := CRS.nextCol ;
+      attrPos.beg := la.pos; attrPos.col := SHORT(la.col - 1) ;
       WHILE StartOf(11)  DO
         Get;
       END ;
       Expect(38);
-      attrPos.len := CRS.pos - attrPos.beg ;
+      attrPos.len := t.pos - attrPos.beg ;
     ELSIF (la.kind = 39) THEN
       Get;
-      attrPos.beg := CRS.nextPos; attrPos.col := CRS.nextCol ;
+      attrPos.beg := la.pos; attrPos.col := SHORT(la.col - 1) ;
       WHILE StartOf(12)  DO
         Get;
       END ;
       Expect(40);
-      attrPos.len := CRS.pos - attrPos.beg ;
+      attrPos.len := t.pos - attrPos.beg ;
     ELSE SynErr(52)
     END ;
   END Attribs;
@@ -608,7 +645,7 @@ END FixString;
         nested := FALSE ;
       ELSE SynErr(53)
       END ;
-      CRA.NewComment(gL1, gL2, nested) ;
+      CRA.NewComment(gL1, gL2, nested); CRAErr ;
     ELSIF (la.kind = 21) THEN
       Get;
       IF (la.kind = 22) THEN
@@ -631,52 +668,52 @@ END FixString;
     Expect(5);
     Texts.OpenWriter(w);
     CRT.Init; CRX.Init; CRA.Init;
-    gramLine := CRS.line;
+    gramLine := SHORT(t.line);
     eofSy := CRT.NewSym(CRT.t, "EOF", 0);
     genScanner := TRUE;
     CRT.ignoreCase := FALSE;
     ok := TRUE;
     Sets.Clear(CRT.ignored) ;
     Expect(1);
-    CRS.GetName(CRS.pos, CRS.len, gramName);
-    CRT.semDeclPos.beg := CRS.nextPos; CRT.importPos.beg := -1; ;
+    COPY(t.val^, gramName);
+    CRT.semDeclPos.beg := la.pos; CRT.importPos.beg := -1; ;
     WHILE StartOf(15)  DO
       IF (la.kind = 6) THEN
         Get;
-        CRT.importPos.beg := CRS.nextPos ;
+        CRT.importPos.beg := la.pos ;
         WHILE StartOf(16)  DO
           Get;
         END ;
         Expect(7);
-        CRT.importPos.len := CRS.pos - CRT.importPos.beg;
+        CRT.importPos.len := t.pos - CRT.importPos.beg;
         CRT.importPos.col := 0;
-        CRT.semDeclPos.beg := CRS.nextPos ;
+        CRT.semDeclPos.beg := la.pos ;
       ELSE
         Get;
       END ;
     END ;
-    CRT.semDeclPos.len := CRS.nextPos - CRT.semDeclPos.beg;
+    CRT.semDeclPos.len := la.pos - CRT.semDeclPos.beg;
     CRT.semDeclPos.col := 0 ;
     WHILE (la.kind = 8) OR (la.kind = 9) DO
       IF (la.kind = 8) THEN
         Get;
         IF CRT.globalPos.beg >= 0 THEN CocoErr(27) END;
-        CRT.globalPos.beg := CRS.nextPos;
-        CRT.globalPos.col := CRS.nextCol ;
+        CRT.globalPos.beg := la.pos;
+        CRT.globalPos.col := SHORT(la.col - 1) ;
         WHILE StartOf(15)  DO
           Get;
         END ;
-        CRT.globalPos.len := CRS.pos + CRS.len - CRT.globalPos.beg;
+        CRT.globalPos.len := t.pos + LEN(t.val^) - 1 - CRT.globalPos.beg;
         IF CRT.globalPos.len < 0 THEN CRT.globalPos.len := 0 END ;
       ELSE
         Get;
         IF CRT.fieldsPos.beg >= 0 THEN CocoErr(27) END;
-        CRT.fieldsPos.beg := CRS.nextPos;
-        CRT.fieldsPos.col := CRS.nextCol ;
+        CRT.fieldsPos.beg := la.pos;
+        CRT.fieldsPos.col := SHORT(la.col - 1) ;
         WHILE StartOf(15)  DO
           Get;
         END ;
-        CRT.fieldsPos.len := CRS.pos + CRS.len - CRT.fieldsPos.beg;
+        CRT.fieldsPos.len := t.pos + LEN(t.val^) - 1 - CRT.fieldsPos.beg;
         IF CRT.fieldsPos.len < 0 THEN CRT.fieldsPos.len := 0 END ;
       END ;
     END ;
@@ -689,11 +726,11 @@ END FixString;
     CRT.nNodes := 0 ;
     WHILE (la.kind = 1) DO
       Get;
-      CRS.GetName(CRS.pos, CRS.len, name); 
+      COPY(t.val^, name); 
       IF CRX.Reserved(name) THEN CocoErr(28) END;
       sp := CRT.FindSym(name); undef := sp = CRT.noSym;
       IF undef THEN
-        sp := CRT.NewSym(CRT.nt, name, CRS.line);
+        sp := CRT.NewSym(CRT.nt, name, SHORT(t.line));
         CRT.GetSym(sp, sn);
       ELSE
         CRT.GetSym(sp, sn);
@@ -701,7 +738,7 @@ END FixString;
           IF sn.struct > 0 THEN CocoErr(7) END
         ELSE CocoErr(8)
         END;
-        sn.line := CRS.line
+        sn.line := SHORT(t.line)
       END;
       hasAttrs := sn.attrPos.beg >= 0 ;
       IF (la.kind = 37) OR (la.kind = 39) THEN
@@ -730,9 +767,9 @@ END FixString;
     END ;
     Expect(13);
     Expect(1);
-    CRS.GetName(CRS.pos, CRS.len, name); 
+    COPY(t.val^, name); 
     IF name # gramName THEN CocoErr(17) END;
-    IF CRS.errors = 0 THEN
+    IF p.errors.count = 0 THEN
       Texts.WriteString(w, " checking"); Texts.Append(Oberon.Log, w.buf);
       CRT.CompSymbolSets;
       IF ok THEN CRT.TestCompleteness(ok) END;

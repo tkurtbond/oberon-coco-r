@@ -58,13 +58,12 @@ make clean
   coco from the committed `CRS.Mod` and the new CRA/CRX/Coco, generate
   the new `CRS.Mod` with it, copy that to `src`, then `make` and check
   the fixed point with `make test`.
-- **The scanner frame keeps a V2.2 bridge until D3.6**: besides the
-  `Scanner` object (`NewScanner`, `Scan`, `Peek`), `Reset` makes one
-  module-level `scanner`, whose `Scan` keeps V2.2's globals (`pos`,
-  `len`, `nextPos`, ...) up to date, skipping pragmas as V2.2's parser
-  did, and `Error` gets the comment-not-closed error. Only CR.ATG's
-  actions use them (`CRS.pos`, `CRS.GetName`, `CocoErr` through
-  `CRS.Error`); the generated parsers do not.
+- **Coco's front end uses the generated interface** (D3.6): CR.ATG's
+  actions read `t` and `la` (`t.val`, `t.pos`, `la.pos`, `la.col`) and
+  report errors with `CocoErr(nr)`, which maps the number to a message
+  and calls `SemErr`. CRA cannot reach the parser: it records its first
+  error in `CRA.errNr`, which CR.ATG's `CRAErr` reports after the CRA
+  calls. `CRX.src` is the grammar's `Buffer`, set by Coco.Mod.
 - **Generated parsers nest the grammar's declarations and productions
   inside `Parse`**, after `SynErr`, `SemErr` and `Warning` and before
   `Get` (so pragma actions can use the declarations). poc accepts

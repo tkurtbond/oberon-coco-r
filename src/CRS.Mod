@@ -8,7 +8,6 @@ CONST
 	EOL = 0AH;  (*every line end, CR, LF or CR LF, reaches the scanner as this (PLAN.md D3.2)*)
 	CR = 0DH;
 	eofSym = 0;
-	commentNotClosed* = 300;  (*the error number Error gets for a comment left open (PLAN.md D3.3)*)
   maxT = 43; noSym = 43;
 
 TYPE
@@ -57,25 +56,8 @@ TYPE
 		tlen: LONGINT  (*its length*)
 	END;
 
-	(*The V2.2 interface, until PLAN.md D3.6*)
-	ErrorProc* = PROCEDURE (n: INTEGER; pos: LONGINT);
-
 VAR
 	start: ARRAY 256 OF INTEGER;  (*the start state for each character; read only*)
-
-	(*The V2.2 interface, kept for Coco's own parser until PLAN.md D3.6:
-	  a scanner, and the position, line, column (from 0) and length of the
-	  last token read and of the lookahead token, which its Scan keeps up
-	  to date*)
-	buffer*: Buffer;  (*the input. To be set by the main pgm with Reset*)
-	scanner*: Scanner;
-	pos*: LONGINT;  (*position of current symbol*)
-	line*, col*, len*: INTEGER;  (*line, column, length of current symbol*)
-	nextPos*: LONGINT;  (*position of lookahead symbol*)
-	nextLine*, nextCol*, nextLen*: INTEGER;  (*line, column, length of lookahead symbol*)
-	errors*: INTEGER;  (*number of errors detected*)
-	Error*: ErrorProc;
-	pragma: BOOLEAN;  (*the lookahead token is a pragma*)
 
 (* ---------- Buffer ---------- *)
 
@@ -210,9 +192,7 @@ END AddCh;
 (*Report a comment that starts at pos, line and col and is not closed*)
 PROCEDURE (s: Scanner) CommentNotClosed(pos, line, col: LONGINT);
 BEGIN
-	IF (s = scanner) & (Error # NIL) THEN Error(commentNotClosed, pos)  (*V2.2 interface*)
-	ELSIF s.errors # NIL THEN s.errors.Error(line, col, "comment not closed")
-	END
+	IF s.errors # NIL THEN s.errors.Error(line, col, "comment not closed") END
 END CommentNotClosed;
 
 PROCEDURE (s: Scanner) Comment0(): BOOLEAN;
@@ -369,17 +349,6 @@ BEGIN
 	RETURN t
 END NextToken;
 
-(*Keep the V2.2 globals in step with the module-level scanner, whose
-  lookahead token is now t (PLAN.md D3.5): the current token moves on
-  only if the last lookahead was not a pragma, as V2.2's parser had it*)
-PROCEDURE Follow(t: Token);
-BEGIN
-	IF ~pragma THEN pos := nextPos; col := nextCol; line := nextLine; len := nextLen END;
-	nextPos := t.pos; nextCol := SHORT(t.col - 1); nextLine := SHORT(t.line);
-	nextLen := SHORT(LEN(t.val^) - 1);
-	pragma := t.kind > maxT
-END Follow;
-
 (*The next token, which may be one already seen through Peek*)
 PROCEDURE (s: Scanner) Scan*(): Token;
 	VAR t: Token;
@@ -387,7 +356,6 @@ BEGIN
 	IF s.tokens.next = NIL THEN t := s.NextToken()
 	ELSE s.tokens := s.tokens.next; s.pt := s.tokens; t := s.tokens
 	END;
-	IF s = scanner THEN Follow(t) END;  (*V2.2 interface*)
 	RETURN t
 END Scan;
 
@@ -418,27 +386,6 @@ BEGIN
 	NEW(s.tokens); s.pt := s.tokens;  (*the first token is a dummy*)
 	RETURN s
 END NewScanner;
-
-(* ---------- the V2.2 interface, until PLAN.md D3.6 ---------- *)
-
-PROCEDURE GetName*(pos: LONGINT; len: INTEGER; VAR s: ARRAY OF CHAR);
-	VAR i: INTEGER;
-BEGIN
-	IF len >= LEN(s) THEN len := SHORT(LEN(s)) - 1 END;
-	i := 0; WHILE (i < len) & (pos + i < buffer.len) DO s[i] := buffer.buf[pos + i]; INC(i) END;
-	s[i] := 0X
-END GetName;
-	
-PROCEDURE StdErrorProc* (n: INTEGER; pos: LONGINT);
-BEGIN INC(errors) END StdErrorProc;
-
-PROCEDURE Reset* (b: Buffer; errProc: ErrorProc);
-BEGIN
-	buffer := b; Error := errProc; errors := 0;
-	scanner := NewScanner(b);
-	pos := 0; line := 0; col := 0; len := 0;
-	nextPos := 0; nextLine := 0; nextCol := 0; nextLen := 0; pragma := FALSE
-END Reset;
 
 PROCEDURE InitStart;
 	VAR i: INTEGER;

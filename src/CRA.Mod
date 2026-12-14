@@ -1,6 +1,6 @@
 MODULE CRA;  (* handles the DFA *) 
 
-IMPORT Oberon, Texts, Sets, CRS, CRT, CRF;
+IMPORT Oberon, Texts, Sets, CRT, CRF;
 
 CONST
 	maxStates = 300;
@@ -58,9 +58,12 @@ VAR
 	dirtyDFA: BOOLEAN;	(* DFA may be nondeterministic *)
 	out: Texts.Writer;  (* current output *)
 	fram: Texts.Reader;  (* scanner frame input *)
+	errNr*: INTEGER;  (*the first error found, or 0 (PLAN.md D3.6)*)
 
+(*Record error nr, if it is the first since errNr was last cleared: CR.ATG's
+  actions report it, as CRA cannot reach the parser (PLAN.md D3.6)*)
 PROCEDURE SemErr(nr: INTEGER);
-BEGIN CRS.Error(200+nr, CRS.pos)
+BEGIN IF errNr = 0 THEN errNr := nr END
 END SemErr;
 
 PROCEDURE Put(ch: CHAR);
@@ -947,7 +950,7 @@ BEGIN
 	firstState := NIL; lastState := NIL; stateNr := -1;
 	rootState := NewState();
 	firstMelted := NIL; firstComment := NIL;
-	dirtyDFA := FALSE
+	dirtyDFA := FALSE; errNr := 0
 END Init;
 
 BEGIN

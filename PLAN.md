@@ -307,7 +307,7 @@ accepts.
 
 #### Phase D3.6: Coco's front end on the new frames
 
-Open. Rewrite CR.ATG's actions for the new interface: `CRS.pos` becomes
+Done. Rewrite CR.ATG's actions for the new interface: `CRS.pos` becomes
 the token's position and `CRS.Error` (through `CocoErr`, D3.5) becomes
 `SemErr`, and drop the scanner frame's V2.2 bridge (`Reset`, the
 globals, `GetName`, `Error`). Coco.Mod makes
@@ -315,6 +315,26 @@ the scanner, parser and errors objects. CRX's `CopySourcePart` and
 CRA's copying of comment text read from the `Buffer`, not from a
 `Texts.Text`. Regenerate CRS.Mod and CRP.Mod, which become the new
 fixed point for `make test`. Keep CRF only for output.
+
+CR.ATG's actions use the parser's tokens: `t.val` for `GetName`,
+`t.pos` and `t.line` for the current token's place, `la.pos` and
+`la.col` for the lookahead's, `la.val` in the `$` pragma (whose action
+runs with the pragma as `la`), and `p.errors.count` for `CRS.errors`.
+`CocoErr(nr)` now holds the message table that was `Coco.Error`, and
+reports through the frame's `SemErr` at `t`, as V2.2 reported at
+`CRS.pos`; like a syntax error, it is dropped within `minErrDist` (2)
+tokens of the last error, rather than V2.2's 8 characters. CRA cannot
+reach the parser, so its `SemErr` keeps the first error number in
+`CRA.errNr`, which CR.ATG reports (`CRAErr`) after each call of
+`ConvertToStates`, `NewComment` and `MatchDFA`; CRA no longer imports
+CRS. `CRX.src` is the grammar's `Buffer`, which Coco.Mod sets and
+`CopySourcePart` reads. Coco.Mod makes the scanner and parser with
+`NewScanner` and `NewParser` and gives both one `Errors`, which writes
+every error to the log; `LineCol` and the numbered `Error` are gone.
+The scanner frame keeps only the `Scanner` object. Frames are still
+read through `CRF.OpenFrame` (a `Texts.Text`), as are the generated
+modules written with `CRF.Store`. `make test`'s expected outputs did
+not change.
 
 #### Phase D3.7: Tests
 
