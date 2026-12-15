@@ -20,6 +20,7 @@ expected-streams.txt	no grammar given
 expected-module.txt	-module needs an identifier:
 expected-twice.txt	cannot read
 expected-cmdline.txt	cannot write
+expected-cmdline.txt	-map takes nothing else
 
 # the grammar analysis (Tab)
 expected-chars.txt	warning: Chars deletable

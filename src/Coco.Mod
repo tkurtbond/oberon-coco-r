@@ -80,9 +80,12 @@ END NewErrors;
    $input (PLAN.md D8.1). encoding, if not "", is how the grammar is
    read, latin1 or utf8; "" reads it as UTF-8 if it starts with a byte
    order mark and as Latin-1 otherwise (PLAN.md D8.4).
-   TRUE if there were no errors, and the modules were written. *)
-PROCEDURE Compile* (srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding: ARRAY OF CHAR;
-    e: CocoP.Errors): BOOLEAN;
+   TRUE if there were no errors, and the modules were written.
+   CompileLines is Compile that, if lines, marks the grammar's text in
+   the parser with where it is in the grammar, as -lines does (PLAN.md
+   E18). *)
+PROCEDURE CompileLines* (srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding: ARRAY OF CHAR;
+    lines: BOOLEAN; e: CocoP.Errors): BOOLEAN;
   VAR src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; w: Texts.Writer;
     msg: ARRAY 2 * CRF.pathLength OF CHAR; i: LONGINT; in: INTEGER;
 BEGIN
@@ -116,13 +119,19 @@ BEGIN
   IF i > 0 THEN COPY(module, p.tab.moduleName); p.tab.moduleArg := TRUE END;
   IF input # "" THEN p.tab.input := in; p.tab.inputArg := TRUE END;
   IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;
-  p.tab.SetDDT(ddt);
+  p.tab.SetDDT(ddt); p.tab.lines := lines;
   p.dfa := DFA.New(p.tab, e);
   p.pgen := ParserGen.New(p.tab, p.dfa, src, e);
   p.Parse;
   p.tab.WriteTrace;  (* PLAN.md D7.6 *)
   IF e.count = 0 THEN p.tab.WriteOutputs END;  (* the parser and the scanner *)
   RETURN e.count = 0
+END CompileLines;
+
+PROCEDURE Compile* (srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding: ARRAY OF CHAR;
+    e: CocoP.Errors): BOOLEAN;
+BEGIN
+  RETURN CompileLines(srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding, FALSE, e)
 END Compile;
 
 END Coco.

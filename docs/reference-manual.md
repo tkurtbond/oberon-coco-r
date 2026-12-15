@@ -22,6 +22,7 @@ by examples.
   - [2.4 Frame files](#24-frame-files)
   - [2.5 Traces](#25-traces)
   - [2.6 Messages and exit status](#26-messages-and-exit-status)
+  - [2.7 The compiler's messages about the grammar's code: -lines and -map](#27-the-compilers-messages-about-the-grammars-code--lines-and--map)
 - [3. The grammar notation](#3-the-grammar-notation)
   - [3.1 Lexical elements](#31-lexical-elements)
   - [3.2 The structure of a grammar](#32-the-structure-of-a-grammar)
@@ -120,7 +121,8 @@ wrong (§8).
 
 ```
 pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
-       [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+       [-input bytes|utf8|detect] [-encoding latin1|utf8] [-lines] grammar.ATG
+pococo -map
 ```
 
 pococo reads one grammar, checks it, and, if it has no errors, writes
@@ -139,6 +141,9 @@ Calc.ATG checking +parser +scanner generated
 
 Errors and warnings go to standard error (§2.6), and so does the last
 line, `N errors detected`, or `1 error detected`.
+
+`pococo -map`, with no grammar, maps a compiler's messages about the
+code `-lines` marked to the grammar (§2.7).
 
 ### 2.2 Options
 
@@ -162,9 +167,14 @@ line, `N errors detected`, or `1 error detected`.
 - `-x` is `-trace X`, the cross reference, and `-s` is `-trace F`, the
   first and follow sets. Such letters may be combined in one argument:
   `-xs`.
-- `-h`, `-help` and `--help` write the usage line to standard output.
+- `-lines` marks the grammar's code that pococo copies into the
+  parser with where it came from in the grammar, for `-map` (§2.7).
+- `-map`, given nothing else, reads a compiler's messages on standard
+  input and writes them to standard output, mapped to the grammar
+  (§2.7).
+- `-h`, `-help` and `--help` write the usage lines to standard output.
 
-A command-line error writes `pococo:`, the error, and the usage line
+A command-line error writes `pococo:`, the error, and the usage lines
 to standard error, and exits with status 2 (§8.1).
 
 ### 2.3 Files read and written
@@ -253,6 +263,49 @@ The exit status is
 - 1: the grammar had errors, a frame file is missing or incomplete, or
   a module could not be written; no module was written;
 - 2: the command line was wrong.
+
+### 2.7 The compiler's messages about the grammar's code: -lines and -map
+
+The parser holds the grammar's Oberon: its `IMPORT` list,
+declarations, `GLOBAL` and `FIELDS` sections, attributes, actions and
+resolvers. poc's messages about that code name the parser's lines.
+`-lines` marks each piece of it with the place in the grammar it came
+from, in comments: `(*@grammar:line:col*)` before it, with the
+grammar's name as pococo was given it, and `(*@*)` after it, as in
+
+```oberon
+      (*@Calc.ATG:21:30*)Out.Int(v, 0); Out.Ln; INC(p.results) (*@*);
+```
+
+`pococo -map` reads messages that start `file:line:col:`, as poc's do,
+and writes each whose place is inside such a piece with the place in
+the grammar in its stead. On the piece's first line, the column counts
+from the grammar's; on the lines after, the blanks that start the line
+in the grammar stand in for the parser's indent. Any other message is
+written as it came. It opens the files as the messages and comments
+name them, so it is run in the directory where poc and pococo were.
+For the calculator of `examples/calc` with three mistakes in its
+actions,
+
+```
+pococo -lines Calc.ATG
+poc -o calcmain CalcMain.Mod 2>&1 | pococo -map
+```
+
+gives
+
+<!-- file: tests/expected-lines.txt -->
+```
+Calc.ATG:21:58: error: undeclared field or type-bound procedure: resultz
+Calc.ATG:30:37: error: undeclared identifier: maxNumbr
+Calc.ATG:30:83: error: undeclared identifier: w
+3 error(s) in imported module CalcP
+```
+
+where poc alone gives `CalcP.Mod:164:54:`, `CalcP.Mod:204:14:` and
+`CalcP.Mod:204:60:`. The comments shift the code after them on their
+line to the right, so poc's own columns there differ from those of a
+parser made without `-lines`, which is as it was.
 
 ## 3. The grammar notation
 
@@ -1076,6 +1129,9 @@ calls, so a program can compile any number of grammars in one process.
 PROCEDURE Compile*(srcName, frameDir, lastFrameDir, outDir, module,
                    ddt, input, encoding: ARRAY OF CHAR;
                    e: CocoP.Errors): BOOLEAN;
+PROCEDURE CompileLines*(srcName, frameDir, lastFrameDir, outDir, module,
+                        ddt, input, encoding: ARRAY OF CHAR;
+                        lines: BOOLEAN; e: CocoP.Errors): BOOLEAN;
 ```
 
 does what the command line does once it has read its arguments:
@@ -1093,6 +1149,8 @@ does what the command line does once it has read its arguments:
   NIL reports to standard error, as pococo does.
 
 It returns TRUE if there were no errors and the modules were written.
+`CompileLines` is `Compile` with `lines`, which is `-lines` (§2.7);
+`Compile` is `CompileLines` with `lines` FALSE.
 It writes the progress line to standard output and the trace file as
 pococo does, but not the summary line.
 
@@ -1181,6 +1239,12 @@ not exist or cannot be read. Check its name.
 no/such/dir/CalcP.Mod` and `cannot write no/such/dir/CalcS.Mod`. The
 output directory does not exist or cannot be written. pococo does not
 make directories: make it, or choose another.
+
+#### 8.1.10 -map takes nothing else
+
+`pococo -map Calc.ATG` gives `pococo: -map takes nothing else`.
+`-map` reads messages and writes them (§2.7); it makes no scanner or
+parser. Run `pococo -lines Calc.ATG` and `pococo -map` apart.
 
 ### 8.2 The grammar analysis
 
@@ -1721,13 +1785,14 @@ pococo follows Coco/R for C#; this is where it differs, and why
 - **`Coco.Compile` keeps no state**, so one process can compile any
   number of grammars; the command line writes the summary, not
   `Compile`.
+- **`-lines` writes comments, not `#line` directives**, which Oberon
+  does not have: C# and C++ write `#line` so that the compiler's
+  messages about an action name the grammar's line. pococo marks the
+  grammar's code with comments, and `pococo -map` maps poc's messages
+  to the grammar (§2.7).
 
 #### 9.1.5 Not carried over
 
-- `-lines`: C# and C++ write `#line` directives so that the compiler's
-  messages for an action name the grammar's line. poc has no such
-  directive, so a message about an action names the generated
-  parser's line.
 - Header files and include guards, C++'s `-->headerdef` and its
   `COCO_` macros: an Oberon module is one file, and its exported
   names are its interface.

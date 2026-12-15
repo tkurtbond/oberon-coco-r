@@ -54,7 +54,8 @@ a scanner is compiled with `poc -library-path ~/.local/lib/poc`.
 
 ```
 pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
-       [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+       [-input bytes|utf8|detect] [-encoding latin1|utf8] [-lines] grammar.ATG
+pococo -map
 ```
 
 reads the grammar and writes `XS.Mod` and `XP.Mod` beside it, or in

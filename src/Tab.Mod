@@ -203,6 +203,7 @@ TYPE
     ignored*: CharSet.Set;  (* the characters the scanner skips *)
     ddt*: ARRAY 10 OF BOOLEAN;  (* trace switches, $0 to $9 *)
     checkEOF*: BOOLEAN;  (* the parser expects EOF after the start symbol: $checkEOF *)
+    lines*: BOOLEAN;  (* mark the grammar's text in the parser with its lines: -lines (PLAN.md E18) *)
     moduleName*: ARRAY CRF.pathLength OF CHAR;  (* the modules' prefix, -module or $module; "" for none (PLAN.md D7.5) *)
     moduleArg*: BOOLEAN;  (* moduleName came from -module, and $module does not change it *)
     input*: INTEGER;  (* what the scanner reads: bytesInput, utf8Input or detectInput; -input or $input (PLAN.md D8.1) *)
@@ -1859,7 +1860,7 @@ BEGIN
   END;
   Texts.OpenWriter(tab.w);
   FOR i := 0 TO LEN(tab.ddt) - 1 DO tab.ddt[i] := FALSE END;
-  tab.checkEOF := TRUE; tab.moduleName := ""; tab.moduleArg := FALSE;
+  tab.checkEOF := TRUE; tab.lines := FALSE; tab.moduleName := ""; tab.moduleArg := FALSE;
   tab.input := bytesInput; tab.inputArg := FALSE;
   tab.eofSy := tab.NewSym(t, "EOF", 0);
   tab.dummyNode := tab.NewNode(eps, NIL, 0);

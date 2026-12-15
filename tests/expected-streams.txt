@@ -26,7 +26,9 @@ tests/syntax.ATG:3:13: (pos 34) invalid SimSet
 -- no grammar, standard output
 -- no grammar, standard error
 pococo: no grammar given
-usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] [-lines] grammar.ATG
+       pococo -map
 -- -h, standard output
-usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] [-lines] grammar.ATG
+       pococo -map
 -- -h, standard error

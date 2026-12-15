@@ -129,7 +129,9 @@ END CopyFramePart;
 
 (* copy the text at pos from the grammar, its lines after the first
    indented by indent, less the blanks up to the column it starts at;
-   nothing if pos is NIL *)
+   nothing if pos is NIL. With -lines, a comment (*@file:line:col*)
+   before it gives where it starts in the grammar, and (*@*) ends it,
+   for pococo -map (CocoMap, PLAN.md E18). *)
 PROCEDURE (pgen: ParserGen) CopySourcePart (pos: Tab.Position; indent: LONGINT);
   VAR ch: CHAR; i, k, nChars: LONGINT; s: CocoS.String;
 
@@ -148,6 +150,10 @@ BEGIN
     s := pgen.src.GetString(pos.beg, pos.end); k := 0;
     nChars := pos.end - pos.beg; Read;
     pgen.Indent(indent);
+    IF pgen.tab.lines THEN
+      pgen.PutS("(*@"); Texts.WriteString(pgen.gen, pgen.tab.srcName); pgen.PutS(":"); pgen.PutI(pos.line);
+      pgen.PutS(":"); pgen.PutI(pos.col); pgen.PutS("*)")
+    END;
     LOOP
       WHILE ch = EOL DO
         Texts.WriteLn(pgen.gen); pgen.Indent(indent);
@@ -160,7 +166,8 @@ BEGIN
       END;
       Texts.Write(pgen.gen, ch);
       IF nChars > 0 THEN Read ELSE EXIT END
-    END
+    END;
+    IF pgen.tab.lines THEN pgen.PutS("(*@*)") END
   END
 END CopySourcePart;
 

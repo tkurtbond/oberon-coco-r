@@ -1978,6 +1978,31 @@ the outsized grammars of E16, both profiled with `perf` (2026-12-15):
   and 33,000 with two alternatives each 20. The repo's grammars each
   take under 10 milliseconds.
 
+### Enhancement E18: poc's messages about the grammar's code: -lines and -map
+
+Done. C#'s `-lines` writes `#line` directives, which Oberon does not
+have, so poc's messages about an action named the parser's line (RM
+§9.1.5 said it was not carried over).
+
+- **`-lines`**: `ParserGen.CopySourcePart` writes
+  `(*@grammar:line:col*)` before each piece of the grammar's code it
+  copies and `(*@*)` after it, with the grammar's name as pococo was
+  given it. `Tab.lines` holds the option, and `Coco.CompileLines` takes
+  it, with `Coco.Compile` as it was. Without it the parser is as
+  before. Every grammar in the repo, Coco.ATG too, compiles with it.
+- **`pococo -map`**: the new module `CocoMap` reads messages on
+  standard input and writes each whose `file:line:col:` is in a
+  marked piece with the place in the grammar: the column counted from
+  the grammar's on the piece's first line, and on the lines after with
+  the grammar line's leading blanks for the parser's indent. Other
+  messages are written as they came. `-map` with anything else is the
+  usage error `-map takes nothing else`.
+- **Docs and test**: RM §2.7, §7 and §8.1.10, the man page, and User
+  Manual §4.6; `make test` compiles a copy of Calc.ATG with three
+  mistakes in its actions and checks the mapped messages
+  (`tests/expected-lines.txt`), and that without `-lines` they come
+  through unchanged.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path

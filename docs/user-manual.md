@@ -26,6 +26,7 @@ chapter here points to its sections, written "RM §3.14".
   - [4.3 Oberon for the parser: IMPORT, GLOBAL, FIELDS](#43-oberon-for-the-parser-import-global-fields)
   - [4.4 Running it](#44-running-it)
   - [4.5 Reading standard input](#45-reading-standard-input)
+  - [4.6 Mistakes in the actions](#46-mistakes-in-the-actions)
 - [5. Reporting errors your own way](#5-reporting-errors-your-own-way)
 - [6. Error recovery: SYNC and WEAK](#6-error-recovery-sync-and-weak)
 - [7. LL(1) conflicts and resolvers](#7-ll1-conflicts-and-resolvers)
@@ -523,6 +524,33 @@ extend `CalcS.Source`, override its `Read`, and open the buffer with
 few bytes at a time. The buffer keeps what it has read, so tokens'
 positions and `GetString` work as with a file (RM
 [§4.3](reference-manual.md#43-procedures)).
+
+### 4.6 Mistakes in the actions
+
+pococo does not compile the actions; poc does, in `CalcP.Mod`, and
+names its lines. To have poc's messages name the grammar's lines,
+generate the parser with `-lines`, which marks the grammar's code in
+it with comments, and pass the messages through `pococo -map`:
+
+```
+$ pococo -lines Calc.ATG
+$ poc -o calcmain CalcMain.Mod 2>&1 | pococo -map
+```
+
+With `results` misspelt in `Calc`'s action, and two mistakes in
+`Factor`'s, it gives
+
+<!-- file: tests/expected-lines.txt -->
+```
+Calc.ATG:21:58: error: undeclared field or type-bound procedure: resultz
+Calc.ATG:30:37: error: undeclared identifier: maxNumbr
+Calc.ATG:30:83: error: undeclared identifier: w
+3 error(s) in imported module CalcP
+```
+
+Run it in the directory where pococo and poc ran, as it opens the
+files the messages name (RM
+[§2.7](reference-manual.md#27-the-compilers-messages-about-the-grammars-code--lines-and--map)).
 
 ## 5. Reporting errors your own way
 

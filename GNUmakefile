@@ -49,7 +49,7 @@ POCLIBDIR ?= $(HOME)/.local/lib/poc
 POCFLAGS = -library-path $(POCLIBDIR)
 BUILDDIR = build
 OCDIR = build-oc
-MODULES = BitSet CharSet CRF Tab DFA ParserGen CocoS CocoP Coco CocoMain
+MODULES = BitSet CharSet CRF Tab DFA ParserGen CocoS CocoP Coco CocoMap CocoMain
 SOURCES = $(addprefix src/,$(addsuffix .Mod,$(MODULES)))
 COCO = $(BUILDDIR)/pococo
 OUT = $(BUILDDIR)/out
@@ -230,6 +230,7 @@ test: $(COCO) test-target
 	  $(COCO) -z tests/nogram.ATG; echo "status $$?"; \
 	  $(COCO) tests/nogram.ATG tests/sync.ATG; echo "status $$?"; \
 	  $(COCO) -trace Q tests/nogram.ATG; echo "status $$?"; \
+	  $(COCO) -map tests/nogram.ATG; echo "status $$?"; \
 	  $(COCO) -frames frames -o $(BUILDDIR)/no/such/dir examples/calc/Calc.ATG; \
 	  echo "status $$?" ) 2>&1 | diff tests/expected-cmdline.txt -
 	test ! -e $(BUILDDIR)/no
@@ -288,12 +289,13 @@ test: $(COCO) test-target
 	cmp man/pococo.1 $(BUILDDIR)/inst$(MAN1DIR)/pococo.1
 	test -z "`ls $(BUILDDIR)/frames/out`"
 	# the man page (PLAN.md D9.6): mandoc finds nothing to warn of, and
-	# its SYNOPSIS is pococo's usage line
+	# its SYNOPSIS is pococo's usage lines
 	mandoc -T lint -W warning man/pococo.1
 	mandoc -T ascii -O width=1000 man/pococo.1 | col -bx \
 	  | awk '/^SYNOPSIS/ { f = 1; next } /^[A-Z]/ { f = 0 } f' \
 	  | tr -s ' \n' ' ' | sed 's/^ //; s/ $$//; $$a\' > $(BUILDDIR)/synopsis.txt
-	$(COCO) -h 2>&1 | sed -n 's/^usage: //p' | diff - $(BUILDDIR)/synopsis.txt
+	$(COCO) -h 2>&1 | sed 's/^usage: //' | tr -s ' \n' ' ' | sed 's/^ //; s/ $$//; $$a\' \
+	  | diff - $(BUILDDIR)/synopsis.txt
 	# trace files (PLAN.md D7.6): named after the grammar or the -module
 	# prefix, in the output directory; none for a run without traces,
 	# which leaves an old one alone; -x and -s as -trace X and -trace F;
@@ -369,6 +371,20 @@ test: $(COCO) test-target
 	ln -sf ../../$(TARGET)/PeekTest.Mod $(BUILDDIR)/calc/
 	cd $(BUILDDIR)/calc && $(POC) $(POCFLAGS) -o peektest PeekTest.Mod
 	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -
+	# -lines and -map (PLAN.md E18): poc's messages about Calc.ATG's
+	# code, broken in a copy, name their places in the grammar, on an
+	# action's first line and on the line after; without -lines they
+	# come through as they are
+	rm -rf $(BUILDDIR)/lines && mkdir -p $(BUILDDIR)/lines
+	sed 's/p\.results)/p.resultz)/; s/maxNumber THEN/maxNumbr THEN/; s/END \.)/END; w := TRUE .)/' \
+	  examples/calc/Calc.ATG > $(BUILDDIR)/lines/Calc.ATG
+	cp examples/calc/CalcMain.Mod $(BUILDDIR)/lines/
+	cd $(BUILDDIR)/lines && ../pococo -lines -frames ../../frames Calc.ATG > /dev/null
+	cd $(BUILDDIR)/lines && $(POC) $(POCFLAGS) -o calcmain CalcMain.Mod 2> raw.txt; \
+	  ../pococo -map < raw.txt | diff ../../tests/expected-lines.txt -
+	cd $(BUILDDIR)/lines && ../pococo -frames ../../frames Calc.ATG > /dev/null
+	cd $(BUILDDIR)/lines && $(POC) $(POCFLAGS) -o calcmain CalcMain.Mod 2> raw.txt; \
+	  ../pococo -map < raw.txt | diff raw.txt -
 	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
 	cd $(BUILDDIR)/context && ../pococo -frames ../../frames Ctx.ATG > /dev/null
 	cd $(BUILDDIR)/context && $(POC) $(POCFLAGS) -o ctxmain CtxMain.Mod

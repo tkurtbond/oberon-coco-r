@@ -18,9 +18,11 @@ tests/latin1.ATG checking +parser +scanner generated
 0 errors detected
 status 0
 pococo: -input takes bytes, utf8 or detect: wide
-usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] [-lines] grammar.ATG
+       pococo -map
 status 2
 pococo: -encoding takes latin1 or utf8: utf16
-usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] [-lines] grammar.ATG
+       pococo -map
 status 2
 VAR café: INTEGER; (* été *) xé

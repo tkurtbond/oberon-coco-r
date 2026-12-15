@@ -1,0 +1,4 @@
+Calc.ATG:21:58: error: undeclared field or type-bound procedure: resultz
+Calc.ATG:30:37: error: undeclared identifier: maxNumbr
+Calc.ATG:30:83: error: undeclared identifier: w
+3 error(s) in imported module CalcP

@@ -18,7 +18,10 @@
 .Op Fl module Ar prefix
 .Op Fl input Cm bytes Ns | Ns Cm utf8 Ns | Ns Cm detect
 .Op Fl encoding Cm latin1 Ns | Ns Cm utf8
+.Op Fl lines
 .Ar grammar.ATG
+.Nm
+.Fl map
 .Sh DESCRIPTION
 .Nm
 is Coco/R, the compiler generator by Hanspeter M\(:ossenb\(:ock, for
@@ -100,6 +103,29 @@ Without it,
 .Nm
 reads a grammar as UTF-8 if it starts with a byte order mark, and as
 Latin-1 if not.
+.It Fl lines
+Marks the grammar's code that it copies into the parser with where it
+came from: before each piece, a comment
+.Li (*@ Ns Ar grammar Ns Li \&: Ns Ar line Ns Li \&: Ns Ar col Ns Li *) ,
+and after it
+.Li (*@*) ,
+for
+.Fl map .
+.It Fl map
+Given no grammar, reads a compiler's messages on standard input and
+writes them to standard output, each that names a place in code that
+.Fl lines
+marked naming the place in the grammar instead.
+A message names a place as
+.Ar file Ns Li \&: Ns Ar line Ns Li \&: Ns Ar col Ns Li \&: ,
+as those of
+.Xr poc 1
+do.
+The files are opened as the messages and the comments name them, so
+it is run where the compiler and
+.Nm
+ran.
+Other messages are written as they came.
 .It Fl h
 Writes the usage to standard output.
 .El
@@ -238,6 +264,13 @@ and
 with the cross reference:
 .Bd -literal -offset indent
 pococo -frames frames -o out -module Expr -x Calc.ATG
+.Ed
+.Pp
+Report the errors in the grammar's code at their places in the
+grammar:
+.Bd -literal -offset indent
+pococo -lines Calc.ATG
+poc -o calc CalcMain.Mod 2>&1 | pococo -map
 .Ed
 .Sh DIAGNOSTICS
 Errors are reported as
