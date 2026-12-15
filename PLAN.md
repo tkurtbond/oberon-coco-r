@@ -1577,11 +1577,44 @@ chapter 12.
 
 ### Enhancement E8: Another of C#'s Coco/R examples
 
-Open. Port another example from Coco/R's home page, as Taste was in
+Done. Port another example from Coco/R's home page, as Taste was in
 D9.1. Decided (2026-12-14): first download the candidates (`C/C.atg`,
 the C# grammars `CS/CSharp*.ATG`, `Doc/AST.zip` and others on the
 page) into `/usr/local/sw/src/coco-r`, say what each is, and choose
-then.
+then. They are in `/usr/local/sw/src/coco-r/examples`. Chosen
+(2026-12-14): the AST example, `Doc/AST.zip`, which is Java: Taste
+parsed into an abstract syntax tree, which is then printed (#1c); in
+`examples/ast/`, built and tested by `make test`, with User Manual
+chapter 13 (#2a); the tree in a module of its own, `AST.Mod`, with an
+abstract `Node`, an extension for each construct and a type-bound
+`Dump` (#3a); its output the Java's exactly, the Java's saved output
+being the test's expected file (#4a). `C/C.atg` is E10.
+
+Done (2026-12-14): `examples/ast/Taste.ATG`, `AST.Mod` and
+`TasteMain.Mod`, `ast prog.TAS`; User Manual chapter 13 ("Where next"
+is now 14).
+
+- The Java was generated with Java Coco/R, built from
+  `/usr/local/sw/src/coco-r/Java/src`, and run on `Test.TAS`; its
+  output is `examples/ast/expected.txt`, which `ast` matches line for
+  line, the space after `else` included.
+- `AST.Mod` does not report errors, as `AST.java`'s `Proc` does
+  through the parser: `Add` returns how many objects of the same name
+  the procedure has already, `Find` returns `NIL`, and the grammar's
+  `Declare` and `Find` report them with `SemErr` and give `_undef` for
+  an undeclared name, as the Java does. `AST.Mod` has its own
+  `String`, not importing the generated modules. The lists are linked
+  through fields `next`.
+- Where the Java stops with an exception, `ast` goes on: a number
+  above 7FFFFFFFH is an error, as in Taste, and `Dump` prints nothing
+  for a part a syntax error left out (`NIL`). `ast` ends with status 1
+  when there are errors, 2 when the file cannot be read; with no file
+  it prints `-- No source file specified`, as the Java does.
+- `make test` checks `Test.TAS` against `expected.txt`, and `bad.TAS`
+  (names declared twice and not declared: the Java's messages and
+  tree), `syntax.TAS` (syntax errors and a number too large), a file
+  that is not there and no argument against `expected-errors.txt`.
+  Its grammar is in `GOOD`, with the LL(1) warning at `else`.
 
 ### Enhancement E9: pococo's output against C#'s
 
@@ -1600,6 +1633,16 @@ explain or fix each difference from C#'s expected output.
 Open. Build C# Coco/R here (mono or dotnet), run it and pococo on the
 grammars in `tests/` and `examples/`, and explain or fix each
 difference.
+
+### Enhancement E10: A C grammar
+
+Open. Port Coco/R's C grammar, `C/C.atg` (in
+`/usr/local/sw/src/coco-r/examples`), as an example. Its resolvers
+tell a declaration from an expression by whether a name is a type,
+but it has no actions that record the names `typedef` declares, so
+they cannot work as they stand: add those actions, with a table of
+the type names in scope. Decided (2026-12-14), when E8 chose the AST
+example.
 
 ## Bug Fixes
 

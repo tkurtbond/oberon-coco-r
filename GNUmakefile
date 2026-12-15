@@ -94,7 +94,7 @@ uninstall:
 # or traces are checked (PLAN.md D4.3-D4.5)
 GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 	examples/include/Incl.ATG examples/taste/Taste.ATG \
-	examples/oberon2/Oberon2.ATG \
+	examples/ast/Taste.ATG examples/oberon2/Oberon2.ATG \
 	$(foreach d,$(EXAMPLES),$(wildcard examples/$(d)/*.ATG))
 # The User Manual's examples (PLAN.md D9.5): each directory in examples/
 # has a grammar, a main module XMain.Mod, and inputs, each with the
@@ -343,6 +343,15 @@ test: $(COCO) test-target
 	    "Test.TAS examples/taste/nofile.IN" nofile.TAS; do \
 	  set -- $$c; $(BUILDDIR)/taste/taste examples/taste/$$1 $$2 2>&1; echo "status $$?"; \
 	done | diff examples/taste/expected-errors.txt -
+	# Taste parsed into a tree (PLAN.md E8): its output and its errors
+	rm -rf $(BUILDDIR)/ast && mkdir -p $(BUILDDIR)/ast
+	cp examples/ast/Taste.ATG examples/ast/TasteMain.Mod examples/ast/AST.Mod $(BUILDDIR)/ast/
+	cd $(BUILDDIR)/ast && ../pococo -frames ../../frames Taste.ATG > /dev/null
+	cd $(BUILDDIR)/ast && $(POC) $(POCFLAGS) -o ast TasteMain.Mod
+	$(BUILDDIR)/ast/ast examples/ast/Test.TAS | diff examples/ast/expected.txt -
+	for c in bad.TAS syntax.TAS nofile.TAS ""; do \
+	  $(BUILDDIR)/ast/ast $${c:+examples/ast/$$c} 2>&1; echo "status $$?"; \
+	done | diff examples/ast/expected-errors.txt -
 	# the User Manual's examples
 	for d in $(EXAMPLES); do \
 	  rm -rf $(BUILDDIR)/ex-$$d && mkdir -p $(BUILDDIR)/ex-$$d && \

@@ -1,0 +1,10 @@
+// syntax errors, and a number too large
+program Syntax {
+  int x;
+  void Main() {
+    x = 2147483648;
+    x = ;
+    while (x > 0 { x = x - 1; }
+    write x == false;
+  }
+}

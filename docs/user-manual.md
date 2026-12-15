@@ -44,7 +44,12 @@ chapter here points to its sections, written "RM §3.14".
   - [12.3 Names: a small symbol table](#123-names-a-small-symbol-table)
   - [12.4 What it does not check](#124-what-it-does-not-check)
   - [12.5 Its tests](#125-its-tests)
-- [13. Where next](#13-where-next)
+- [13. A syntax tree: Taste again](#13-a-syntax-tree-taste-again)
+  - [13.1 The tree, in a module of its own](#131-the-tree-in-a-module-of-its-own)
+  - [13.2 Building it with output attributes](#132-building-it-with-output-attributes)
+  - [13.3 Errors from the tree's procedures](#133-errors-from-the-trees-procedures)
+  - [13.4 Its output and its tests](#134-its-output-and-its-tests)
+- [14. Where next](#14-where-next)
 
 ## 1. Introduction
 
@@ -105,6 +110,7 @@ The examples, chapter by chapter:
 | 10 | `examples/include` | a parser run from an action: include files |
 | 11 | `examples/taste` | Taste, a small compiler |
 | 12 | `examples/oberon2` | poc's Oberon-2, and a `-strict` mode |
+| 13 | `examples/ast` | Taste parsed into a syntax tree |
 
 ## 2. A first grammar
 
@@ -1205,7 +1211,130 @@ pococo's sources and, if it finds them, poc's, in `../Peaseblossom/src`
 or the directory `make test POCSRC=dir` names, which must give no
 message.
 
-## 13. Where next
+## 13. A syntax tree: Taste again
+
+`examples/ast` is Coco/R's AST example, ported from its Java: the
+Taste language of chapter 11, parsed into an abstract syntax tree,
+which is then printed. Where chapter 11 generates code as it parses,
+this grammar only builds the tree; whatever is to be done with the
+program, a compiler's later passes, say, works on the tree.
+
+`ast prog.TAS` prints the tree of each procedure of the program, and
+then how many errors it found, and its output is the Java example's,
+line for line. It has three parts: the grammar, `Taste.ATG`; the tree,
+`AST.Mod`; and the main module, `TasteMain.Mod`.
+
+### 13.1 The tree, in a module of its own
+
+`AST.Mod` has a record for each kind of node: an abstract `Node`;
+the declared objects, `Obj`, and its extensions `Var` and `Proc`; the
+expressions, `Expr` and its extensions; and the statements, `Stat`
+and its extensions. Each has a type-bound procedure `Dump`, which
+prints it. A statement's `Dump` begins with the `Stat`'s, which
+indents it, and an `if` prints its condition and then its statement,
+nested one level deeper:
+
+<!-- file: examples/ast/AST.Mod -->
+```oberon
+PROCEDURE NewIf*(e: Expr; stat: Stat): If;
+  VAR s: If;
+BEGIN NEW(s); s.cond := e; s.stat := stat; RETURN s
+END NewIf;
+
+PROCEDURE (s: If) Dump*;
+BEGIN
+  s.Dump^; Out.String("if "); DumpNode(s.cond); Out.Ln; DumpNested(s.stat)
+END Dump;
+```
+
+The tree does not import the generated modules, so it has a string
+type of its own, `AST.String`, and the grammar copies each name into
+one.
+
+### 13.2 Building it with output attributes
+
+Each production gives the node it builds in an output attribute, a
+`VAR` parameter of its procedure. A statement builds the node of its
+kind; for an `if`, the statement after the condition comes back in
+`s`, and the node for the whole `if` then replaces it, and the one for
+an `else` replaces that:
+
+<!-- file: examples/ast/Taste.ATG -->
+```
+| "if"
+  "(" Expr<e> ")"
+  Stat<s>                (. s := AST.NewIf(e, s) .)
+  [ "else" Stat<s2>      (. s := AST.NewIfElse(s, s2) .)
+  ]
+```
+
+An expression builds its tree from the left, each operator making a
+node of the expression so far and the next operand:
+
+<!-- file: examples/ast/Taste.ATG -->
+```
+SimExpr<VAR e: AST.Expr> (. VAR op: INTEGER; e2: AST.Expr; .)
+= Term<e>
+  { AddOp<op>
+    Term<e2>             (. e := AST.NewBinExpr(e, op, e2) .)
+  }.
+```
+
+The attribute can be a field: a procedure's block goes straight into
+its `Proc`, with `Block<curProc.block>`. At the end, the start symbol
+prints the tree of each procedure of the program.
+
+### 13.3 Errors from the tree's procedures
+
+In Java, a `Proc` reports a name declared twice, and one not
+declared, through the parser it is given. `AST.Mod` knows nothing of
+the parser: `Add` returns how many objects of the same name the
+procedure has already, and `Find` returns `NIL` for a name it does not
+find. The grammar's declarations turn those into errors with
+`SemErr`, and give an undeclared name an object `_undef`, as the Java
+does, so that the tree is whole:
+
+<!-- file: examples/ast/Taste.ATG -->
+```
+  (* The object called name, or an object "_undef" if there is none *)
+  PROCEDURE Find(name: AST.String): AST.Obj;
+    VAR obj: AST.Obj;
+  BEGIN
+    obj := curProc.Find(name^);
+    IF obj = NIL THEN
+      Report(name, " undeclared"); obj := AST.NewObj("_undef", AST.int)
+    END;
+    RETURN obj
+  END Find;
+```
+
+### 13.4 Its output and its tests
+
+For Taste's test program, `Test.TAS`, it prints
+
+<!-- file: examples/ast/expected.txt -->
+```
+Proc Foo
+Block(
+  read a
+  read b
+  if a GTR b
+    max = a
+  else 
+    max = b
+  write max
+)
+```
+
+and so on for `SumUp` and `Main`, and then `0 errors detected`, as the
+Java does; `make test` checks the whole of it. `bad.TAS` has names
+declared twice and names not declared, and gives the Java's messages
+and tree; `syntax.TAS` has syntax errors and a number too large,
+where the Java stops with an exception, and pococo's prints what it
+could parse, leaving out the parts the errors left out. Unlike the
+Java, `ast` ends with status 1 when it finds errors.
+
+## 14. Where next
 
 - Every part of the notation, and the options in the grammar, such as
   `$module` and `$input`: RM

@@ -128,7 +128,9 @@ make clean
 - `examples/`: calc, context (a CONTEXT token), include (a parser
   run from an action) and taste (C#'s Taste, PLAN.md D9.1), with their
   input and output; and the User Manual's first, scanner, errors,
-  recovery, resolvers and ignorecase (PLAN.md D9.5); and oberon2,
+  recovery, resolvers and ignorecase (PLAN.md D9.5); ast, Taste
+  parsed into a tree (PLAN.md E8), whose output must match the Java
+  original's; and oberon2,
   poc's Oberon-2 with -strict (PLAN.md E7), which `make test` also runs
   on poc's sources in `POCSRC` (default `../Peaseblossom/src`). A
   change to an example the User Manual quotes means changing the

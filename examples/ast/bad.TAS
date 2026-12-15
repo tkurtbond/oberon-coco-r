@@ -1,0 +1,12 @@
+// declared twice, and undeclared
+program Bad {
+  int x; bool x;
+  void P() {
+    int y;
+    y = z + 1;
+    read w;
+    Q();
+    if (-y < 3 * x) write y / 2; else { write true; }
+  }
+  void P() { }
+}

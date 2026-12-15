@@ -90,6 +90,10 @@ traces and the exit status. Errors and warnings are reported as
   a stack machine, its `read` statements reading `input` or standard
   input. Its symbol table is in the grammar's declarations, and its
   code generator, `CodeGen`, is a module of its own.
+- `examples/ast/`: Coco/R's AST example (E8), from its Java: `ast
+  prog.TAS` parses a Taste program into an abstract syntax tree and
+  prints it. The tree is a module of its own, `AST`, built with output
+  attributes.
 - `examples/oberon2/`: a parser for poc's Oberon-2 (E7), `oberon2
   [-strict] file ...`; with `-strict` it reports each of poc's
   extensions with `poc -strict`'s message. `make test` also has it

@@ -1,0 +1,197 @@
+COMPILER Taste
+(* Taste, parsed into an abstract syntax tree, which is printed at the
+   end (PLAN.md E8), as in Coco/R's AST example (Taste.ATG). The tree
+   is in the module AST.
+
+   Derived from Coco/R's AST example, Copyright (c) 1990, 2004 Hanspeter
+   Moessenboeck, University of Linz. GPL v2 or later, with the Coco/R
+   exceptions: see COPYING and README.md.
+
+   Each production gives the node it builds in an output attribute.
+   Declare and Find report the errors that AST.java's add and find
+   report through the parser. *)
+IMPORT AST;
+
+  VAR
+    curProc: AST.Proc;  (* the current procedure, or the main program *)
+
+  (* Report name, then the rest of the message *)
+  PROCEDURE Report(name: AST.String; rest: ARRAY OF CHAR);
+    VAR msg: AST.String; i, j: LONGINT;
+  BEGIN
+    NEW(msg, LEN(name^) + LEN(rest));
+    i := 0; WHILE name[i] # 0X DO msg[i] := name[i]; INC(i) END;
+    j := 0; WHILE rest[j] # 0X DO msg[i] := rest[j]; INC(i); INC(j) END;
+    msg[i] := 0X;
+    SemErr(msg^)
+  END Report;
+
+  (* Add obj to the procedure proc *)
+  PROCEDURE Declare(proc: AST.Proc; obj: AST.Obj);
+  BEGIN
+    IF proc.Add(obj) > 0 THEN Report(obj.name, " declared twice") END
+  END Declare;
+
+  (* The object called name, or an object "_undef" if there is none *)
+  PROCEDURE Find(name: AST.String): AST.Obj;
+    VAR obj: AST.Obj;
+  BEGIN
+    obj := curProc.Find(name^);
+    IF obj = NIL THEN
+      Report(name, " undeclared"); obj := AST.NewObj("_undef", AST.int)
+    END;
+    RETURN obj
+  END Find;
+
+CHARACTERS
+  letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".
+  digit = "0123456789".
+  cr  = '\r'.
+  lf  = '\n'.
+  tab = '\t'.
+
+TOKENS
+  ident  = letter {letter | digit}.
+  number = digit {digit}.
+
+COMMENTS FROM "/*" TO "*/" NESTED
+COMMENTS FROM "//" TO lf
+
+IGNORE cr + lf + tab
+
+PRODUCTIONS
+
+(*=================== Program and declarations ============================*)
+
+Taste                    (. VAR name: AST.String; obj: AST.Obj; .)
+= "program"
+  Ident<name>            (. curProc := AST.NewProc(name, NIL) .)
+  "{"
+  { VarDecl | ProcDecl }
+  "}"                    (. obj := curProc.locals;
+                            WHILE obj # NIL DO
+                              IF obj IS AST.Proc THEN obj.Dump END;
+                              obj := obj.next
+                            END .).
+(*------------------------------------------------------------------------*)
+VarDecl                  (. VAR name: AST.String; type: INTEGER; .)
+= Typ<type>
+  Ident<name>            (. Declare(curProc, AST.NewVar(name, type)) .)
+  { "," Ident<name>      (. Declare(curProc, AST.NewVar(name, type)) .)
+  } ";".
+(*------------------------------------------------------------------------*)
+Typ<VAR type: INTEGER>
+=                        (. type := AST.int .)
+ ( "int"
+ | "bool"                (. type := AST.bool .)
+ ).
+(*------------------------------------------------------------------------*)
+ProcDecl                 (. VAR name: AST.String; oldProc: AST.Proc; .)
+= "void"
+  Ident<name>            (. oldProc := curProc;
+                            curProc := AST.NewProc(name, oldProc);
+                            Declare(oldProc, curProc) .)
+  "(" ")"
+  Block<curProc.block>   (. curProc := oldProc .).
+
+
+(*============================= Statements ===============================*)
+
+Block<VAR b: AST.Block>  (. VAR s: AST.Stat; .)
+= "{"                    (. b := AST.NewBlock() .)
+  { Stat<s>              (. b.Add(s) .)
+  | VarDecl
+  }
+  "}"
+  .
+(*------------------------------------------------------------------------*)
+Stat<VAR s: AST.Stat>    (. VAR name: AST.String; e: AST.Expr; s2: AST.Stat;
+                               b: AST.Block; obj: AST.Obj; .)
+=                        (. s := NIL .)
+( Ident<name>            (. obj := Find(name) .)
+  ( "="
+    Expr<e> ";"          (. s := AST.NewAssignment(obj, e) .)
+  | "(" ")" ";"          (. s := AST.NewCall(obj) .)
+  )
+
+| "if"
+  "(" Expr<e> ")"
+  Stat<s>                (. s := AST.NewIf(e, s) .)
+  [ "else" Stat<s2>      (. s := AST.NewIfElse(s, s2) .)
+  ]
+
+| "while"
+  "(" Expr<e> ")"
+  Stat<s>                (. s := AST.NewWhile(e, s) .)
+
+| "read"
+  Ident<name> ";"        (. s := AST.NewRead(Find(name)) .)
+
+| "write"
+  Expr<e> ";"            (. s := AST.NewWrite(e) .)
+
+| Block<b>               (. s := b .)
+).
+
+
+(*============================ Expressions ===============================*)
+
+Expr<VAR e: AST.Expr>    (. VAR op: INTEGER; e2: AST.Expr; .)
+= SimExpr<e>
+  [ RelOp<op>
+    SimExpr<e2>          (. e := AST.NewBinExpr(e, op, e2) .)
+  ].
+(*------------------------------------------------------------------------*)
+SimExpr<VAR e: AST.Expr> (. VAR op: INTEGER; e2: AST.Expr; .)
+= Term<e>
+  { AddOp<op>
+    Term<e2>             (. e := AST.NewBinExpr(e, op, e2) .)
+  }.
+(*------------------------------------------------------------------------*)
+Term<VAR e: AST.Expr>    (. VAR op: INTEGER; e2: AST.Expr; .)
+= Factor<e>
+  { MulOp<op>
+    Factor<e2>           (. e := AST.NewBinExpr(e, op, e2) .)
+  }.
+(*------------------------------------------------------------------------*)
+Factor<VAR e: AST.Expr>  (. VAR name: AST.String; n, d: LONGINT; i: INTEGER; .)
+=                        (. e := NIL .)
+  ( Ident<name>          (. e := AST.NewIdent(Find(name)) .)
+  | number               (. (* up to 7FFFFFFFH, where Java's parseInt
+                               throws an exception *)
+                            n := 0; i := 0;
+                            WHILE (t.val[i] # 0X) & (n >= 0) DO
+                              d := ORD(t.val[i]) - ORD("0");
+                              IF n <= (7FFFFFFFH - d) DIV 10 THEN n := 10 * n + d ELSE n := -1 END;
+                              INC(i)
+                            END;
+                            IF n < 0 THEN SemErr("number too large"); n := 0 END;
+                            e := AST.NewIntCon(n) .)
+  | "-" Factor<e>        (. e := AST.NewUnaryExpr(AST.sub, e) .)
+  | "true"               (. e := AST.NewBoolCon(TRUE) .)
+  | "false"              (. e := AST.NewBoolCon(FALSE) .)
+  ).
+(*------------------------------------------------------------------------*)
+Ident<VAR name: AST.String>
+= ident                  (. name := AST.NewString(t.val^) .).
+(*------------------------------------------------------------------------*)
+AddOp<VAR op: INTEGER>
+=                        (. op := AST.add .)
+  ( "+"
+  | "-"                  (. op := AST.sub .)
+  ).
+(*------------------------------------------------------------------------*)
+MulOp<VAR op: INTEGER>
+=                        (. op := AST.mul .)
+  ( "*"
+  | "/"                  (. op := AST.div .)
+  ).
+(*------------------------------------------------------------------------*)
+RelOp<VAR op: INTEGER>
+=                        (. op := AST.equ .)
+  ( "=="
+  | "<"                  (. op := AST.lss .)
+  | ">"                  (. op := AST.gtr .)
+  ).
+
+END Taste.

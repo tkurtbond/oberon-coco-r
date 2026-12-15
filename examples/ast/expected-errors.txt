@@ -1,0 +1,43 @@
+examples/ast/bad.TAS:3:15: (pos 62) x declared twice
+examples/ast/bad.TAS:6:9: (pos 97) z undeclared
+examples/ast/bad.TAS:7:11: (pos 114) w undeclared
+examples/ast/bad.TAS:11:8: (pos 190) P declared twice
+Proc P
+Block(
+  y = _undef ADD 1
+  read _undef
+  call _undef
+  if SUB y LSS 3 MUL x
+    write y DIV 2
+  else 
+    Block(
+      write true
+    )
+)
+
+Proc P
+Block(
+)
+
+4 errors detected
+status 1
+examples/ast/syntax.TAS:5:9: (pos 91) number too large
+examples/ast/syntax.TAS:6:9: (pos 111) invalid Factor
+examples/ast/syntax.TAS:7:18: (pos 130) ')' expected
+Proc Main
+Block(
+  x = 0
+  x = 
+  while x GTR 0
+    Block(
+      x = x SUB 1
+    )
+  write x EQU false
+)
+
+3 errors detected
+status 1
+ast: cannot read examples/ast/nofile.TAS
+status 2
+-- No source file specified
+status 0

@@ -1,0 +1,33 @@
+Proc Foo
+Block(
+  read a
+  read b
+  if a GTR b
+    max = a
+  else 
+    max = b
+  write max
+)
+
+Proc SumUp
+Block(
+  sum = 0
+  while i GTR 0
+    Block(
+      sum = sum ADD i
+      i = i SUB 1
+    )
+  write sum
+)
+
+Proc Main
+Block(
+  read i
+  while i GTR 0
+    Block(
+      call SumUp
+      read i
+    )
+)
+
+0 errors detected
