@@ -95,6 +95,7 @@ uninstall:
 GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 	examples/include/Incl.ATG examples/taste/Taste.ATG \
 	examples/ast/Taste.ATG examples/oberon2/Oberon2.ATG examples/c/C.ATG \
+	examples/java/Java.ATG \
 	$(foreach d,$(EXAMPLES),$(wildcard examples/$(d)/*.ATG))
 # The User Manual's examples (PLAN.md D9.5): each directory in examples/
 # has a grammar, a main module XMain.Mod, and inputs, each with the
@@ -403,6 +404,17 @@ test: $(COCO) test-target
 	for c in types.c badparams.c badinit.c badcast.c badspec.c nofile.c ""; do \
 	  $(BUILDDIR)/c/c $${c:+examples/c/$$c} 2>&1; echo "status $$?"; \
 	done | diff examples/c/expected-errors.txt -
+	# Java 1.4, whose resolvers only peek at the tokens ahead (PLAN.md
+	# E13): the declarations, and the errors in modifiers, statements
+	# and syntax
+	rm -rf $(BUILDDIR)/java && mkdir -p $(BUILDDIR)/java
+	cp examples/java/Java.ATG examples/java/JavaMain.Mod $(BUILDDIR)/java/
+	cd $(BUILDDIR)/java && ../pococo -frames ../../frames Java.ATG > /dev/null
+	cd $(BUILDDIR)/java && $(POC) $(POCFLAGS) -o javaparse JavaMain.Mod
+	$(BUILDDIR)/java/javaparse -d examples/java/Shapes.java | diff examples/java/expected.txt -
+	for j in Shapes.java badmods.java badstats.java badsyntax.java nofile.java ""; do \
+	  $(BUILDDIR)/java/javaparse $${j:+examples/java/$$j} 2>&1; echo "status $$?"; \
+	done | diff examples/java/expected-errors.txt -
 	# the User Manual's examples
 	for d in $(EXAMPLES); do \
 	  rm -rf $(BUILDDIR)/ex-$$d && mkdir -p $(BUILDDIR)/ex-$$d && \

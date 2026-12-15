@@ -55,7 +55,12 @@ chapter here points to its sections, written "RM §3.14".
   - [14.2 Entering the names](#142-entering-the-names)
   - [14.3 Resolvers that do not loop](#143-resolvers-that-do-not-loop)
   - [14.4 Its output and its tests](#144-its-output-and-its-tests)
-- [15. Where next](#15-where-next)
+- [15. Resolvers that only peek: Java](#15-resolvers-that-only-peek-java)
+  - [15.1 Peeking](#151-peeking)
+  - [15.2 Casts](#152-casts)
+  - [15.3 Checks in attributes](#153-checks-in-attributes)
+  - [15.4 Its output and its tests](#154-its-output-and-its-tests)
+- [16. Where next](#16-where-next)
 
 ## 1. Introduction
 
@@ -118,6 +123,7 @@ The examples, chapter by chapter:
 | 12 | `examples/oberon2` | poc's Oberon-2, and a `-strict` mode |
 | 13 | `examples/ast` | Taste parsed into a syntax tree |
 | 14 | `examples/c` | C: resolvers that ask a symbol table |
+| 15 | `examples/java` | Java: resolvers that only peek |
 
 ## 2. A first grammar
 
@@ -1526,7 +1532,243 @@ syntax error that made C.atg's parser loop for ever: `c` reports the
 error and ends. C.atg has no `SYNC` or `WEAK` (chapter 6), so the
 first error ends the parse.
 
-## 15. Where next
+## 15. Resolvers that only peek: Java
+
+`examples/java` is Coco/R's grammar of Java 1.4, `Java/Java.ATG`,
+ported. Unlike C, Java can be parsed by its tokens alone, but not by
+the next token alone: `a.b c;` declares `c` where `a.b = c;` assigns,
+and `(a) b` is a cast where `(a) - b` is a subtraction. So its
+resolvers (chapter 7) read on past `la`, as far as they need, and
+decide by what they find. None of them asks what a name stands for,
+and the parser keeps no table of names. Its actions check two things
+the syntax does not say: which modifiers each declaration may have,
+and that an expression used as a statement does something.
+
+`javaparse [-d] file ...` parses each file. With `-d` it prints each
+declaration (class, interface, field, method, constructor and
+initializer) with its modifiers, indented by how deeply it is nested.
+It ends with status 1 when it finds errors, 2 when a file cannot be
+read.
+
+### 15.1 Peeking
+
+`scanner.Peek` returns the token after the last one peeked, without
+taking it: `la` and `t` stay where they were. `scanner.ResetPeek`
+starts again from `la`. The grammar's helpers each skip a part of a
+type and return the token after it, or NIL if the part is not there:
+
+<!-- file: examples/java/Java.ATG -->
+```oberon
+  (* from x, the last token peeked: skip ident {"." ident}; return the
+     token after, or NIL if there is no such qualident *)
+  PROCEDURE SkipQualident(x: JavaS.Token): JavaS.Token;
+  BEGIN
+    IF x.kind # identSym THEN RETURN NIL END;
+    x := scanner.Peek();
+    WHILE x.kind = dotSym DO
+      x := scanner.Peek();
+      IF x.kind # identSym THEN RETURN NIL END;
+      x := scanner.Peek()
+    END;
+    RETURN x
+  END SkipQualident;
+```
+
+A local variable's declaration is a type followed by a name:
+
+<!-- file: examples/java/Java.ATG -->
+```oberon
+  (* ["final"] Type ident: a local variable's declaration; with
+     finalIsSuccess, "final" is enough *)
+  PROCEDURE IsLocalVarDecl(finalIsSuccess: BOOLEAN): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN
+    scanner.ResetPeek; x := la;
+    IF la.kind = finalSym THEN
+      IF finalIsSuccess THEN RETURN TRUE END;
+      x := scanner.Peek()
+    END;
+    IF IsTypeKW(x.kind) THEN x := scanner.Peek() ELSE x := SkipQualident(x) END;
+    x := SkipDims(x);
+    RETURN (x # NIL) & (x.kind = identSym)
+  END IsLocalVarDecl;
+```
+
+It decides between a declaration, a local class and a statement:
+
+<!-- file: examples/java/Java.ATG -->
+```
+BlockStatement
+= IF(IsLocalVarDecl(FALSE)) LocalVariableDeclaration ";"
+| ClassOrInterfaceDeclaration
+| Statement
+.
+```
+
+So `int[] a;` and `a.b c;` are declarations, and `a.b = c;` and
+`x[3] = 5;` are statements: `SkipDims` gives NIL at the `3`. In a
+block, `final` may also start a local class, so the resolver reads on
+past it; in a `for` statement's first part it may not, and
+`IsLocalVarDecl(TRUE)` stops there.
+
+### 15.2 Casts
+
+A `(` starts a cast or an expression in parentheses. `(int)` and
+`(int[])` are casts (`IsSimpleTypeCast`). A name in parentheses, such
+as `(a.b)`, is a cast only if the token after the `)` can start its
+operand: a name, a literal, `(`, `!`, `~` and the like, but not `+`
+or `-`, so that `(x) + 1` adds, as Java has it:
+
+<!-- file: examples/java/Java.ATG -->
+```oberon
+  (* "(" Qualident {"[" "]"} ")" followed by a token that may follow a cast *)
+  PROCEDURE GuessTypeCast(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN
+    x := SkipDims(SkipQualident(Next()));
+    IF (x = NIL) OR (x.kind # rparSym) THEN RETURN FALSE END;
+    x := scanner.Peek(); RETURN IsCastFollower(x.kind)
+  END GuessTypeCast;
+```
+
+The loop in `Expression3` takes the prefix operators and the casts.
+Its only condition is a resolver, so the resolver must be FALSE
+wherever the loop's body cannot take a token (§14.3), and
+`IsPrefixOrCast` is TRUE only at a prefix operator or at a `(` that
+starts a cast:
+
+<!-- file: examples/java/Java.ATG -->
+```
+Expression3<VAR info: INTEGER>    (. VAR pre: INTEGER; .)
+=                                 (. pre := kNone .)
+  { IF(IsPrefixOrCast())
+    ( PrefixOp<info>
+    | "(" Type ")"                (. info := kTypeCast .)
+    )                             (. IF pre = kNone THEN pre := info END .)
+  }
+  Primary<info> {Selector<info>} {PostfixOp<info>}
+                                  (. IF pre # kNone THEN info := pre END .)
+.
+```
+
+When the resolver says no, the parser takes the other way, and its
+error says what that way expected: in `badsyntax.java`, `(int 3` is
+not a cast, so `int` must start `int.class`, and `javaparse` reports
+`dot expected` at the `3`.
+
+### 15.3 Checks in attributes
+
+Each declaration collects its modifiers in a `SET`, passed down as an
+attribute. `Add` reports a repeated modifier, and `Check` those the
+declaration may not have, or more than one of `public`, `protected`
+and `private`:
+
+<!-- file: examples/java/Java.ATG -->
+```oberon
+  PROCEDURE Add(VAR m: SET; x: INTEGER);
+  BEGIN
+    IF x IN m THEN Error("repeated modifier") ELSE INCL(m, x) END
+  END Add;
+```
+
+`Error` reports at `la`, as Java.ATG does, where the frame's `SemErr`
+reports at `t`. A member's modifiers come first, and what follows says
+what they were for; a block after them is an initializer, which may
+be `static` and nothing else:
+
+<!-- file: examples/java/Java.ATG -->
+```
+ClassBodyDeclaration              (. VAR m: SET; .)
+= ";"
+|                                 (. m := {} .)
+  {Modifier<m>}
+  (                               (. Check(m, initializers); Show(la, "initializer", "", m) .)
+    Body
+  | MemberDecl<m>
+  )
+.
+```
+
+Java.ATG read a leading `static` by itself here, so `static static
+int x;` was a syntax error; here it is a repeated modifier.
+
+An expression gives its kind back in an output attribute, and
+`StatementExpression` checks that the kind is an assignment, a call,
+an increment or decrement, or a `new`:
+
+<!-- file: examples/java/Java.ATG -->
+```
+StatementExpression               (. VAR info: INTEGER; .)
+= Expression<info>                (. CheckExprStat(info) .)
+.
+```
+
+Each part of an expression that can change its kind must set it.
+Java.ATG's selectors did not, so it took `a().b;` for a call and
+`a.new B();` for a name. Here they set it:
+
+<!-- file: examples/java/Java.ATG -->
+```
+Selector<VAR info: INTEGER>       (. VAR dummy: INTEGER; .)
+= "." ( ident                     (. info := kSelect .)
+        ArgumentsOpt<info>
+      | "super" Arguments         (. info := kApply .)
+      | "new" InnerCreator        (. info := kNewClass .)
+      )
+| "[" Expression<dummy> "]"       (. info := kIndexed .)
+.
+```
+
+The cast in `Expression3` above sets `pre` too, which Java.ATG's did
+not, so `(A) m();` is not a statement. The other differences from
+Java.ATG are listed at the top of `Java.ATG`: `instanceof` may be
+followed by more operators, and Java 1.4's `assert` is there.
+
+### 15.4 Its output and its tests
+
+`Shapes.java` has the parts of Java 1.4 the resolvers tell apart, and
+declarations of each kind. It begins
+
+<!-- file: examples/java/Shapes.java -->
+```java
+public abstract class Shape implements Comparable {
+  private static int count = 0, made;
+  protected final double[] dims;
+  static { count = 0; }
+  { made++; }
+
+  public Shape(double[] d) { dims = d; count++; }
+```
+
+and `javaparse -d` prints for it
+
+<!-- file: examples/java/expected.txt -->
+```
+9:23 class Shape (public abstract)
+  10:22 field count (private static)
+  10:33 field made (private static)
+  11:28 field dims (protected final)
+  12:10 initializer (static)
+  13:3 initializer
+  15:10 constructor Shape (public)
+```
+
+`make test` checks the whole of it, and the errors in `badmods.java`
+(modifiers), `badstats.java` (expressions that are not statements)
+and `badsyntax.java`. For `badmods.java`:
+
+<!-- file: examples/java/expected-errors.txt -->
+```
+examples/java/badmods.java:1:16: (pos 15) illegal combination of modifiers: public private
+examples/java/badmods.java:2:17: (pos 44) repeated modifier
+examples/java/badmods.java:3:10: (pos 60) modifier(s) native not allowed here
+examples/java/badmods.java:4:16: (pos 91) modifier(s) abstract not allowed here
+examples/java/badmods.java:5:9: (pos 106) modifier(s) final not allowed here
+examples/java/badmods.java:9:17: (pos 146) modifier(s) private not allowed here
+status 1
+```
+
+## 16. Where next
 
 - Every part of the notation, and the options in the grammar, such as
   `$module` and `$input`: RM

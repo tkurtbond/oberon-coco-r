@@ -1,0 +1,24 @@
+status 0
+examples/java/badmods.java:1:16: (pos 15) illegal combination of modifiers: public private
+examples/java/badmods.java:2:17: (pos 44) repeated modifier
+examples/java/badmods.java:3:10: (pos 60) modifier(s) native not allowed here
+examples/java/badmods.java:4:16: (pos 91) modifier(s) abstract not allowed here
+examples/java/badmods.java:5:9: (pos 106) modifier(s) final not allowed here
+examples/java/badmods.java:9:17: (pos 146) modifier(s) private not allowed here
+status 1
+examples/java/badstats.java:3:10: (pos 43) not a statement
+examples/java/badstats.java:4:6: (pos 50) not a statement
+examples/java/badstats.java:5:8: (pos 59) not a statement
+examples/java/badstats.java:6:6: (pos 66) not a statement
+examples/java/badstats.java:7:13: (pos 80) not a statement
+examples/java/badstats.java:8:18: (pos 99) not a statement
+examples/java/badstats.java:9:19: (pos 119) not a statement
+examples/java/badstats.java:10:14: (pos 134) not a statement
+examples/java/badstats.java:11:20: (pos 155) not a statement
+status 1
+examples/java/badsyntax.java:3:18: (pos 45) dot expected
+status 1
+cannot read examples/java/nofile.java
+status 2
+usage: javaparse [-d] file ...
+status 2

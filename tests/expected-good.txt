@@ -53,6 +53,19 @@ examples/c/C.ATG:410:28: (pos 13489) warning: LL1 warning in Stat: "else" is sta
 0 errors detected
 status 0
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/java/Java.ATG checking
+examples/java/Java.ATG:418:1: (pos 13360) warning: Java deletable
+examples/java/Java.ATG:472:1: (pos 15212) warning: BracketsOpt deletable
+examples/java/Java.ATG:484:1: (pos 15462) warning: VariableDeclaratorRest deletable
+examples/java/Java.ATG:546:1: (pos 17289) warning: VariableDeclaratorsRest deletable
+examples/java/Java.ATG:682:1: (pos 21082) warning: SwitchBlockStatementGroups deletable
+examples/java/Java.ATG:676:1: (pos 20935) warning: MoreStatementExpressions deletable
+examples/java/Java.ATG:743:1: (pos 22929) warning: ArgumentsOpt deletable
+examples/java/Java.ATG:636:32: (pos 19789) warning: LL1 warning in Statement: "else" is start & successor of deletable structure
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
 examples/first/List.ATG checking +parser +scanner generated
 0 errors detected
 status 0

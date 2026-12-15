@@ -1,0 +1,835 @@
+COMPILER Java
+(* Java 1.4: Coco/R's Java/Java.ATG, ported (PLAN.md E13). Its resolvers
+   only peek at the tokens ahead: none asks what a name stands for, so
+   the parser keeps no table of names. Its actions check the modifiers
+   of each declaration, and that an expression used as a statement is
+   an assignment, a call, an increment or decrement, or an instance
+   creation, as the Java Language Specification asks.
+
+   What differs from Java.ATG:
+   - the start symbol is Java, where Java.ATG's was CompilationUnit, so
+     that the modules are JavaS and JavaP;
+   - semantic errors are reported at la, as Java.ATG's are, by Error
+     rather than SemErr, which reports them at t;
+   - an expression's kind is an INTEGER, the modifiers a SET, and the
+     token sets of the resolvers CASE statements;
+   - after "instanceof" Type, more operators may follow, as in
+     "o instanceof A && c", which Java.ATG took for the end of the
+     expression;
+   - a cast, a selection ".x", an index "[i]" and ".new" set the
+     expression's kind, so that "(A) m();", "a().b;", "new A().x;" and
+     "m()[0];" are not statements and "a.new B();" is one; the message
+     no longer gives the kind's number;
+   - the "assert" statement, which Java 1.4 added;
+   - a member's modifiers are one list, where Java.ATG read a leading
+     "static" by itself, so that "static static int x;" is a repeated
+     modifier, not a syntax error, and "final { }" an initializer with
+     a modifier it may not have;
+   - with -d, the parser prints each declaration (the field showDecls).
+   Not changed: an interface's methods are checked against the
+   modifiers an interface may have, so that "private void f();" in an
+   interface is not reported. *)
+IMPORT Out;
+
+  CONST
+    (* the modifiers: the elements of a declaration's set *)
+    mPublic = 0; mPrivate = 1; mProtected = 2; mStatic = 3; mFinal = 4;
+    mSynchronized = 5; mVolatile = 6; mTransient = 7; mNative = 8;
+    mAbstract = 9; mStrictfp = 10;
+    (* the modifiers each kind of declaration may have *)
+    access = {mPublic, mProtected, mPrivate};
+    classes = access + {mAbstract, mStatic, mFinal, mStrictfp};
+    fields = access + {mStatic, mFinal, mTransient, mVolatile};
+    methods = access + {mAbstract, mStatic, mFinal, mSynchronized, mNative,
+      mStrictfp};
+    constructors = access;
+    interfaces = access + {mAbstract, mStatic, mStrictfp};
+    constants = {mPublic, mStatic, mFinal};
+    initializers = {mStatic};
+
+    (* the kinds of an expression *)
+    kNone = 0; kCondExpr = 1; kApply = 2; kNewClass = 3; kNewArray = 4;
+    kParens = 5; kAssign = 6; kTypeCast = 7; kTypeTest = 8; kSelect = 9;
+    kIdent = 10; kLiteral = 11; kPos = 12; kNeg = 13; kNot = 14; kCompl = 15;
+    kPreInc = 16; kPreDec = 17; kPostInc = 18; kPostDec = 19; kBinary = 20;
+    kIndexed = 21;
+
+  VAR
+    depth: INTEGER;  (* how deep the declarations are nested *)
+
+  (* a semantic error at la, as Java.ATG reports them *)
+  PROCEDURE Error(msg: ARRAY OF CHAR);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SemErr(la.line, la.col, la.pos, msg) END;
+    errDist := 0
+  END Error;
+
+  (* ---------- modifiers ---------- *)
+
+  PROCEDURE Length(VAR s: ARRAY OF CHAR): INTEGER;
+    VAR j: INTEGER;
+  BEGIN j := 0; WHILE s[j] # 0X DO INC(j) END; RETURN j
+  END Length;
+
+  (* copy x to s at j, as much of it as fits *)
+  PROCEDURE Concat(x: ARRAY OF CHAR; VAR s: ARRAY OF CHAR; VAR j: INTEGER);
+    VAR i: INTEGER;
+  BEGIN
+    i := 0;
+    WHILE (x[i] # 0X) & (j < LEN(s) - 1) DO s[j] := x[i]; INC(i); INC(j) END
+  END Concat;
+
+  (* append x to s *)
+  PROCEDURE Append(VAR s: ARRAY OF CHAR; x: ARRAY OF CHAR);
+    VAR j: INTEGER;
+  BEGIN j := Length(s); Concat(x, s, j); s[j] := 0X
+  END Append;
+
+  (* append the names of the modifiers in m to s, each followed by " " *)
+  PROCEDURE AppendModifiers(m: SET; VAR s: ARRAY OF CHAR);
+    VAR i, j: INTEGER; name: ARRAY 16 OF CHAR;
+  BEGIN
+    j := Length(s);
+    FOR i := mPublic TO mStrictfp DO
+      IF i IN m THEN
+        CASE i OF
+          mPublic: name := "public"
+        | mPrivate: name := "private"
+        | mProtected: name := "protected"
+        | mStatic: name := "static"
+        | mFinal: name := "final"
+        | mSynchronized: name := "synchronized"
+        | mVolatile: name := "volatile"
+        | mTransient: name := "transient"
+        | mNative: name := "native"
+        | mAbstract: name := "abstract"
+        | mStrictfp: name := "strictfp"
+        END;
+        Concat(name, s, j); Concat(" ", s, j)
+      END
+    END;
+    s[j] := 0X
+  END AppendModifiers;
+
+  PROCEDURE Add(VAR m: SET; x: INTEGER);
+  BEGIN
+    IF x IN m THEN Error("repeated modifier") ELSE INCL(m, x) END
+  END Add;
+
+  (* the modifiers m are allowed, and give at most one access *)
+  PROCEDURE Check(m, allowed: SET);
+    VAR msg: ARRAY 128 OF CHAR; a: SET;
+  BEGIN
+    IF m - allowed # {} THEN
+      msg := "modifier(s) "; AppendModifiers(m - allowed, msg);
+      Append(msg, "not allowed here"); Error(msg)
+    ELSE
+      a := m * access;
+      IF (a # {}) & (a # {mPublic}) & (a # {mProtected}) & (a # {mPrivate}) THEN
+        msg := "illegal combination of modifiers: "; AppendModifiers(a, msg);
+        msg[Length(msg) - 1] := 0X; Error(msg)
+      END
+    END
+  END Check;
+
+  (* with -d, print a declaration: where, what, its name and modifiers *)
+  PROCEDURE Show(x: JavaS.Token; what, name: ARRAY OF CHAR; m: SET);
+    VAR i: INTEGER; mods: ARRAY 128 OF CHAR;
+  BEGIN
+    IF p.showDecls THEN
+      FOR i := 1 TO depth DO Out.String("  ") END;
+      Out.Int(x.line, 0); Out.Char(":"); Out.Int(x.col, 0); Out.Char(" ");
+      Out.String(what);
+      IF name # "" THEN Out.Char(" "); Out.String(name) END;
+      mods := ""; AppendModifiers(m, mods);
+      IF mods # "" THEN mods[Length(mods) - 1] := 0X; Out.String(" ("); Out.String(mods); Out.Char(")") END;
+      Out.Ln
+    END
+  END Show;
+
+  (* ---------- expressions ---------- *)
+
+  (* an expression of kind k may be a statement *)
+  PROCEDURE CheckExprStat(k: INTEGER);
+  BEGIN
+    IF (k # kApply) & (k # kNewClass) & (k # kAssign) & (k # kPreInc) & (k # kPreDec)
+        & (k # kPostInc) & (k # kPostDec) THEN
+      Error("not a statement")
+    END
+  END CheckExprStat;
+
+  (* ---------- the resolvers' token sets ---------- *)
+
+  PROCEDURE IsTypeKW(kind: INTEGER): BOOLEAN;
+  BEGIN
+    CASE kind OF
+      byteSym, shortSym, charSym, intSym, longSym, floatSym, doubleSym,
+      booleanSym: RETURN TRUE
+    ELSE RETURN FALSE
+    END
+  END IsTypeKW;
+
+  (* a token that may follow a cast "(" Qualident ")" *)
+  PROCEDURE IsCastFollower(kind: INTEGER): BOOLEAN;
+  BEGIN
+    CASE kind OF
+      identSym, newSym, superSym, thisSym, voidSym, intLitSym, floatLitSym,
+      charLitSym, stringLitSym, trueSym, falseSym, nullSym, lparSym, notSym,
+      tildeSym: RETURN TRUE
+    ELSE RETURN IsTypeKW(kind)
+    END
+  END IsCastFollower;
+
+  PROCEDURE IsPrefix(kind: INTEGER): BOOLEAN;
+  BEGIN
+    CASE kind OF
+      incSym, decSym, notSym, tildeSym, plusSym, minusSym: RETURN TRUE
+    ELSE RETURN FALSE
+    END
+  END IsPrefix;
+
+  (* ---------- peeking ---------- *)
+
+  (* from x, the last token peeked: skip {"[" "]"}; return the token
+     after, or NIL if a "[" is not followed by "]" *)
+  PROCEDURE SkipDims(x: JavaS.Token): JavaS.Token;
+  BEGIN
+    WHILE (x # NIL) & (x.kind = lbrackSym) DO
+      x := scanner.Peek();
+      IF x.kind = rbrackSym THEN x := scanner.Peek() ELSE x := NIL END
+    END;
+    RETURN x
+  END SkipDims;
+
+  (* from x, the last token peeked: skip ident {"." ident}; return the
+     token after, or NIL if there is no such qualident *)
+  PROCEDURE SkipQualident(x: JavaS.Token): JavaS.Token;
+  BEGIN
+    IF x.kind # identSym THEN RETURN NIL END;
+    x := scanner.Peek();
+    WHILE x.kind = dotSym DO
+      x := scanner.Peek();
+      IF x.kind # identSym THEN RETURN NIL END;
+      x := scanner.Peek()
+    END;
+    RETURN x
+  END SkipQualident;
+
+  (* the token after la *)
+  PROCEDURE Next(): JavaS.Token;
+  BEGIN scanner.ResetPeek; RETURN scanner.Peek()
+  END Next;
+
+  (* ---------- the resolvers ---------- *)
+
+  (* "," not followed by "}" *)
+  PROCEDURE CommaAndNoRBrace(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN x := Next(); RETURN (la.kind = commaSym) & (x.kind # rbraceSym)
+  END CommaAndNoRBrace;
+
+  (* "." ident *)
+  PROCEDURE DotAndIdent(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN x := Next(); RETURN (la.kind = dotSym) & (x.kind = identSym)
+  END DotAndIdent;
+
+  (* ident "(" *)
+  PROCEDURE IdentAndLPar(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN x := Next(); RETURN (la.kind = identSym) & (x.kind = lparSym)
+  END IdentAndLPar;
+
+  (* ident ":" *)
+  PROCEDURE IsLabel(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN x := Next(); RETURN (la.kind = identSym) & (x.kind = colonSym)
+  END IsLabel;
+
+  (* "[" not followed by "]" *)
+  PROCEDURE NonEmptyBracket(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN x := Next(); RETURN (la.kind = lbrackSym) & (x.kind # rbrackSym)
+  END NonEmptyBracket;
+
+  (* "[" "]" *)
+  PROCEDURE EmptyBracket(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN x := Next(); RETURN (la.kind = lbrackSym) & (x.kind = rbrackSym)
+  END EmptyBracket;
+
+  (* ["final"] Type ident: a local variable's declaration; with
+     finalIsSuccess, "final" is enough *)
+  PROCEDURE IsLocalVarDecl(finalIsSuccess: BOOLEAN): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN
+    scanner.ResetPeek; x := la;
+    IF la.kind = finalSym THEN
+      IF finalIsSuccess THEN RETURN TRUE END;
+      x := scanner.Peek()
+    END;
+    IF IsTypeKW(x.kind) THEN x := scanner.Peek() ELSE x := SkipQualident(x) END;
+    x := SkipDims(x);
+    RETURN (x # NIL) & (x.kind = identSym)
+  END IsLocalVarDecl;
+
+  (* "(" BasicType {"[" "]"} ")" *)
+  PROCEDURE IsSimpleTypeCast(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN
+    x := Next();
+    IF ~IsTypeKW(x.kind) THEN RETURN FALSE END;
+    x := SkipDims(scanner.Peek());
+    RETURN (x # NIL) & (x.kind = rparSym)
+  END IsSimpleTypeCast;
+
+  (* "(" Qualident {"[" "]"} ")" followed by a token that may follow a cast *)
+  PROCEDURE GuessTypeCast(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN
+    x := SkipDims(SkipQualident(Next()));
+    IF (x = NIL) OR (x.kind # rparSym) THEN RETURN FALSE END;
+    x := scanner.Peek(); RETURN IsCastFollower(x.kind)
+  END GuessTypeCast;
+
+  PROCEDURE IsTypeCast(): BOOLEAN;
+  BEGIN
+    RETURN (la.kind = lparSym) & (IsSimpleTypeCast() OR GuessTypeCast())
+  END IsTypeCast;
+
+  (* a prefix operator or a cast *)
+  PROCEDURE IsPrefixOrCast(): BOOLEAN;
+  BEGIN RETURN IsPrefix(la.kind) OR IsTypeCast()
+  END IsPrefixOrCast;
+
+  (* "." ("super" "." | "class" | "this") | "(" | "[" "]" *)
+  PROCEDURE IsIdentSuffix(): BOOLEAN;
+    VAR x: JavaS.Token;
+  BEGIN
+    IF la.kind = dotSym THEN
+      x := Next();
+      IF x.kind = superSym THEN x := scanner.Peek(); RETURN x.kind = dotSym END;
+      RETURN (x.kind = classSym) OR (x.kind = thisSym)
+    END;
+    RETURN (la.kind = lparSym) OR EmptyBracket()
+  END IsIdentSuffix;
+
+FIELDS
+  showDecls*: BOOLEAN;  (* print the declarations, as they are parsed *)
+
+CHARACTERS
+  tab          = '\t'.
+  lf           = '\n'.
+  cr           = '\r'.
+  zero         = '0'.
+  zeroToThree  = zero + "123".
+  octalDigit   = zero + "1234567".
+  nonZeroDigit = "123456789".
+  digit        = '0' + nonZeroDigit.
+  hexDigit     = digit + "ABCDEFabcdef".
+  letter       = 'A'..'Z' + 'a'..'z' + '_' + '$'.
+  char         = ANY - "'" - '\\' - cr - lf.
+  stringChar   = ANY - '"' - '\\' - cr - lf.
+
+TOKENS
+  ident = letter {letter | digit}.
+  intLit =
+    ( zero | nonZeroDigit {digit}
+    | ("0x" | "0X") hexDigit {hexDigit}
+    | '0' octalDigit {octalDigit}
+    ) ["l" | "L"].
+  floatLit =
+    "." digit {digit}
+    [("e" | "E") ["+" | "-"] digit {digit}]
+    ["F" | "f" | "D" | "d"]
+  | digit {digit}
+    ( "." {digit}
+      [("e" | "E") ["+" | "-"] digit {digit}]
+      ["F" | "f" | "D" | "d"]
+    | ("e" | "E") ["+" | "-"] digit {digit}
+      ["F" | "f" | "D" | "d"]
+    | "F" | "f" | "D" | "d"
+    ).
+  charLit =
+    "'" ( char
+        | "\\" ( "b" | "t" | "n" | "f" | "r" | '"' | "'" | "\\"
+               | "u" {"u"} hexDigit hexDigit hexDigit hexDigit
+               | zeroToThree [octalDigit] [octalDigit]
+               | octalDigit [octalDigit]
+               )
+        )
+    "'".
+  stringLit =
+    '"' { stringChar
+        | "\\" ( "b" | "t" | "n" | "f" | "r" | '"' | "'" | "\\"
+               | "u" {"u"} hexDigit hexDigit hexDigit hexDigit
+               | zeroToThree [octalDigit] [octalDigit]
+               | octalDigit [octalDigit]
+               )
+        }
+    '"'.
+
+  (* keywords named for the resolvers *)
+  boolean = "boolean".
+  byte    = "byte".
+  char    = "char".
+  class   = "class".
+  double  = "double".
+  false   = "false".
+  final   = "final".
+  float   = "float".
+  int     = "int".
+  long    = "long".
+  new     = "new".
+  null    = "null".
+  short   = "short".
+  static  = "static".
+  super   = "super".
+  this    = "this".
+  true    = "true".
+  void    = "void".
+
+  (* operators and punctuation named for the resolvers *)
+  colon   = ":".
+  comma   = ",".
+  dec     = "--".
+  dot     = ".".
+  inc     = "++".
+  lbrace  = "{".
+  lbrack  = "[".
+  lpar    = "(".
+  minus   = "-".
+  not     = "!".
+  plus    = "+".
+  rbrace  = "}".
+  rbrack  = "]".
+  rpar    = ")".
+  tilde   = "~".
+
+COMMENTS FROM "/*" TO "*/"
+COMMENTS FROM "//" TO lf
+
+IGNORE lf + cr + tab
+
+PRODUCTIONS
+
+(*---------- Compilation units ----------*)
+
+Java
+=                                 (. depth := 0 .)
+  ["package" Qualident ";"]
+  {ImportDeclaration}
+  {TypeDeclaration}               (. IF la.kind # EOFSym THEN Error("'class' or 'interface' expected") END .)
+.
+
+Qualident = ident {"." ident}.
+
+ImportDeclaration = "import" ident QualifiedImport ";".
+
+QualifiedImport = "." (ident [QualifiedImport] | "*").
+
+TypeDeclaration = ClassOrInterfaceDeclaration | ";".
+
+ClassOrInterfaceDeclaration       (. VAR m: SET; .)
+=                                 (. m := {} .)
+  {ClassModifier<m>}
+  ( ClassDeclaration<m>
+  | InterfaceDeclaration<m>
+  )
+.
+
+ClassModifier<VAR m: SET>
+= "public"                        (. Add(m, mPublic) .)
+| "protected"                     (. Add(m, mProtected) .)
+| "private"                       (. Add(m, mPrivate) .)
+| "abstract"                      (. Add(m, mAbstract) .)
+| "static"                        (. Add(m, mStatic) .)
+| "final"                         (. Add(m, mFinal) .)
+| "strictfp"                      (. Add(m, mStrictfp) .)
+.
+
+Modifier<VAR m: SET>
+= "static"                        (. Add(m, mStatic) .)
+| "public"                        (. Add(m, mPublic) .)
+| "protected"                     (. Add(m, mProtected) .)
+| "private"                       (. Add(m, mPrivate) .)
+| "abstract"                      (. Add(m, mAbstract) .)
+| "final"                         (. Add(m, mFinal) .)
+| "native"                        (. Add(m, mNative) .)
+| "synchronized"                  (. Add(m, mSynchronized) .)
+| "transient"                     (. Add(m, mTransient) .)
+| "volatile"                      (. Add(m, mVolatile) .)
+| "strictfp"                      (. Add(m, mStrictfp) .)
+.
+
+(*---------- Types ----------*)
+
+Type = (Qualident | BasicType) BracketsOpt.
+
+BasicType
+= "byte" | "short" | "char" | "int" | "long" | "float" | "double" | "boolean".
+
+BracketsOpt = {"[" "]"}.
+
+TypeList = Type {"," Type}.
+
+FormalParameter = ["final"] Type VariableDeclaratorId.
+
+QualidentList = Qualident {"," Qualident}.
+
+VariableDeclarator = ident VariableDeclaratorRest.
+
+VariableDeclaratorId = ident BracketsOpt.
+
+VariableDeclaratorRest = BracketsOpt ["=" VariableInitializer].
+
+VariableInitializer               (. VAR dummy: INTEGER; .)
+= ArrayInitializer
+| Expression<dummy>
+.
+
+(*---------- Classes ----------*)
+
+ClassDeclaration<m: SET>
+=                                 (. Check(m, classes) .)
+  "class" ident                   (. Show(t, "class", t.val^, m) .)
+  ["extends" Type] ["implements" TypeList] ClassBody
+.
+
+ClassBody
+= "{"                             (. INC(depth) .)
+  {ClassBodyDeclaration}
+  "}"                             (. DEC(depth) .)
+.
+
+ClassBodyDeclaration              (. VAR m: SET; .)
+= ";"
+|                                 (. m := {} .)
+  {Modifier<m>}
+  (                               (. Check(m, initializers); Show(la, "initializer", "", m) .)
+    Body
+  | MemberDecl<m>
+  )
+.
+
+(* a method's, constructor's or initializer's body *)
+Body
+=                                 (. INC(depth) .)
+  Block                           (. DEC(depth) .)
+.
+
+MemberDecl<m: SET>
+= IF(IdentAndLPar())
+  ident                           (. Show(t, "constructor", t.val^, m) .)
+  ConstructorDeclaratorRest<m>
+| MethodOrFieldDecl<m>
+|                                 (. Check(m, methods) .)
+  "void" ident                    (. Show(t, "method", t.val^, m) .)
+  VoidMethodDeclaratorRest
+| ClassDeclaration<m>
+| InterfaceDeclaration<m>
+.
+
+MethodOrFieldDecl<m: SET>         (. VAR name: JavaS.Token; .)
+= Type ident                      (. name := t .)
+  MethodOrFieldRest<m, name>
+.
+
+MethodOrFieldRest<m: SET; name: JavaS.Token>
+=                                 (. Check(m, fields); Show(name, "field", name.val^, m) .)
+  VariableDeclaratorsRest<m> ";"
+|                                 (. Check(m, methods); Show(name, "method", name.val^, m) .)
+  MethodDeclaratorRest
+.
+
+(* the rest of a field's declarators: each is shown *)
+VariableDeclaratorsRest<m: SET>
+= VariableDeclaratorRest
+  { "," ident                     (. Show(t, "field", t.val^, m) .)
+    VariableDeclaratorRest
+  }
+.
+
+ArrayInitializer
+= "{" [ VariableInitializer
+        {IF(CommaAndNoRBrace()) "," VariableInitializer}
+      ] [","]
+  "}"
+.
+
+MethodDeclaratorRest
+= FormalParameters BracketsOpt ["throws" QualidentList]
+  (Body | ";")
+.
+
+VoidMethodDeclaratorRest
+= FormalParameters ["throws" QualidentList] (Body | ";").
+
+ConstructorDeclaratorRest<m: SET>
+=                                 (. Check(m, constructors) .)
+  FormalParameters ["throws" QualidentList] Body
+.
+
+FormalParameters = "(" [FormalParameter {"," FormalParameter}] ")".
+
+(*---------- Interfaces ----------*)
+
+InterfaceDeclaration<m: SET>
+=                                 (. Check(m, interfaces) .)
+  "interface" ident               (. Show(t, "interface", t.val^, m) .)
+  ["extends" TypeList] InterfaceBody
+.
+
+InterfaceBody
+= "{"                             (. INC(depth) .)
+  {InterfaceBodyDeclaration}
+  "}"                             (. DEC(depth) .)
+.
+
+InterfaceBodyDeclaration          (. VAR m: SET; .)
+=                                 (. m := {} .)
+( ";"
+| {Modifier<m>} InterfaceMemberDecl<m>
+)
+.
+
+InterfaceMemberDecl<m: SET>
+= InterfaceMethodOrFieldDecl<m>
+|                                 (. Check(m, interfaces) .)
+  "void" ident                    (. Show(t, "method", t.val^, m) .)
+  VoidInterfaceMethodDeclaratorRest
+| ClassDeclaration<m>
+| InterfaceDeclaration<m>
+.
+
+InterfaceMethodOrFieldDecl<m: SET> (. VAR name: JavaS.Token; .)
+= Type ident                      (. name := t .)
+  InterfaceMethodOrFieldRest<m, name>
+.
+
+InterfaceMethodOrFieldRest<m: SET; name: JavaS.Token>
+=                                 (. Check(m, constants); Show(name, "field", name.val^, m) .)
+  ConstantDeclaratorsRest<m> ";"
+|                                 (. Check(m, interfaces); Show(name, "method", name.val^, m) .)
+  InterfaceMethodDeclaratorRest
+.
+
+ConstantDeclaratorsRest<m: SET>
+= ConstantDeclaratorRest
+  { "," ident                     (. Show(t, "field", t.val^, m) .)
+    ConstantDeclaratorRest
+  }
+.
+
+ConstantDeclaratorRest = BracketsOpt "=" VariableInitializer.
+
+InterfaceMethodDeclaratorRest
+= FormalParameters BracketsOpt ["throws" QualidentList] ";".
+
+VoidInterfaceMethodDeclaratorRest
+= FormalParameters ["throws" QualidentList] ";".
+
+(*---------- Statements ----------*)
+
+Statement                         (. VAR dummy: INTEGER; .)
+= Block
+| "if" ParExpression Statement ["else" Statement]
+| "for" "(" [ForInit] ";" [Expression<dummy>] ";" [ForUpdate] ")" Statement
+| "while" ParExpression Statement
+| "do" Statement "while" ParExpression ";"
+| "try" Block (Catches ["finally" Block] | "finally" Block)
+| "switch" ParExpression "{" SwitchBlockStatementGroups "}"
+| "synchronized" ParExpression Block
+| "return" [Expression<dummy>] ";"
+| "throw" Expression<dummy> ";"
+| "break" [ident] ";"
+| "continue" [ident] ";"
+| "assert" Expression<dummy> [":" Expression<dummy>] ";"
+| ";"
+| IF(IsLabel()) ident ":" Statement
+| StatementExpression ";"
+.
+
+Block = "{" {BlockStatement} "}".
+
+BlockStatement
+= IF(IsLocalVarDecl(FALSE)) LocalVariableDeclaration ";"
+| ClassOrInterfaceDeclaration
+| Statement
+.
+
+LocalVariableDeclaration = ["final"] Type VariableDeclarators.
+
+VariableDeclarators = VariableDeclarator {"," VariableDeclarator}.
+
+ForInit
+= IF(IsLocalVarDecl(TRUE)) LocalVariableDeclaration
+| StatementExpression MoreStatementExpressions
+.
+
+ForUpdate = StatementExpression MoreStatementExpressions.
+
+StatementExpression               (. VAR info: INTEGER; .)
+= Expression<info>                (. CheckExprStat(info) .)
+.
+
+MoreStatementExpressions = {"," StatementExpression}.
+
+Catches = CatchClause {CatchClause}.
+
+CatchClause = "catch" "(" FormalParameter ")" Block.
+
+SwitchBlockStatementGroups = {SwitchBlockStatementGroup}.
+
+SwitchBlockStatementGroup = SwitchLabel {BlockStatement}.
+
+SwitchLabel                       (. VAR dummy: INTEGER; .)
+= "case" Expression<dummy> ":"
+| "default" ":"
+.
+
+(*---------- Expressions ----------*)
+
+Expression<VAR info: INTEGER>     (. VAR dummy: INTEGER; .)
+= Expression1<info>
+  {                               (. info := kAssign .)
+    AssignmentOperator Expression1<dummy>
+  }
+.
+
+Expression1<VAR info: INTEGER>
+= Expression2<info>
+  [                               (. info := kCondExpr .)
+    ConditionalExpr
+  ]
+.
+
+ConditionalExpr                   (. VAR dummy: INTEGER; .)
+= "?" Expression<dummy> ":" Expression1<dummy>
+.
+
+Expression2<VAR info: INTEGER>    (. VAR dummy: INTEGER; .)
+= Expression3<info>
+  { Infixop Expression3<dummy>    (. info := kBinary .)
+  | "instanceof" Type             (. info := kTypeTest .)
+  }
+.
+
+Expression3<VAR info: INTEGER>    (. VAR pre: INTEGER; .)
+=                                 (. pre := kNone .)
+  { IF(IsPrefixOrCast())
+    ( PrefixOp<info>
+    | "(" Type ")"                (. info := kTypeCast .)
+    )                             (. IF pre = kNone THEN pre := info END .)
+  }
+  Primary<info> {Selector<info>} {PostfixOp<info>}
+                                  (. IF pre # kNone THEN info := pre END .)
+.
+
+Primary<VAR info: INTEGER>
+= "(" Expression<info> ")"        (. info := kParens .)
+| "this"                          (. info := kIdent .)
+  ArgumentsOpt<info>
+| "super" SuperSuffix<info>
+| Literal                         (. info := kLiteral .)
+| "new" Creator<info>
+| ident {IF(DotAndIdent()) "." ident}
+                                  (. info := kIdent .)
+  [IF(IsIdentSuffix()) IdentifierSuffix<info>]
+| BasicType BracketsOpt "." "class" (. info := kSelect .)
+| "void" "." "class"              (. info := kSelect .)
+.
+
+ArgumentsOpt<VAR info: INTEGER>
+= [                               (. info := kApply .)
+    Arguments
+  ]
+.
+
+Arguments                         (. VAR dummy: INTEGER; .)
+= "(" [Expression<dummy> {"," Expression<dummy>}] ")"
+.
+
+SuperSuffix<VAR info: INTEGER>
+= Arguments                       (. info := kApply .)
+| "." ident                       (. info := kIdent .)
+  ArgumentsOpt<info>
+.
+
+Literal
+= intLit | floatLit | charLit | stringLit | "true" | "false" | "null".
+
+Creator<VAR info: INTEGER>
+= BasicType ArrayCreatorRest      (. info := kNewArray .)
+| Qualident
+  ( ArrayCreatorRest              (. info := kNewArray .)
+  | ClassCreatorRest              (. info := kNewClass .)
+  )
+.
+
+ArrayCreatorRest                  (. VAR dummy: INTEGER; .)
+= "["
+  ( "]" BracketsOpt ArrayInitializer
+  | Expression<dummy> "]"
+    {IF(NonEmptyBracket()) "[" Expression<dummy> "]"}
+    {IF(EmptyBracket()) "[" "]"}
+  )
+.
+
+ClassCreatorRest
+= Arguments
+  [                               (. Show(la, "anonymous class", "", {}) .)
+    ClassBody
+  ]
+.
+
+IdentifierSuffix<VAR info: INTEGER>
+= "[" "]" BracketsOpt "." "class" (. info := kSelect .)
+| Arguments                       (. info := kApply .)
+| "." ( "class"                   (. info := kSelect .)
+      | "this"                    (. info := kIdent .)
+      | "super" "." ident         (. info := kIdent .)
+        ArgumentsOpt<info>
+      )
+.
+
+Selector<VAR info: INTEGER>       (. VAR dummy: INTEGER; .)
+= "." ( ident                     (. info := kSelect .)
+        ArgumentsOpt<info>
+      | "super" Arguments         (. info := kApply .)
+      | "new" InnerCreator        (. info := kNewClass .)
+      )
+| "[" Expression<dummy> "]"       (. info := kIndexed .)
+.
+
+InnerCreator = ident ClassCreatorRest.
+
+ParExpression                     (. VAR dummy: INTEGER; .)
+= "(" Expression<dummy> ")"
+.
+
+AssignmentOperator
+= "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|=" | "^=" | "%="
+| "<<=" | ">>=" | ">>>="
+.
+
+Infixop
+= "||" | "&&" | "|" | "^" | "&" | "==" | "!=" | "<" | ">" | "<=" | ">="
+| "<<" | ">>" | ">>>" | "+" | "-" | "*" | "/" | "%"
+.
+
+PrefixOp<VAR info: INTEGER>
+= "++"                            (. info := kPreInc .)
+| "--"                            (. info := kPreDec .)
+| "!"                             (. info := kNot .)
+| "~"                             (. info := kCompl .)
+| "+"                             (. info := kPos .)
+| "-"                             (. info := kNeg .)
+.
+
+PostfixOp<VAR info: INTEGER>
+= "++"                            (. info := kPostInc .)
+| "--"                            (. info := kPostDec .)
+.
+
+END Java.

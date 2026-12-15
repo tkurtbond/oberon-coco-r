@@ -1,0 +1,26 @@
+9:23 class Shape (public abstract)
+  10:22 field count (private static)
+  10:33 field made (private static)
+  11:28 field dims (protected final)
+  12:10 initializer (static)
+  13:3 initializer
+  15:10 constructor Shape (public)
+  17:26 method area (public abstract)
+  19:14 method compareTo (public)
+  24:11 field grid
+  25:9 field list
+  26:12 field names
+  28:21 method statements (synchronized)
+  53:8 method expressions
+    61:33 anonymous class
+      62:19 method run (public)
+    72:11 class Local
+      73:21 field n (transient)
+  77:13 interface Visitor
+    78:9 field MAX
+    79:10 method visit
+    80:13 method all
+  83:16 class Square (static)
+    84:5 constructor Square
+    85:19 method area (public)
+    86:11 class Side

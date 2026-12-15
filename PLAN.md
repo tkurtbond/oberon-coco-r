@@ -1814,6 +1814,49 @@ older frame pococo reports "incomplete or corrupt frame file ...:
 -->open not found" and writes nothing. `CocoS.Mod` was generated
 again from the new frame.
 
+### Enhancement E13: A Java grammar
+
+Done. Coco/R's `Java/Java.ATG` (Java 1.4), ported as `examples/java`,
+after the C grammar (E10): its 11 resolvers only peek at the tokens
+ahead, with no table of names, and its actions check modifiers and
+expression statements. Chosen over the C# grammars: `CSharp.ATG` has
+34 resolvers and handles `#if` and `#define` itself, and `CSharp2.ATG`
+and `CSharp3.atg` need patched frames. Decided (2026-12-15):
+
+- **The defects in Java.ATG are fixed**, and listed at the top of
+  `Java.ATG`, found by building it with Coco/R for Java and running it
+  on small programs:
+  - after `instanceof` Type no operator could follow, so `o instanceof
+    A && c` was a syntax error;
+  - a cast, a selector (`.x`, `.super(...)`, `.new`) and an index did
+    not set the expression's kind, so `(A) m();`, `a().b;`, `new
+    A().x;` and `m()[0];` were taken for statements and `a.new B();`
+    was not; "not a statement" no longer gives the kind's number.
+- **`assert` is added**, and a member's modifiers are one list
+  (`{Modifier} (Block | MemberDecl)`, no LL(1) conflict), where
+  Java.ATG read a leading `static` by itself: `static static int x;`
+  is a repeated modifier, not a syntax error, and `final { }` an
+  initializer with a modifier it may not have.
+- **`javaparse [-d] file ...`**: with `-d`, each class, interface,
+  field, method, constructor, initializer and anonymous class, with
+  its modifiers, indented by class and body nesting. Errors to
+  standard error; status 1 for errors, 2 for a file that cannot be
+  read or a bad command line.
+- **Its tests**: `-d` on `Shapes.java`, and the errors of
+  `badmods.java`, `badstats.java` and `badsyntax.java`. Java.ATG with
+  the same fixes, built with Coco/R for Java, gave the same messages
+  (1,898 of them, quotes aside) as `javaparse` for each of 1,210
+  inputs, `Shapes.java`'s first version and `badmods.java`'s each with
+  one token deleted or doubled.
+- **Documentation**: User Manual chapter 15, "Resolvers that only
+  peek: Java"; "Where next" became chapter 16.
+
+The start symbol is `Java`, not `CompilationUnit`, so the modules are
+`JavaS` and `JavaP`. Semantic errors are reported at `la`, as
+Java.ATG's are. Not changed: an interface's methods are checked
+against the modifiers an interface may have, as in Java.ATG, so
+`private void f();` in an interface is not reported.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path

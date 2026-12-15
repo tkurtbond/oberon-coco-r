@@ -100,6 +100,13 @@ traces and the exit status. Errors and warnings are reported as
   table of the names in scope, entering those `typedef` declares; with
   `-d` it prints them. C.atg's resolvers that made its parser loop for
   ever are fixed.
+- `examples/java/`: Coco/R's Java 1.4 grammar (E13), `javaparse [-d]
+  file ...`: its resolvers peek at the tokens ahead to tell
+  declarations from statements and casts from expressions, and its
+  actions check each declaration's modifiers and that an expression
+  used as a statement does something; with `-d` it prints the
+  declarations. Java.ATG's defects in those checks are fixed, and
+  `assert` added.
 - `examples/oberon2/`: a parser for poc's Oberon-2 (E7), `oberon2
   [-strict] file ...`; with `-strict` it reports each of poc's
   extensions with `poc -strict`'s message. `make test` also has it
