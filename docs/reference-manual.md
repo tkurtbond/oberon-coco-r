@@ -556,7 +556,10 @@ step with the input. pococo's parsers do this as C#'s do:
   if the next token cannot come there, reports an error and skips
   tokens until one that can come there or after it, or `EOF`. Put
   them where the language has tokens that are seldom missing and
-  easily found again: before a statement, a declaration.
+  easily found again: between statements, or declarations. In an
+  iteration, put it at the end of the body, `{ Stat SYNC }`: at the
+  start, `{ SYNC Stat }`, it never skips, as the parser enters the
+  body only at a token that can start it.
 - **`WEAK`** before a token marks it as one that is often missing or
   wrong, such as a separator: `WEAK ";"`. If it is not there, the
   parser reports it and skips tokens until one that can follow it; in

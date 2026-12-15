@@ -655,7 +655,7 @@ This grammar has assignments, `x = e;`, and `print e;`, and ends with
 ```
 PRODUCTIONS
   Prog =                       (. n := 0 .)
-    { SYNC Stat } "end".
+    { Stat SYNC } "end".
   Stat                         (. VAR i: INTEGER; v: LONGINT; .)
   = ident                      (. i := Find(t.val^) .)
     "=" Expr <v> WEAK ";"      (. IF i < n THEN values[i] := v END .)
@@ -692,18 +692,28 @@ examples/recovery/bad.txt:6:3: (pos 54) '=' expected
   goes on with `b`, which can start a statement: the assignment is
   done, and `print a + b` prints 13.
 - `c = = 3;` has no expression after the first `=`. The parser reports
-  `invalid Term`, and at the `SYNC` before the next statement skips
-  to `print`, so `print b - 2` prints 5.
+  `invalid Term`. The `;` is weak and `=` is not it, so the parser
+  skips `= 3 ;` to `print`, a token that can follow the `;`, and
+  `print b - 2` prints 5. The second message, `';' expected`, is not
+  given, as it comes too soon after the first.
 - In `x y z;` the `=` is missing; the parser gets back in step at
-  `print a`.
+  `print a` in the same way.
 
-Without `SYNC` and `WEAK` the same program gives only the first two
-errors and prints only 13: after `invalid Term` the parser does not
-get back in step, and the statements after it do not run.
+The `SYNC` at the end of the loop's body skips, after a statement, to
+a token that can start another statement or follow the loop: `ident`,
+`print`, `end` or the end of the file. Here the `WEAK`s leave it
+nothing to skip, but either is enough for this program: with plain
+`";"`, the `SYNC` skips `= 3 ;` and `z ;`. Without either, the same
+program gives only the first two errors and prints only 13: after
+`invalid Term` the parser does not get back in step, and the
+statements after it do not run.
 
 Put `SYNC` where the language has tokens that are seldom missing and
-easy to find again, such as before a statement or a declaration, and
-`WEAK` on separators. Only tokens can be weak.
+easy to find again, such as between statements or declarations, and
+`WEAK` on separators. Only tokens can be weak. In an iteration, put
+`SYNC` at the end of the body, as here: at its start, `{ SYNC Stat }`,
+it never skips, as the parser enters the body only at a token that
+can start `Stat`.
 
 §14.5 puts `SYNC` in a larger grammar, C's, and shows where it skips.
 

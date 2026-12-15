@@ -1941,3 +1941,18 @@ a name in the middle of a character. They now count characters, as
 C# does, through Tab's `Width`, and `WriteName` cuts after a whole
 character. Found by E9.2 (`tests/latin1.ATG`); `tests/widths.ATG`
 tests it.
+
+
+### Bug B6: The recovery example's SYNC never skips
+
+Fixed. `examples/recovery/Prog.ATG` had `{ SYNC Stat } "end"`, and
+User Manual chapter 6 said the `SYNC` skipped to `print` after
+`invalid Term`. But a `SYNC` at the start of an iteration's body never
+skips: its set is what can start the body (and `EOF`), and the parser
+enters the body only at such a token. Built without the `SYNC`, the
+example gave the same output; its `WEAK ";"` did all the recovering.
+The `SYNC` is now at the end of the body, `{ Stat SYNC }`, where it
+skips to a statement's start, `end` or `EOF`; the output is the same,
+and without the `WEAK`s it is the same too. Chapter 6 says what each
+does, and it and RM §3.14 say where to put a `SYNC` in an iteration.
+Found by E14.

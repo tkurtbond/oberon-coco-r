@@ -1,7 +1,8 @@
 COMPILER Prog
-(* Error recovery: statements "x = e;" and "print e;". SYNC before a
-   statement and WEAK ";" let the parser go on after an error and find
-   the errors that follow, and the statements without one still run. *)
+(* Error recovery: statements "x = e;" and "print e;". SYNC after
+   each statement and WEAK ";" let the parser go on after an error and
+   find the errors that follow, and the statements without one still
+   run. *)
 IMPORT Out;
   VAR names: ARRAY 32 OF ARRAY 32 OF CHAR; values: ARRAY 32 OF LONGINT;
     n: INTEGER;
@@ -24,7 +25,7 @@ TOKENS
 IGNORE '\t' + '\r' + '\n'
 PRODUCTIONS
   Prog =                       (. n := 0 .)
-    { SYNC Stat } "end".
+    { Stat SYNC } "end".
   Stat                         (. VAR i: INTEGER; v: LONGINT; .)
   = ident                      (. i := Find(t.val^) .)
     "=" Expr <v> WEAK ";"      (. IF i < n THEN values[i] := v END .)
