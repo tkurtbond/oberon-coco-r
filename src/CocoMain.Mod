@@ -5,7 +5,8 @@
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-     coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG
+     coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
+          [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 
    -trace letters switches on C#'s traces (Tab.SetDDT), which go to
    GrammarTrace.txt (or prefixTrace.txt) in the output directory
@@ -16,7 +17,10 @@
    grammar's (PLAN.md D7.4b), and the modules are written to the
    grammar's directory unless -o says otherwise; -module prefix names
    them prefixScanner and prefixParser, as the grammar's $module=prefix
-   does, which it overrides (PLAN.md D7.5). It runs Coco.Compile, ends with
+   does, which it overrides (PLAN.md D7.5). -input says what the
+   generated scanner reads, overriding the grammar's $input (PLAN.md
+   D8.1), and -encoding how the grammar is read, whatever its start
+   (D8.4). It runs Coco.Compile, ends with
    "N errors detected" on standard error, as C# does on standard output
    (PLAN.md D6.3), and exits with status 1 if the grammar has errors, 2
    if the command line is wrong. Errors go to standard error, and the
@@ -28,7 +32,7 @@ IMPORT Args, Oberon, Texts, Err, Tab, Coco, CRF;
 VAR
 	w: Texts.Writer;
 
-CONST usage = "usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG";
+CONST usage = "usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG";
 
 PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
 BEGIN
@@ -37,10 +41,12 @@ BEGIN
 END Fail;
 
 PROCEDURE Run;
-	VAR i, j: INTEGER; arg, srcName, frameDir, outDir, module: ARRAY CRF.pathLength OF CHAR;
-		ddt: ARRAY CRF.pathLength OF CHAR; letter: ARRAY 2 OF CHAR; e: Coco.Errors; ok: BOOLEAN;
+	VAR i, j, in: INTEGER; arg, srcName, frameDir, outDir, module: ARRAY CRF.pathLength OF CHAR;
+		ddt, input, encoding: ARRAY CRF.pathLength OF CHAR; letter: ARRAY 2 OF CHAR;
+		e: Coco.Errors; ok: BOOLEAN;
 BEGIN
 	srcName := ""; frameDir := ""; outDir := ""; module := ""; ddt := ""; letter := " ";
+	input := ""; encoding := "";
 	i := 1;
 	WHILE i < Args.argc DO
 		Args.Get(i, arg);
@@ -65,6 +71,14 @@ BEGIN
 		ELSIF arg = "-module" THEN
 			INC(i); IF i >= Args.argc THEN Fail("-module needs a prefix", "") END;
 			Args.Get(i, module)
+		ELSIF arg = "-input" THEN
+			INC(i); IF i >= Args.argc THEN Fail("-input needs bytes, utf8 or detect", "") END;
+			Args.Get(i, input);
+			IF ~Tab.InputSetting(input, in) THEN Fail("-input takes bytes, utf8 or detect: ", input) END
+		ELSIF arg = "-encoding" THEN
+			INC(i); IF i >= Args.argc THEN Fail("-encoding needs latin1 or utf8", "") END;
+			Args.Get(i, encoding);
+			IF (encoding # "latin1") & (encoding # "utf8") THEN Fail("-encoding takes latin1 or utf8: ", encoding) END
 		ELSIF (arg[0] = "-") & (arg[1] # 0X) THEN
 			j := 1;
 			WHILE arg[j] # 0X DO
@@ -83,7 +97,7 @@ BEGIN
 	Texts.WriteString(w, "Coco/R - Compiler-Compiler (Oberon, after the C# version)"); Texts.WriteLn(w);
 	Texts.Append(Oberon.Log, w.buf);
 	e := Coco.NewErrors(srcName);
-	ok := Coco.Compile(srcName, frameDir, outDir, module, ddt, e);
+	ok := Coco.Compile(srcName, frameDir, outDir, module, ddt, input, encoding, e);
 	Coco.EndLogLine;
 	Err.Int(e.count, 0);
 	IF e.count = 1 THEN Err.String(" error detected") ELSE Err.String(" errors detected") END;

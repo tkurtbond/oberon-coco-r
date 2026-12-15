@@ -11,8 +11,12 @@
      way V2.2's CRA writes it: a CASE on the state in a LOOP, the
      comments as methods of the Scanner, and the literals in a CASE on
      their first character.
-   - Until D8 the scanners read bytes, so the scanner leaves out the
-     characters above 0FFX: a transition on those alone is dropped.
+   - A scanner reads bytes, as V2.2's did, or code points (PLAN.md D8,
+     $input): one that reads bytes leaves out the characters above
+     0FFX, so a transition on those alone is dropped; one that reads
+     code points starts them through an ELSIF chain after the start
+     table, and keeps t.val in UTF-8, so CheckLiteral compares UTF-8
+     and a context counts bytes.
    - DFA cannot reach the parser, so the errors C# reports with
      parser.SemErr go to errors.Error, at the token, node or comment
      they are about; the one in GetTargetStates, which C# reports with
@@ -20,17 +24,18 @@
    - MakeDeterministic forgets the melted states of an earlier run, as
      their sets are in state numbers that DeleteRedundantStates has
      since changed.
-   - With IGNORECASE the scanner lowers only A .. Z, as Coco.ATG does
-     in sets and literals: it reads bytes, not characters, until D8.
+   - With IGNORECASE a byte scanner lowers only A .. Z, as Coco.ATG
+     does in sets and literals; one that reads code points lowers with
+     Unicode.ToLower, as C# lowers with char.ToLower.
      CheckLiteral compares a lowered copy of the token, in an array as
      long as the longest literal, where C# lowers t.val (PLAN.md D5.2a).
    - Traces go to tab.trace, as Tab's do. *)
 MODULE DFA;
 
-IMPORT Texts, CocoS, Tab, CharSet, BitSet, CRF;
+IMPORT Texts, CocoS, Tab, CharSet, BitSet, CRF, Utf8;
 
 CONST
-	maxByte = 0FFH;  (* the largest character the scanner reads, until D8 *)
+	maxByte = 0FFH;  (* the largest character a byte scanner reads, and the end of the start table *)
 
 TYPE
 	State = POINTER TO StateDesc;
@@ -780,28 +785,42 @@ PROCEDURE (dfa: DFA) PutChCond (ch: LONGINT);
 BEGIN dfa.PutS("(s.ch = "); dfa.PutO(ch); dfa.PutS(")")
 END PutChCond;
 
-(* s, cut off at maxByte *)
-PROCEDURE Bytes (s: CharSet.Set): CharSet.Set;
+(* the elements of s from lo to hi *)
+PROCEDURE Cut (s: CharSet.Set; lo, hi: LONGINT): CharSet.Set;
 	VAR b: CharSet.Set;
 BEGIN
-	b := CharSet.New(); b.SetRange(0, maxByte); b.And(s); RETURN b
-END Bytes;
+	b := CharSet.New(); b.SetRange(lo, hi); b.And(s); RETURN b
+END Cut;
 
-(* the condition that s.ch is in s, a set of bytes, not empty: as its
-   complement when it holds 0 and maxByte, as V2.2's does *)
-PROCEDURE (dfa: DFA) PutRange (s: CharSet.Set);
-	VAR r, last: CharSet.Range; c: CharSet.Set;
+(* the largest character the scanner reads: a byte, or a code point
+   (PLAN.md D8) *)
+PROCEDURE (dfa: DFA) Top (): LONGINT;
 BEGIN
+	IF dfa.tab.CodePoints() THEN RETURN CharSet.maxChar ELSE RETURN maxByte END
+END Top;
+
+(* s, cut off at the largest character the scanner reads *)
+PROCEDURE (dfa: DFA) Chars (s: CharSet.Set): CharSet.Set;
+BEGIN RETURN Cut(s, 0, dfa.Top())
+END Chars;
+
+(* the condition that s.ch is in s, a set of characters the scanner
+   reads, not empty: as its complement when it holds 0 and the largest
+   of them, as V2.2's does *)
+PROCEDURE (dfa: DFA) PutRange (s: CharSet.Set);
+	VAR r, last: CharSet.Range; c: CharSet.Set; top: LONGINT;
+BEGIN
+	top := dfa.Top();
 	last := s.head; WHILE last.next # NIL DO last := last.next END;
-	IF (s.head.from = 0) & (last.to = maxByte) & (s.head # last) THEN
-		c := CharSet.New(); c.SetRange(0, maxByte); c.Subtract(s);
+	IF (s.head.from = 0) & (last.to = top) & (s.head # last) THEN
+		c := CharSet.New(); c.SetRange(0, top); c.Subtract(s);
 		dfa.PutS("(s.ch # EOF) & ~"); dfa.PutRange(c)
 	ELSE
 		dfa.PutS("(");
 		r := s.head;
 		WHILE r # NIL DO
 			IF r.from = r.to THEN dfa.PutS("(s.ch="); dfa.PutO(r.from); dfa.PutS(")")
-			ELSIF r.to = maxByte THEN dfa.PutS("(s.ch>="); dfa.PutO(r.from); dfa.PutS(")")
+			ELSIF r.to = top THEN dfa.PutS("(s.ch>="); dfa.PutO(r.from); dfa.PutS(")")
 			ELSE dfa.PutS("(s.ch>="); dfa.PutO(r.from); dfa.PutS(") & (s.ch<="); dfa.PutO(r.to); dfa.PutS(")")
 			END;
 			IF r.next # NIL THEN dfa.PutS(" OR ") END;
@@ -811,10 +830,10 @@ BEGIN
 	END
 END PutRange;
 
-(* the bytes a is taken on, which may be none *)
-PROCEDURE (dfa: DFA) ActionBytes (a: Action): CharSet.Set;
-BEGIN RETURN Bytes(a.Symbols(dfa.tab))
-END ActionBytes;
+(* the characters the scanner reads that a is taken on, which may be none *)
+PROCEDURE (dfa: DFA) ActionChars (a: Action): CharSet.Set;
+BEGIN RETURN dfa.Chars(a.Symbols(dfa.tab))
+END ActionChars;
 
 (* copy the frame up to stop, which is not copied; to its end if stop
    is "" (an error if stop is not there: Tab.CopyFramePart) *)
@@ -881,12 +900,30 @@ END GenComment;
    or in single quotes if it holds a double quote; if it holds both
    quotes, or characters a string cannot hold, character by character
    (PLAN.md D5.1). With IGNORECASE the token is lowered first, into lit,
-   unless it is longer than every literal (D5.2a). *)
+   unless it is longer than every literal (D5.2a). A scanner that reads
+   code points holds the token as UTF-8, so the literals are compared
+   as their UTF-8 bytes, and sorted so, which is their code points'
+   order; with IGNORECASE it lowers the token's code points into lit
+   (PLAN.md D8). *)
 PROCEDURE (dfa: DFA) GenLiterals;
 	VAR key: POINTER TO ARRAY OF Tab.Codes; klen: POINTER TO ARRAY OF LONGINT;
 		knr: POINTER TO ARRAY OF INTEGER;
 		i, j, k, n: INTEGER; ch, maxLen: LONGINT; name: Tab.String;
 		lit: ARRAY 8 OF CHAR;  (* what holds the token: "s.tval" or "lit" *)
+		litLen: ARRAY 8 OF CHAR;  (* its length: "s.tlen" or "j" *)
+
+	(* val[0 .. len-1], code points, as their UTF-8 bytes *)
+	PROCEDURE ToUtf8 (VAR val: Tab.Codes; VAR len: LONGINT);
+		VAR b: Tab.Codes; i, j, k, m: LONGINT; s: ARRAY 5 OF CHAR;
+	BEGIN
+		NEW(b, 4 * len + 1); j := 0;
+		FOR i := 0 TO len - 1 DO
+			k := 0;
+			IF ~Utf8.Encode(val[i], s, k) THEN s[0] := "?"; k := 1 END;
+			FOR m := 0 TO k - 1 DO b[j] := ORD(s[m]); INC(j) END
+		END;
+		val := b; len := j
+	END ToUtf8;
 
 	(* whether a < b, compared character by character *)
 	PROCEDURE Less (a: Tab.Codes; alen: LONGINT; b: Tab.Codes; blen: LONGINT): BOOLEAN;
@@ -906,6 +943,7 @@ PROCEDURE (dfa: DFA) GenLiterals;
 			name := dfa.tab.LiteralOf(sym);
 			IF name = NIL THEN name := sym.name END;  (* the name is the literal *)
 			Tab.LiteralValue(name^, val, len);
+			IF dfa.tab.CodePoints() THEN ToUtf8(val, len) END;
 			j := k - 1;
 			WHILE (j >= 0) & Less(val, len, key[j], klen[j]) DO
 				key[j+1] := key[j]; klen[j+1] := klen[j]; knr[j+1] := knr[j]; DEC(j)
@@ -932,7 +970,7 @@ PROCEDURE (dfa: DFA) GenLiterals;
 			FOR i := 0 TO len - 1 DO Texts.Write(dfa.out, CHR(val[i])) END;
 			Texts.Write(dfa.out, q)
 		ELSE
-			dfa.PutS("(s.tlen = "); dfa.PutI(len); dfa.PutS(")");
+			dfa.PutS("("); dfa.PutS(litLen); dfa.PutS(" = "); dfa.PutI(len); dfa.PutS(")");
 			FOR i := 0 TO len - 1 DO
 				dfa.PutS(" & ("); dfa.PutS(lit); dfa.PutS("["); dfa.PutI(i); dfa.PutS("] = "); dfa.PutC(CHR(val[i])); dfa.PutS(")")
 			END
@@ -944,8 +982,20 @@ BEGIN
 	NEW(key, n); NEW(klen, n); NEW(knr, n); k := 0;
 	FOR i := 0 TO dfa.tab.terminals.count - 1 DO Add(dfa.tab.terminals.Get(i)) END;
 	FOR i := 0 TO dfa.tab.pragmas.count - 1 DO Add(dfa.tab.pragmas.Get(i)) END;
-	lit := "s.tval";
-	IF dfa.ignoreCase & (k > 0) THEN
+	lit := "s.tval"; litLen := "s.tlen";
+	IF dfa.ignoreCase & (k > 0) & dfa.tab.CodePoints() THEN
+		maxLen := 0;
+		FOR i := 0 TO k - 1 DO IF klen[i] > maxLen THEN maxLen := klen[i] END END;
+		dfa.PutS("	VAR lit: ARRAY "); dfa.PutI(maxLen + 1); dfa.PutS(" OF CHAR; i, j: LONGINT; r: Utf8.Rune;$");
+		dfa.PutS("BEGIN$");
+		dfa.PutS("	s.tval[s.tlen] := 0X; i := 0; j := 0;$");
+		dfa.PutS("	WHILE i < s.tlen DO$");
+		dfa.PutS("		IF ~Utf8.Decode(s.tval^, i, r) OR ~Utf8.Encode(Unicode.ToLower(r), lit, j) OR (j > ");
+		dfa.PutI(maxLen); dfa.PutS(") THEN RETURN END$");
+		dfa.PutS("	END;$");
+		dfa.PutS("	lit[j] := 0X;$");
+		lit := "lit"; litLen := "j"
+	ELSIF dfa.ignoreCase & (k > 0) THEN
 		maxLen := 0;
 		FOR i := 0 TO k - 1 DO IF klen[i] > maxLen THEN maxLen := klen[i] END END;
 		dfa.PutS("	VAR lit: ARRAY "); dfa.PutI(maxLen + 1); dfa.PutS(" OF CHAR; i: LONGINT;$");
@@ -994,7 +1044,7 @@ BEGIN
 	noIf := TRUE; ctxEnd := state.ctx;
 	action := state.firstAction;
 	WHILE action # NIL DO
-		set := dfa.ActionBytes(action);
+		set := dfa.ActionChars(action);
 		IF set.head # NIL THEN
 			IF noIf THEN dfa.PutS("$			IF "); noIf := FALSE ELSE dfa.PutS("			ELSIF ") END;
 			IF set.Elements() = 1 THEN dfa.PutChCond(set.First()) ELSE dfa.PutRange(set) END;
@@ -1002,7 +1052,12 @@ BEGIN
 			IF action.target.state # state THEN
 				dfa.PutS(" state := "); dfa.PutI(action.target.state.nr); dfa.PutS(";")
 			END;
-			IF action.tc = Tab.contextTrans THEN dfa.PutS(" INC(apx)"); ctxEnd := FALSE
+			IF action.tc = Tab.contextTrans THEN
+				IF ~dfa.tab.CodePoints() THEN dfa.PutS(" INC(apx)")
+				ELSIF dfa.ignoreCase THEN dfa.PutS(" INC(apx, Utf8.Size(s.valCh))")
+				ELSE dfa.PutS(" INC(apx, Utf8.Size(s.ch))")
+				END;
+				ctxEnd := FALSE
 			ELSIF state.ctx THEN dfa.PutS(" apx := 0")
 			END;
 			dfa.PutS("$")
@@ -1030,7 +1085,7 @@ BEGIN
 	dfa.PutS("	FOR i := 0 TO 127 DO start[i] := 0 END;");
 	action := dfa.firstState.firstAction;
 	WHILE action # NIL DO
-		set := dfa.ActionBytes(action);
+		set := Cut(action.Symbols(dfa.tab), 0, maxByte);
 		r := set.head;
 		WHILE r # NIL DO
 			IF r.from = r.to THEN dfa.PutS("$	start["); dfa.PutI(r.from); dfa.PutS("] := ")
@@ -1044,6 +1099,54 @@ BEGIN
 	END
 END WriteStartTab;
 
+(* the start states of the characters above the start table, in
+   NextToken, for a scanner that reads code points (PLAN.md D8) *)
+PROCEDURE (dfa: DFA) WriteStartChain;
+	VAR action: Action; set: CharSet.Set;
+BEGIN
+	action := dfa.firstState.firstAction;
+	WHILE action # NIL DO
+		set := Cut(action.Symbols(dfa.tab), maxByte + 1, dfa.Top());
+		IF set.head # NIL THEN
+			dfa.PutS("	ELSIF ");
+			IF set.Elements() = 1 THEN dfa.PutChCond(set.First()) ELSE dfa.PutRange(set) END;
+			dfa.PutS(" THEN state := "); dfa.PutI(action.target.state.nr); dfa.PutS("$")
+		END;
+		action := action.next
+	END
+END WriteStartChain;
+
+(* the procedures of a Buffer that reads code points: UTF-8, or Latin-1
+   bytes (PLAN.md D8) *)
+PROCEDURE (dfa: DFA) WriteBufferProcs;
+BEGIN
+	dfa.PutS("(*The code point at pos, moving pos past it; invalid UTF-8 is U+FFFD*)$");
+	dfa.PutS("PROCEDURE (b: Buffer) Decode(VAR pos: LONGINT): LONGINT;$");
+	dfa.PutS("	VAR r: Utf8.Rune; ok: BOOLEAN;$");
+	dfa.PutS("BEGIN ok := Utf8.Decode(b.buf^, pos, r); RETURN r$");
+	dfa.PutS("END Decode;$$");
+	dfa.PutS("(*The code point at b.pos, not moving past it*)$");
+	dfa.PutS("PROCEDURE (b: Buffer) PeekDecode(): LONGINT;$");
+	dfa.PutS("	VAR pos: LONGINT;$");
+	dfa.PutS("BEGIN pos := b.pos; RETURN b.Decode(pos)$");
+	dfa.PutS("END PeekDecode;$$");
+	dfa.PutS("(*Set b up to be read: ");
+	IF dfa.tab.input = Tab.utf8Input THEN dfa.PutS("as UTF-8, past a byte order mark if there is one*)$")
+	ELSE dfa.PutS("as UTF-8 past a byte order mark if there is one, as Latin-1 bytes if not*)$")
+	END;
+	dfa.PutS("PROCEDURE (b: Buffer) Start;$");
+	dfa.PutS("BEGIN$");
+	IF dfa.tab.input = Tab.utf8Input THEN dfa.PutS("	b.utf8 := TRUE;$") ELSE dfa.PutS("	b.utf8 := FALSE;$") END;
+	dfa.PutS("	IF (b.len >= 3) & (b.buf[0] = 0EFX) & (b.buf[1] = 0BBX) & (b.buf[2] = 0BFX) THEN$");
+	dfa.PutS("		b.pos := 3; b.utf8 := TRUE$");
+	dfa.PutS("	END$");
+	dfa.PutS("END Start;$$");
+	dfa.PutS("(*Read b from now on as UTF-8 if on, as Latin-1 bytes if not*)$");
+	dfa.PutS("PROCEDURE (b: Buffer) SetUtf8*(on: BOOLEAN);$");
+	dfa.PutS("BEGIN b.utf8 := on$");
+	dfa.PutS("END SetUtf8;$$")
+END WriteBufferProcs;
+
 PROCEDURE Show (t: Texts.Text; op: INTEGER; beg, end: LONGINT);
 END Show;
 
@@ -1051,7 +1154,8 @@ END Show;
    nothing, with an error, if there is no frame *)
 PROCEDURE (dfa: DFA) WriteScanner*;
 	VAR t: Texts.Text; com: Comment; i: INTEGER; state: State; set: CharSet.Set;
-		name, parser: ARRAY CRF.pathLength OF CHAR;
+		name, parser: ARRAY CRF.pathLength OF CHAR; cp: BOOLEAN;
+		valCh: ARRAY 8 OF CHAR;  (* what AddCh adds: "ch" or "valCh" *)
 BEGIN
 	IF dfa.dirtyDFA THEN dfa.MakeDeterministic END;
 	dfa.fram := dfa.tab.OpenFrame("Scanner.FRM");
@@ -1060,29 +1164,61 @@ BEGIN
 	dfa.tab.CopyCopyright(dfa.out);  (* PLAN.md D7.4a *)
 	dfa.tab.ModuleNames(name, parser);  (* PLAN.md D7.5 *)
 
+	cp := dfa.tab.CodePoints();  (* PLAN.md D8 *)
+	IF dfa.ignoreCase THEN valCh := "valCh" ELSE valCh := "ch" END;
 	dfa.CopyFramePart("-->modulename"); dfa.PutS(name);
+	dfa.CopyFramePart("-->imports");
+	IF cp THEN
+		dfa.PutS(", Utf8");
+		IF dfa.ignoreCase THEN dfa.PutS(", Unicode") END
+	END;
 	dfa.CopyFramePart("-->declarations");
 	dfa.tab.WriteTokenConsts(dfa.out);  (* PLAN.md D7.3 *)
 	dfa.PutS("	maxT* = "); dfa.PutI(dfa.tab.terminals.count - 1);
 	dfa.PutS("; noKind = "); dfa.PutI(dfa.tab.noSym.n); dfa.PutS(";");
+	dfa.CopyFramePart("-->buffer");
+	IF cp THEN dfa.PutS("		utf8-: BOOLEAN  (*whether buf is read as UTF-8, or as Latin-1 bytes*)$") END;
 	(* IGNORECASE: s.ch is lowered, s.valCh is what was read (D5.2a) *)
 	dfa.CopyFramePart("-->casing1");
 	IF dfa.ignoreCase THEN dfa.PutS("		valCh: LONGINT;  (*ch before it was lowered, for t.val*)$") END;
+	dfa.CopyFramePart("-->bufferprocs");
+	IF cp THEN dfa.WriteBufferProcs END;
+	dfa.CopyFramePart("-->open");
+	IF cp THEN dfa.PutS("	b.Start;$") END;
+	dfa.CopyFramePart("-->open");
+	IF cp THEN dfa.PutS("	b.Start;$") END;
+	dfa.CopyFramePart("-->read");
+	IF cp THEN dfa.PutS("	ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.Decode(b.pos)$") END;
+	dfa.CopyFramePart("-->peek");
+	IF cp THEN dfa.PutS("	ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.PeekDecode()$") END;
 	dfa.CopyFramePart("-->casing2");
 	IF dfa.ignoreCase THEN
 		dfa.PutS("	s.valCh := s.ch;$");
-		dfa.PutS('	IF (s.ch >= ORD("A")) & (s.ch <= ORD("Z")) THEN INC(s.ch, 32) END$')
+		IF cp THEN dfa.PutS("	IF s.ch >= 0 THEN s.ch := Unicode.ToLower(s.ch) END$")
+		ELSE dfa.PutS('	IF (s.ch >= ORD("A")) & (s.ch <= ORD("Z")) THEN INC(s.ch, 32) END$')
+		END
 	END;
-	dfa.CopyFramePart("-->casing3");
-	IF dfa.ignoreCase THEN dfa.PutS("valCh") ELSE dfa.PutS("ch") END;
+	dfa.CopyFramePart("-->addch");
+	IF cp THEN
+		dfa.PutS("		IF ~Utf8.Encode(s."); dfa.PutS(valCh);
+		dfa.PutS(', s.tval^, s.tlen) THEN s.tval[s.tlen] := "?"; INC(s.tlen) END;$')
+	ELSE
+		dfa.PutS("		s.tval[s.tlen] := CHR(s."); dfa.PutS(valCh); dfa.PutS("); INC(s.tlen);$")
+	END;
 	dfa.CopyFramePart("-->comment");
 	com := dfa.firstComment; i := 0;
 	WHILE com # NIL DO dfa.GenComment(com, i); com := com.next; INC(i) END;
 	dfa.CopyFramePart("-->literals"); dfa.GenLiterals;
+	dfa.CopyFramePart("-->behind");
+	IF cp THEN
+		dfa.PutS("	i := 0; WHILE (i < s.tlen) & (s.ch # EOF) DO INC(i, Utf8.Size(s.");
+		dfa.PutS(valCh); dfa.PutS(")); s.NextCh END$")
+	ELSE dfa.PutS("	i := 0; WHILE i < s.tlen DO s.NextCh; INC(i) END$")
+	END;
 
 	dfa.CopyFramePart("-->scan1");
 	dfa.PutS("		WHILE (s.ch = 32)");
-	set := Bytes(dfa.tab.ignored);
+	set := dfa.Chars(dfa.tab.ignored);
 	IF set.head # NIL THEN dfa.PutS(" OR "); dfa.PutRange(set) END;
 	dfa.PutS(" DO s.NextCh END;$");
 	IF dfa.firstComment # NIL THEN
@@ -1097,6 +1233,8 @@ BEGIN
 		dfa.PutS(") THEN EXIT END")
 	ELSE dfa.PutS("		EXIT")
 	END;
+	dfa.CopyFramePart("-->start");
+	IF cp THEN dfa.WriteStartChain END;
 	dfa.CopyFramePart("-->scan2");
 	state := dfa.firstState.next;
 	WHILE state # NIL DO dfa.WriteState(state, state = dfa.firstState.next); state := state.next END;

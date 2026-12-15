@@ -1,0 +1,11 @@
+(* $input errors (PLAN.md D8.1) *)
+COMPILER Input
+$input=wide
+CHARACTERS
+  a = "a".
+$input=utf8
+TOKENS
+  t = a.
+PRODUCTIONS
+  Input = t.
+END Input.

@@ -93,7 +93,7 @@ BEGIN
 	c := a.Clone(); c.Or(b); WriteChars("a + b", c);
 	c := a.Clone(); c.Subtract(b); WriteChars("a - b", c);
 	c := CharSet.New(); c.Fill; WriteChars("ANY", c);
-	c.Subtract(Chars(1, 0FFFEH)); WriteChars("ANY - 1..0FFFEH", c);
+	c.Subtract(Chars(1, 10FFFEH)); WriteChars("ANY - 1..10FFFEH", c);
 	c := Chars(0, CharSet.maxChar + 10); WriteChars("0..maxChar+10", c);
 	Out.String("a includes 10..40: "); Bool(a.Includes(Chars(10, 40)));
 	Out.String(", 4..10: "); Bool(a.Includes(Chars(4, 10)));

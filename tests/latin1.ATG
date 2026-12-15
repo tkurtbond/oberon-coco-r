@@ -1,0 +1,14 @@
+(* A grammar in Latin-1, which Coco reads as it has no byte order mark
+   (PLAN.md D8.4): the GLOBAL text, which ends in a character of the
+   upper half, is copied whole *)
+COMPILER Latin
+GLOBAL
+  VAR café: INTEGER; (* été *) xé
+
+CHARACTERS
+  letter = "abcé".
+TOKENS
+  id = letter {letter}.
+PRODUCTIONS
+  Latin = id | "été" | "é".
+END Latin.

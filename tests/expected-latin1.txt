@@ -1,0 +1,4 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/latin1.ATG checking +parser +scanner generated
+0 errors detected
+status 0

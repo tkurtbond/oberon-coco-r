@@ -20,7 +20,7 @@ BEGIN
 	COPY(dir, out); Tab.Append(out, "/"); Tab.Append(out, sub);
 	Texts.WriteString(w, "-- "); Texts.WriteString(w, srcName); Texts.WriteLn(w);
 	Texts.Append(Oberon.Log, w.buf);
-	ok := Coco.Compile(srcName, frameDir, out, "", "", NIL);
+	ok := Coco.Compile(srcName, frameDir, out, "", "", "", "", NIL);
 	Tab.BeginLine(w, Oberon.Log);
 	IF ok THEN Texts.WriteString(w, "ok") ELSE Texts.WriteString(w, "failed") END;
 	Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)

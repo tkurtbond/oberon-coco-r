@@ -1,0 +1,24 @@
+(* A scanner that reads UTF-8 (PLAN.md D8): letters past 0FFX and
+   past 0FFFFX, IGNORECASE beyond A .. Z, CONTEXT after characters of
+   more than one byte, and a comment that holds them *)
+COMPILER Uni
+$input=utf8
+IGNORECASE
+CHARACTERS
+  letter = 'a' .. 'z' + '\u00e0' .. '\u00ff' + '\u03b1' .. '\u03bf' + CHR(66000) .. CHR(66010).
+  digit = "0123456789".
+  eol = '\n'.
+  noEol = ANY - eol.
+  greek = '\u03c0' .. '\u03c9'.
+TOKENS
+  ident = letter {letter | digit}.
+  number = digit {digit}.
+  range = digit {digit} CONTEXT("\u2026").
+  ell = "\u2026".
+  gr = greek greek CONTEXT("\u03c9\u03c9").
+  str = "'" {noEol} "'".
+COMMENTS FROM "\u00ab" TO "\u00bb"
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Uni = { ident | number | range | ell | gr | str | "\u03bb\u03b1" | "if" }.
+END Uni.

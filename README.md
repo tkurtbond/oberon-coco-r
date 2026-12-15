@@ -21,12 +21,17 @@ make test     # coco regenerates its own scanner and parser unchanged,
 make clean
 ```
 
-`POC=/path/to/poc make` uses another poc.
+`POC=/path/to/poc make` uses another poc. Coco and the scanners it
+generates to read UTF-8 use pounicode (`~/Repos/Oberon/pounicode`),
+the Unicode library for poc, installed in `~/.local/lib/poc`;
+`POCLIBDIR=dir make` looks for it in `dir`. A program built with such
+a scanner is compiled with `poc -library-path ~/.local/lib/poc`.
 
 ## Using it
 
 ```
-coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG
+coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
+     [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 ```
 
 - `-trace letters` switches on traces, as C#'s does: the letters are
@@ -61,6 +66,12 @@ coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.
   place of the grammar's name with `S` and `P`, as the grammar's
   `$module=prefix` does; it overrides that, with a warning. It is the
   equivalent of C#'s `-namespace`. The prefix must be an identifier.
+- `-input bytes|utf8|detect` says what the generated scanner reads,
+  as the grammar's `$input` does (below); it overrides that, with a
+  warning.
+- `-encoding latin1|utf8` says how Coco reads the grammar. Without
+  it, Coco reads a grammar as C#'s Coco does: as UTF-8 if it starts
+  with a byte order mark, and as Latin-1 if not.
 
 Errors are reported as `file:line:col: (pos N) message`, where `N` is
 the byte offset in the file, from 0, as V2.2 reported positions, and
@@ -91,6 +102,13 @@ Options are pragmas `$name=value`:
 - `$module=prefix` names the generated modules `prefixScanner` and
   `prefixParser` (C#'s `$namespace`); `-module` overrides it. The
   prefix must be an identifier, or empty, for none.
+- `$input=bytes|utf8|detect` says what the generated scanner reads
+  (PLAN.md D8). `bytes`, the default, reads bytes, as before: a
+  character is `0X` to `0FFX`, Latin-1. `utf8` reads UTF-8, a
+  character a code point up to `U+10FFFF`, and skips a byte order mark
+  at the start. `detect` reads UTF-8 if the input starts with a byte
+  order mark, and bytes if not. `-input` overrides it. It must come
+  before CHARACTERS, TOKENS, PRAGMAS, COMMENTS and IGNORE.
 
 An unknown option, or a value `$checkEOF` does not take, gives a
 warning.
@@ -104,15 +122,19 @@ it. What it adds to V2.2's:
   is still taken as a string, with the warning `use "..." for a
   string`. `CHR(n)` still works too.
 - CHARACTERS take ranges: `'a' .. 'z'`, `CHR(0) .. CHR(31)`. A set
-  may hold characters up to `\uffff`, but the scanner reads bytes, and
-  a token or literal may use only `0X` to `0FFX`.
+  may hold characters up to `U+10FFFF`, `CHR(1114111)`; a scanner that
+  reads bytes never sees those above `0FFX`, and its tokens and
+  literals may use only `0X` to `0FFX`. A character above `\uffff`
+  has no escape: write it as itself, in a grammar in UTF-8, or with
+  `CHR(n)`. A surrogate, `\ud800` to `\udfff`, is not a character.
 - Identifiers may contain `_`.
 - A literal is the same token however it is written: `"a"`, `'a'` and
   `"\u0061"` are one.
 - `IGNORECASE`, after IMPORT, GLOBAL and FIELDS and before
   CHARACTERS, makes the scanner and the grammar's literals and
-  character sets ignore case: `A .. Z` are lowered, and a token's
-  `val` is as written. V2.2's `IGNORE CASE` still works, with a
+  character sets ignore case: `A .. Z` are lowered, or, in a scanner
+  that reads UTF-8, every letter pounicode's `Unicode.ToLower` lowers;
+  a token's `val` is as written. V2.2's `IGNORE CASE` still works, with a
   warning, if it comes before the other sections.
 - The sections should come in C#'s order, CHARACTERS, TOKENS, PRAGMAS,
   COMMENTS, IGNORE, each of the first three once; others are read with
@@ -145,6 +167,15 @@ closed, through its `errors` (`XS.Errors`, which writes
 byte, `0X` included. Lines may end in LF, CR LF or CR. A lone CR
 reaches the grammar as LF, but a CR LF as CR then LF, so a grammar
 declares `eol = '\n'` and ignores `'\r'`.
+
+A scanner made with `$input=utf8` or `detect` reads code points: its
+`Buffer`'s `Read` and `Peek` return them, and its `utf8` field says
+whether the buffer is read as UTF-8 or as Latin-1 bytes, which
+`SetUtf8(on)` changes. A token's `val` is always UTF-8, its `pos` the
+byte offset, and its `col` counts characters. A byte sequence that is
+not UTF-8 reads as `U+FFFD`, one character for each of its maximal
+parts, as Unicode recommends. The scanner imports pounicode's `Utf8`,
+and `Unicode` too for IGNORECASE.
 
 Both modules export a constant for each token kind with a name, the
 tokens and pragmas a grammar declares and `EOF`: the name with `Sym`

@@ -1,0 +1,23 @@
+﻿(* uni.ATG written in UTF-8 and starting with a byte order mark, so
+   Coco reads it as UTF-8 (PLAN.md D8.4): it must give the same modules *)
+COMPILER Uni
+$input=utf8
+IGNORECASE
+CHARACTERS
+  letter = 'a' .. 'z' + 'à' .. 'ÿ' + 'α' .. 'ο' + '𐇐' .. '𐇚'.
+  digit = "0123456789".
+  eol = '\n'.
+  noEol = ANY - eol.
+  greek = 'π' .. 'ω'.
+TOKENS
+  ident = letter {letter | digit}.
+  number = digit {digit}.
+  range = digit {digit} CONTEXT("…").
+  ell = "…".
+  gr = greek greek CONTEXT("ωω").
+  str = "'" {noEol} "'".
+COMMENTS FROM "«" TO "»"
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Uni = { ident | number | range | ell | gr | str | "λα" | "if" }.
+END Uni.

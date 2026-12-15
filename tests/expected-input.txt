@@ -1,0 +1,6 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/input.ATG
+tests/input.ATG:3:1: (pos 50) $input takes bytes, utf8 or detect
+tests/input.ATG:6:1: (pos 84) $input must come before CHARACTERS, TOKENS, PRAGMAS, COMMENTS and IGNORE
+2 errors detected
+status 1

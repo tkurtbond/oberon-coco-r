@@ -34,7 +34,7 @@
      left end. *)
 MODULE Tab;
 
-IMPORT Texts, Oberon, CocoS, BitSet, CharSet, CRF;
+IMPORT Texts, Oberon, CocoS, BitSet, CharSet, CRF, Utf8;
 
 CONST
 	(* node types (Node.typ) *)
@@ -52,6 +52,11 @@ CONST
 	classLitToken* = 3;  (* a token class that may also be a literal *)
 
 	initialSize = 16;  (* of a list's array, which doubles as it fills *)
+
+	(* what the scanner reads (Tab.input, PLAN.md D8) *)
+	bytesInput* = 0;  (* bytes, as Latin-1 *)
+	utf8Input* = 1;  (* UTF-8, as code points *)
+	detectInput* = 2;  (* UTF-8 if the input starts with a byte order mark, bytes otherwise *)
 
 TYPE
 	String* = CocoS.String;
@@ -191,6 +196,8 @@ TYPE
 		checkEOF*: BOOLEAN;  (* the parser expects EOF after the start symbol: $checkEOF *)
 		moduleName*: ARRAY CRF.pathLength OF CHAR;  (* the modules' prefix, -module or $module; "" for none (PLAN.md D7.5) *)
 		moduleArg*: BOOLEAN;  (* moduleName came from -module, and $module does not change it *)
+		input*: INTEGER;  (* what the scanner reads: bytesInput, utf8Input or detectInput; -input or $input (PLAN.md D8.1) *)
+		inputArg*: BOOLEAN;  (* input came from -input, and $input does not change it *)
 		gramSy*: Symbol;  (* the start symbol *)
 		eofSy*: Symbol;
 		noSym*: Symbol;  (* stands for a symbol that is not one *)
@@ -441,7 +448,7 @@ END HexVal;
    the caller reports as "bad escape sequence in string or character".
    \x and \u take exactly 4 hex digits, as in C#. *)
 PROCEDURE Unescape* (s: ARRAY OF CHAR; beg, end: LONGINT; VAR val: Codes; VAR len: LONGINT): BOOLEAN;
-	VAR i, k, d, n: LONGINT; ok: BOOLEAN;
+	VAR i, k, d, n: LONGINT; ok: BOOLEAN; r: Utf8.Rune;
 BEGIN
 	IF end < beg THEN end := beg END;
 	NEW(val, end - beg + 1); len := 0; ok := TRUE; i := beg;
@@ -467,6 +474,9 @@ BEGIN
 			IF n >= 0 THEN val[len] := n; INC(len) END;
 			INC(i, 2)
 		ELSIF s[i] = "\" THEN ok := FALSE; INC(i)
+		ELSIF s[i] >= 80X THEN  (* a token's text is UTF-8 (PLAN.md D8.4) *)
+			IF Utf8.Decode(s, i, r) THEN END;
+			val[len] := r; INC(len)
 		ELSE val[len] := ORD(s[i]); INC(len); INC(i)
 		END
 	END;
@@ -493,6 +503,8 @@ BEGIN
 		ELSIF n = 9H THEN Put("\"); Put("t")
 		ELSIF n = 0DH THEN Put("\"); Put("r")
 		ELSIF n = 0AH THEN Put("\"); Put("n")
+		ELSIF n > 0FFFFH THEN  (* no escape: as itself, in UTF-8 (PLAN.md D8) *)
+			k := j; IF Utf8.Encode(n, s^, k) THEN j := k ELSE Put("?") END
 		ELSIF (n < 20H) OR (n > 7FH) THEN
 			Put("\"); Put("u");
 			FOR k := 3 TO 0 BY -1 DO
@@ -513,6 +525,23 @@ PROCEDURE LiteralValue* (name: ARRAY OF CHAR; VAR val: Codes; VAR len: LONGINT);
 BEGIN
 	ok := Unescape(name, 1, Length(name) - 1, val, len)
 END LiteralValue;
+
+(* the setting named s, bytes, utf8 or detect, in input (PLAN.md
+   D8.1); FALSE for any other s *)
+PROCEDURE InputSetting* (s: ARRAY OF CHAR; VAR input: INTEGER): BOOLEAN;
+BEGIN
+	IF s = "bytes" THEN input := bytesInput
+	ELSIF s = "utf8" THEN input := utf8Input
+	ELSIF s = "detect" THEN input := detectInput
+	ELSE RETURN FALSE
+	END;
+	RETURN TRUE
+END InputSetting;
+
+(* whether the scanner reads code points, not bytes *)
+PROCEDURE (tab: Tab) CodePoints* (): BOOLEAN;
+BEGIN RETURN tab.input # bytesInput
+END CodePoints;
 
 (* ---------- Symbols ---------- *)
 
@@ -1763,6 +1792,7 @@ BEGIN
 	Texts.OpenWriter(tab.w);
 	FOR i := 0 TO LEN(tab.ddt) - 1 DO tab.ddt[i] := FALSE END;
 	tab.checkEOF := TRUE; tab.moduleName := ""; tab.moduleArg := FALSE;
+	tab.input := bytesInput; tab.inputArg := FALSE;
 	tab.eofSy := tab.NewSym(t, "EOF", 0);
 	tab.dummyNode := tab.NewNode(eps, NIL, 0);
 	RETURN tab

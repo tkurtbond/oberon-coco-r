@@ -8,9 +8,9 @@ empty = {} elements 0 first -1
 a * b = {2..3, 5..7, 9, 20..40} elements 27 first 2
 a + b = {0..49, 51..89} elements 89 first 0
 a - b = {0..1, 10..19} elements 12 first 0
-ANY = {0..65535} elements 65536 first 0
-ANY - 1..0FFFEH = {0, 65535} elements 2 first 0
-0..maxChar+10 = {0..65535} elements 65536 first 0
+ANY = {0..1114111} elements 1114112 first 0
+ANY - 1..10FFFEH = {0, 1114111} elements 2 first 0
+0..maxChar+10 = {0..1114111} elements 1114112 first 0
 a includes 10..40: TRUE, 4..10: FALSE; a intersects 41..100: FALSE, 40..41: TRUE
 BitSet
 New(10) = {} count 10 elements 0

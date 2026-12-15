@@ -4,7 +4,7 @@ CHARACTERS
   letter = "abc".
   letter = "def".
   none = "a" - "a".
-  big = CHR(70000).
+  big = CHR(1114112).
 TOKENS
   ident = letter {letter}.
   ident = letter.

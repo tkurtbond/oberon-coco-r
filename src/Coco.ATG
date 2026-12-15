@@ -23,7 +23,7 @@
 
 COMPILER Coco
 
-IMPORT Tab, DFA, ParserGen, CharSet, Texts, Oberon;
+IMPORT Tab, DFA, ParserGen, CharSet, Texts, Oberon, Unicode, Utf8;
 
 CONST
   id = 0; str = 1;  (* symbol kind *)
@@ -50,10 +50,15 @@ BEGIN
   END
 END Chars;
 
-(* ch in lower case, if the grammar ignores case *)
+(* ch in lower case, if the grammar ignores case: A .. Z if the
+   scanner reads bytes, any letter if it reads code points, as the
+   scanner lowers them (PLAN.md D8.3) *)
 PROCEDURE Lower(ch: LONGINT): LONGINT;
 BEGIN
-  IF p.dfa.ignoreCase & (ch >= ORD("A")) & (ch <= ORD("Z")) THEN INC(ch, 32) END;
+  IF ~p.dfa.ignoreCase THEN (* as it is *)
+  ELSIF p.tab.CodePoints() THEN ch := Unicode.ToLower(ch)
+  ELSIF (ch >= ORD("A")) & (ch <= ORD("Z")) THEN INC(ch, 32)
+  END;
   RETURN ch
 END Lower;
 
@@ -86,7 +91,7 @@ PROCEDURE Number(): LONGINT;
 BEGIN
   n := 0; i := 0;
   WHILE t.val[i] # 0X DO
-    IF n <= 10000H THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
+    IF n <= CharSet.maxChar THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
     INC(i)
   END;
   IF n > CharSet.maxChar THEN SemErr("character value too large"); n := 0 END;
@@ -95,19 +100,26 @@ END Number;
 
 (* the name of the literal that the string or char token t is: its
    characters, with Tab.Escape's escapes, in double quotes, so that "a",
-   'a' and "\u0061" are the same literal *)
+   'a' and "\u0061" are the same literal. A scanner that reads bytes
+   takes no character above 0FFX in it, and one that reads code points
+   no surrogate, which UTF-8 cannot hold (PLAN.md D8.3). *)
 PROCEDURE Literal(char: BOOLEAN): CocoS.String;
-  VAR val: Tab.Codes; len, i: LONGINT; blank, large: BOOLEAN;
+  VAR val: Tab.Codes; len, i: LONGINT; blank, large, surrogate: BOOLEAN;
 BEGIN
   Chars(val, len);
   IF char & (len > 1) THEN Warning('use "..." for a string') END;
-  blank := FALSE; large := FALSE;
+  blank := FALSE; large := FALSE; surrogate := FALSE;
   FOR i := 0 TO len - 1 DO
     val[i] := Lower(val[i]);
-    IF val[i] = ORD(" ") THEN blank := TRUE ELSIF val[i] > 0FFH THEN large := TRUE END
+    IF val[i] = ORD(" ") THEN blank := TRUE
+    ELSIF p.tab.CodePoints() THEN
+      IF (val[i] >= 0D800H) & (val[i] <= 0DFFFH) THEN surrogate := TRUE END
+    ELSIF val[i] > 0FFH THEN large := TRUE
+    END
   END;
   IF blank THEN SemErr("literal tokens must not contain blanks") END;
   IF large THEN SemErr("character value too large") END;
+  IF surrogate THEN SemErr("a surrogate is not a character") END;
   IF len = 0 THEN SemErr("empty token not allowed") END;  (* Tab.cs's, in StrToGraph *)
   RETURN Tab.Escape(val, len)
 END Literal;
@@ -187,12 +199,14 @@ BEGIN
 END Switches;
 
 (* the option s, "$name=value" (PLAN.md D5.4): $checkEOF=true|false
-   (D7.1) and $module=prefix (D7.5), which -module overrides with a
-   warning, and which must be an identifier or empty, for none; C#
-   ignores other names and takes any value but true as false, where
-   these give a warning *)
+   (D7.1), $module=prefix (D7.5), which -module overrides with a
+   warning, and which must be an identifier or empty, for none, and
+   $input=bytes|utf8|detect (D8.1), which -input overrides likewise,
+   and which must come before the scanner's sections, as they are read
+   with it; C# ignores other names and takes any value but true as
+   false, where these give a warning *)
 PROCEDURE Option(s: ARRAY OF CHAR);
-  VAR k, n, i: LONGINT; msg: ARRAY 64 OF CHAR;
+  VAR k, n, i: LONGINT; msg: ARRAY 64 OF CHAR; value: ARRAY 8 OF CHAR; in: INTEGER;
 
   (* s[from .. to-1] is str *)
   PROCEDURE Is(from, to: LONGINT; str: ARRAY OF CHAR): BOOLEAN;
@@ -222,6 +236,19 @@ BEGIN
         p.tab.moduleName := ""
       END
     END
+  ELSIF Is(0, k, "$input") THEN
+    IF section > 0 THEN
+      p.errors.SemErr(la.line, la.col, la.pos,
+        "$input must come before CHARACTERS, TOKENS, PRAGMAS, COMMENTS and IGNORE")
+    ELSIF p.tab.inputArg THEN PragmaWarning("-input overrides $input")
+    ELSE
+      i := 0;
+      WHILE (k + 1 + i < n) & (i < LEN(value) - 1) DO value[i] := s[k + 1 + i]; INC(i) END;
+      value[i] := 0X;
+      IF (k + 1 + i = n) & Tab.InputSetting(value, in) THEN p.tab.input := in
+      ELSE p.errors.SemErr(la.line, la.col, la.pos, "$input takes bytes, utf8 or detect")
+      END
+    END
   ELSE
     msg := "unknown option ";
     i := 0; WHILE (i < k) & (15 + i < LEN(msg) - 1) DO msg[15 + i] := s[i]; INC(i) END;
@@ -234,6 +261,18 @@ PROCEDURE SymAt(sym: Tab.Symbol; tok: CocoS.Token);
 BEGIN sym.line := tok.line; sym.col := tok.col; sym.beg := tok.pos
 END SymAt;
 
+(* the position just after the token t in the grammar. t.val holds its
+   characters as UTF-8, which the grammar may not (PLAN.md D8.4), so
+   they are read again from the grammar *)
+PROCEDURE TokenEnd(): LONGINT;
+  VAR b: CocoS.Buffer; save, n, end, ch: LONGINT;
+BEGIN
+  b := p.pgen.src; save := b.Pos(); b.SetPos(t.pos);
+  FOR n := 1 TO Utf8.Count(t.val^) DO ch := b.Read() END;
+  end := b.Pos(); b.SetPos(save);
+  RETURN end
+END TokenEnd;
+
 (* n is at tok in the grammar *)
 PROCEDURE NodeAt(n: Tab.Node; tok: CocoS.Token);
 BEGIN n.line := tok.line; n.col := tok.col; n.beg := tok.pos
@@ -243,6 +282,10 @@ FIELDS
   tab*: Tab.Tab;
   dfa*: DFA.DFA;
   pgen*: ParserGen.ParserGen;
+
+(* a grammar is UTF-8 if it starts with a byte order mark, and Latin-1
+   if not, as C#'s Coco reads it (PLAN.md D8.4) *)
+$input=detect
 
 (*-------------------------------------------------------------------------*)
 CHARACTERS
@@ -295,11 +338,11 @@ Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: 
   { "GLOBAL"                    (. IF p.pgen.globalPos # NIL THEN SemErr("GLOBAL given twice") END;
                                    beg := la.pos; line := la.line;
                                    p.pgen.globalPos := Tab.NewPosition(beg, beg, la.col, line) .)
-    {ANY}                       (. IF t.pos > beg THEN p.pgen.globalPos.end := t.pos + LEN(t.val^) - 1 END .)
+    {ANY}                       (. IF t.pos > beg THEN p.pgen.globalPos.end := TokenEnd() END .)
   | "FIELDS"                    (. IF p.pgen.fieldsPos # NIL THEN SemErr("FIELDS given twice") END;
                                    beg := la.pos; line := la.line;
                                    p.pgen.fieldsPos := Tab.NewPosition(beg, beg, la.col, line) .)
-    {ANY}                       (. IF t.pos > beg THEN p.pgen.fieldsPos.end := t.pos + LEN(t.val^) - 1 END .)
+    {ANY}                       (. IF t.pos > beg THEN p.pgen.fieldsPos.end := TokenEnd() END .)
   }
   [ "IGNORECASE"                (. p.dfa.ignoreCase := TRUE .)
   ]

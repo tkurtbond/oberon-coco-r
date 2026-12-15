@@ -1,0 +1,6 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/uni.ATG checking
+tests/uni.ATG:23:3: (pos 699) warning: Uni deletable
+ +parser +scanner generated
+0 errors detected
+status 0

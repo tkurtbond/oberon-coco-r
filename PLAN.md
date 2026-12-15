@@ -1107,7 +1107,7 @@ symbol's production does the same, so there is no counterpart.
 
 ### Development D8: Unicode input
 
-Open. C# reads UTF-8 when the file starts with a byte order mark (EF BB
+Done (2026-12-14). C# reads UTF-8 when the file starts with a byte order mark (EF BB
 BF), and its scanner works on 16-bit characters. In poc, CHAR is 8 bits
 and INTEGER is 16 bits under `-O2` (E4), and there is no LONGCHAR. The
 plan: `Buffer` decodes UTF-8 to code points in LONGINT; character
@@ -1139,6 +1139,84 @@ suits better). Only scanners generated with the UTF-8 or detect
 setting import it, and coco itself if it reads UTF-8 grammars; a byte
 scanner imports nothing more than now. `make test` will then need
 pounicode installed.
+
+Decided (2026-12-14), the rest:
+- The setting is the option `$input=bytes|utf8|detect`, and the flag
+  `-input` (D8.1), which overrides it with the warning "-input
+  overrides $input", as `-module` does `$module`.
+- Code points go up to U+10FFFF, not C#'s U+FFFF: `CharSet.maxChar`
+  is 10FFFFH, so ANY holds every code point. There is no new escape;
+  a character above U+FFFF is written as itself in a UTF-8 grammar.
+- Coco reads a grammar as C# does: UTF-8 if it starts with a byte
+  order mark, Latin-1 bytes otherwise; its own scanner is generated
+  with the detect setting. The flag `-encoding latin1|utf8` makes it
+  read the grammar one way or the other whatever its start (D8.4).
+- The UTF-8 code is in the one `Scanner.FRM`, at markers where DFA
+  writes it; a byte scanner is as before.
+- IGNORECASE in a scanner that reads code points lowers with
+  `Unicode.ToLower`.
+- Invalid UTF-8 becomes U+FFFD, as pounicode decodes it; the UTF-8
+  setting skips a byte order mark at the start; detect without one
+  reads bytes.
+
+#### Phase D8.1: The setting
+
+Done (2026-12-14). `Tab.input` holds the setting, `bytes`, `utf8` or `detect`, and
+`Tab.inputArg` says it came from `-input`. `$input` must come before
+the scanner's sections (CHARACTERS, TOKENS, PRAGMAS, COMMENTS,
+IGNORE), as IGNORECASE does in C#, since the sets and literals are
+made with it. `Coco.Compile` takes it, and the grammar's encoding
+(D8.4), as new parameters.
+
+#### Phase D8.2: The frame
+
+Done (2026-12-14). In a scanner that reads code points, `Buffer.Read` and `Peek`
+decode UTF-8 when the buffer reads it (`utf8`), set by `OpenFile` and
+`OpenString` from the setting and the byte order mark, and by
+`SetUtf8`. `pos` stays a byte offset, so `SetPos` and `GetString` work
+as before; `col` counts characters. `AddCh` writes the token's text,
+`t.val`, as UTF-8, so a byte read as Latin-1 is two bytes in it from
+80X on. `SetScannerBehindT` and a context's `apx` count those bytes.
+A character above 0FFX takes its start state from an `ELSIF` chain
+DFA writes at `-->start`, not from the table. The frame's new markers,
+`-->imports`, `-->buffer`, `-->bufferprocs`, `-->open`, `-->read`,
+`-->peek`, `-->addch`, `-->behind` and `-->start`, are empty in a byte
+scanner, or hold the code it had before.
+
+#### Phase D8.3: DFA
+
+Done (2026-12-14). In a scanner that reads code points, DFA keeps the transitions
+above 0FFX, which it drops for bytes. `CheckLiteral` compares a
+literal's UTF-8 bytes. IGNORECASE lowers `ch` with `Unicode.ToLower`,
+and `CheckLiteral` a copy of the token, code point by code point.
+Coco.ATG lowers the sets and literals the same way.
+
+#### Phase D8.4: Coco reads UTF-8 grammars
+
+Done (2026-12-14). Coco.ATG sets `$input=detect`, so `CocoS` reads a grammar with a
+byte order mark as UTF-8, and Tab's `Unescape` reads a token's text as
+UTF-8. `-encoding latin1|utf8` gives `CocoS.Buffer.SetUtf8`. Escape
+writes a character above U+FFFF as itself, as there is no escape for
+it. GLOBAL's and FIELDS' text ends where their last token does,
+counted in characters, so a grammar read as UTF-8 copies it whole.
+A byte scanner reports a literal with a character above 0FFX as
+"character value too large"; one that reads code points, a surrogate
+as "a surrogate is not a character". A set may hold characters a byte
+scanner never reads, as before, without a message.
+
+#### Phase D8.5: Tests and documentation
+
+Done (2026-12-14). A UTF-8 grammar, with its scanner run on UTF-8 input; detect
+with and without the byte order mark; IGNORECASE on letters beyond
+`A .. Z`; a Latin-1 grammar; the README and AGENTS.md; `make test`
+builds with `-library-path ~/.local/lib/poc`. `tests/uni.ATG` (escapes)
+and `tests/uni-raw.ATG` (UTF-8 with a byte order mark) must give the
+same modules; `tests/UniTest.Mod` runs uni.ATG's scanner on
+`uni.txt`, which holds a byte that is not UTF-8, as read (utf8) and
+under `-input detect` with and without a byte order mark;
+`tests/latin1.ATG` is a Latin-1 grammar, also read with `-encoding
+utf8`; `tests/input.ATG` has the errors of `$input`, and
+`expected-input-flags.txt` those of the flags.
 
 ### Development D9: Examples, tests and documentation
 

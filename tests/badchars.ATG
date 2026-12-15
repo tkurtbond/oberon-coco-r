@@ -7,7 +7,7 @@ CHARACTERS
   d = 'ab' .. 'c'.
   e = '' + 'a'.
   f = 'ab'.
-  g = 'a' .. 'b' + CHR(65) .. 'Z' + CHR(1) .. CHR(70000).
+  g = 'a' .. 'b' + CHR(65) .. 'Z' + CHR(1) .. CHR(1114112).
 TOKENS
   t1 = "a b".
   t2 = "\u0100".

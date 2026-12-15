@@ -74,11 +74,16 @@ END NewErrors;
    if not "", names the modules moduleScanner and moduleParser and
    overrides the grammar's $module (PLAN.md D7.5); it must be an
    identifier. ddt holds the trace switches, as -trace or the $ pragma
-   gives them (Tab.SetDDT).
+   gives them (Tab.SetDDT). input, if not "", is what the generated
+   scanner reads, bytes, utf8 or detect, and overrides the grammar's
+   $input (PLAN.md D8.1). encoding, if not "", is how the grammar is
+   read, latin1 or utf8; "" reads it as UTF-8 if it starts with a byte
+   order mark and as Latin-1 otherwise (PLAN.md D8.4).
    TRUE if there were no errors, and the modules were written. *)
-PROCEDURE Compile* (srcName, frameDir, outDir, module, ddt: ARRAY OF CHAR; e: CocoP.Errors): BOOLEAN;
+PROCEDURE Compile* (srcName, frameDir, outDir, module, ddt, input, encoding: ARRAY OF CHAR;
+		e: CocoP.Errors): BOOLEAN;
 	VAR src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; w: Texts.Writer;
-		msg: ARRAY 2 * CRF.pathLength OF CHAR; i: LONGINT;
+		msg: ARRAY 2 * CRF.pathLength OF CHAR; i: LONGINT; in: INTEGER;
 BEGIN
 	IF e = NIL THEN e := NewErrors(srcName) END;
 	e.count := 0;
@@ -87,11 +92,20 @@ BEGIN
 		msg := "-module needs an identifier: "; Tab.Append(msg, module); e.Error(0, 0, -1, msg);
 		RETURN FALSE
 	END;
+	IF (input # "") & ~Tab.InputSetting(input, in) THEN
+		msg := "-input takes bytes, utf8 or detect: "; Tab.Append(msg, input); e.Error(0, 0, -1, msg);
+		RETURN FALSE
+	END;
+	IF (encoding # "") & (encoding # "latin1") & (encoding # "utf8") THEN
+		msg := "-encoding takes latin1 or utf8: "; Tab.Append(msg, encoding); e.Error(0, 0, -1, msg);
+		RETURN FALSE
+	END;
 	src := CocoS.OpenFile(srcName);
 	IF src = NIL THEN
 		msg := "cannot read "; Tab.Append(msg, srcName); e.Error(0, 0, -1, msg);
 		RETURN FALSE
 	END;
+	IF encoding # "" THEN src.SetUtf8(encoding = "utf8") END;  (* PLAN.md D8.4 *)
 	Texts.OpenWriter(w); Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
 	s := CocoS.NewScanner(src); p := CocoP.NewParser(s);
 	p.errors := e; s.errors := e;
@@ -99,6 +113,7 @@ BEGIN
 	COPY(srcName, p.tab.srcName); CRF.Dir(srcName, p.tab.srcDir);
 	COPY(frameDir, p.tab.frameDir);
 	IF i > 0 THEN COPY(module, p.tab.moduleName); p.tab.moduleArg := TRUE END;
+	IF input # "" THEN p.tab.input := in; p.tab.inputArg := TRUE END;
 	IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;
 	p.tab.SetDDT(ddt);
 	p.dfa := DFA.New(p.tab, e);

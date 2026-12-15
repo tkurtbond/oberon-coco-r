@@ -12,7 +12,7 @@
 MODULE CharSet;
 
 CONST
-	maxChar* = 0FFFFH;  (* the largest element, and the top of Fill, as C#'s char *)
+	maxChar* = 10FFFFH;  (* the largest element, and the top of Fill: the largest code point, where C#'s is 0FFFFH, its char (PLAN.md D8) *)
 
 TYPE
 	Range* = POINTER TO RangeDesc;

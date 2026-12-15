@@ -1,0 +1,26 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/uni.ATG
+tests/uni.ATG:5:1: (pos 205) warning: -input overrides $input
+tests/uni.ATG:16:33: (pos 526) character value too large
+tests/uni.ATG:17:9: (pos 545) character value too large
+tests/uni.ATG:18:28: (pos 582) character value too large
+tests/uni.ATG:23:53: (pos 749) character value too large
+4 errors detected
+status 1
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/latin1.ATG
+tests/latin1.ATG:13:16: (pos 319) character value too large
+tests/latin1.ATG:13:24: (pos 327) character value too large
+2 errors detected
+status 1
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/latin1.ATG checking +parser +scanner generated
+0 errors detected
+status 0
+coco: -input takes bytes, utf8 or detect: wide
+usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+coco: -encoding takes latin1 or utf8: utf16
+usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+VAR café: INTEGER; (* été *) xé

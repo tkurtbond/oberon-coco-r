@@ -33,8 +33,9 @@ make clean
     `open-attrs.ATG` and `open-string.ATG`, the options and trace
     letters of `options.ATG`, and text after the grammar,
     `after-end.ATG`, and resolvers, `resolvers.ATG` and
-    `open-resolver.ATG`; and which messages go to standard output and
-    which to standard error (`expected-streams.txt`);
+    `open-resolver.ATG`, and Unicode input, `uni.ATG`, `latin1.ATG` and
+    `input.ATG`; and which messages go to standard output and which to
+    standard error (`expected-streams.txt`);
   - the frames: looked for in `-frames`, then beside the grammar,
     `tests/frames/Copyright.frame` copied first, the old modules kept
     as `.old`, and the errors of a frame without `-->begin` or a
@@ -54,6 +55,13 @@ make clean
     and `tests/DeclsTest.Mod` on `decls.txt`, with the scanners made
     from `chars.ATG` and `decls.ATG` (`expected-chars-scan.txt`,
     `expected-decls-scan.txt`);
+  - Unicode input (PLAN.md D8): `tests/UniTest.Mod` on `uni.txt` with
+    the UTF-8 scanner made from `uni.ATG` (`expected-uni-scan.txt`),
+    and made with `-input detect`, on `uni.txt` with and without a
+    byte order mark (`expected-uni-detect.txt`); `uni-raw.ATG`, the
+    same grammar in UTF-8, must give the same modules; and `-input`,
+    `-encoding` and the Latin-1 `latin1.ATG`
+    (`expected-input-flags.txt`);
   - `tests/SetTest.Mod`, the sets and Tab's lists (`expected-sets.txt`);
   - `tests/TwiceTest.Mod`, which compiles several grammars, some with
     errors, in one process (`expected-twice.txt`), and must write the
@@ -79,7 +87,11 @@ make clean
   modules are copied from, from the line after `-->begin`; the GPL
   comment before it is not copied. `-->name` marks where ParserGen and
   DFA insert code; Tab's `CopyFramePart` reports a missing marker. No
-  marker may appear in the comment before `-->begin`, as text.
+  marker may appear in the comment before `-->begin`, as text. The
+  markers must be used in the order they come in the frame:
+  `DFA.WriteScanner` writes Scanner.FRM's in that order, and a new one
+  goes in both at once. Most of D8's (`-->imports`, `-->read`,
+  `-->addch`, ...) are empty in a byte scanner, or hold its old code.
 - `target/calc`: the reentrant scanner and parser that D3's new frames
   are to generate, written by hand (PLAN.md D3.1). `make test` builds
   and runs them. "grammar:" comments mark the parts made per grammar.
@@ -157,6 +169,15 @@ make clean
   the same in both.
 - **pounicode** (`~/Repos/Oberon/pounicode`) is the Unicode library
   for poc: `Utf8` (runes, decoding and encoding), `Unicode` (properties,
-  `ToLower`, `Fold`), `Utf8Strings`, and `Utf8Files` (`SkipBom`). D8's
-  UTF-8 and detect scanners are to use it (PLAN.md D8); it installs in
-  `~/.local/lib/poc`, used with `poc -library-path ~/.local/lib/poc`.
+  `ToLower`, `Fold`), `Utf8Strings`, and `Utf8Files` (`SkipBom`).
+  Coco and the UTF-8 and detect scanners it generates use it (PLAN.md
+  D8), so `make` and `make test` need it. It installs in
+  `~/.local/lib/poc` (`make install` in its repo); the GNUmakefile
+  passes `-library-path $(POCLIBDIR)` to poc, `~/.local/lib/poc` by
+  default.
+- **Unicode input** (PLAN.md D8): `$input=bytes|utf8|detect` or
+  `-input` chooses what a generated scanner reads. A code-point scanner
+  keeps `val` in UTF-8 and `pos` in bytes, and counts `col` in
+  characters. CocoS is made with `$input=detect`, so Coco reads a
+  grammar with a byte order mark as UTF-8 (`-encoding` forces either);
+  Tab's `Unescape` decodes it, and `CharSet.maxChar` is 10FFFFH.

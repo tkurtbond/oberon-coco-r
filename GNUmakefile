@@ -5,7 +5,8 @@
 #                 (src/CocoS.Mod, src/CocoP.Mod from src/Coco.ATG)
 #                 unchanged; its messages and traces on the grammars in
 #                 tests/; the scanner and parser it generates for
-#                 tests/states.ATG and tests/parser.ATG; the sets
+#                 tests/states.ATG and tests/parser.ATG, and the
+#                 scanners that read UTF-8 (tests/uni.ATG); the sets
 #                 (tests/SetTest.Mod); several grammars in one process
 #                 (tests/TwiceTest.Mod); that the examples in examples/
 #                 generate, compile and run; and that the hand-written
@@ -20,6 +21,9 @@
 #   build/coco -frames frames -o src src/Coco.ATG
 
 POC ?= poc
+# pounicode (PLAN.md D8), for coco and the scanners that read UTF-8
+POCLIBDIR ?= $(HOME)/.local/lib/poc
+POCFLAGS = -library-path $(POCLIBDIR)
 BUILDDIR = build
 MODULES = BitSet CharSet CRF Tab DFA ParserGen CocoS CocoP Coco CocoMain
 SOURCES = $(addprefix src/,$(addsuffix .Mod,$(MODULES)))
@@ -33,7 +37,7 @@ all: $(COCO)
 $(COCO): $(SOURCES)
 	mkdir -p $(BUILDDIR)
 	cd $(BUILDDIR) && for m in $(MODULES); do ln -sf ../src/$$m.Mod .; done
-	cd $(BUILDDIR) && $(POC) -o coco CocoMain.Mod
+	cd $(BUILDDIR) && $(POC) $(POCFLAGS) -o coco CocoMain.Mod
 
 # The grammars that must read without errors, and those whose messages
 # or traces are checked (PLAN.md D4.3-D4.5)
@@ -42,7 +46,7 @@ GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 CHECKED = open-comment sections syntax errors noprod unreach circular \
 	underiv ll1 trace dfa states parser chars badchars decls order actions \
 	open-action open-attrs open-string options after-end \
-	resolvers open-resolver
+	resolvers open-resolver uni latin1 input
 
 # The bootstrap: coco generates CocoS.Mod and CocoP.Mod again, byte for
 # byte, also from Coco.ATG with CR LF and with CR line ends (PLAN.md D3.2)
@@ -91,20 +95,45 @@ test: $(COCO) test-target
 	! grep -q 'Expect(0)' $(OUT)/OptP.Mod
 	# the scanner and parser generated for states.ATG and parser.ATG, and
 	# the scanners for chars.ATG and decls.ATG
-	cd $(OUT) && ln -sf ../../tests/ScanTest.Mod . && $(POC) -o scantest ScanTest.Mod
+	cd $(OUT) && ln -sf ../../tests/ScanTest.Mod . && $(POC) $(POCFLAGS) -o scantest ScanTest.Mod
 	($(OUT)/scantest tests/states.txt 2>&1; echo "status $$?") | diff tests/expected-scan.txt -
-	cd $(OUT) && ln -sf ../../tests/ParseTest.Mod . && $(POC) -o parsetest ParseTest.Mod
+	cd $(OUT) && ln -sf ../../tests/ParseTest.Mod . && $(POC) $(POCFLAGS) -o parsetest ParseTest.Mod
 	($(OUT)/parsetest tests/parse.txt 2>&1; echo "status $$?") | diff tests/expected-parse.txt -
 	($(OUT)/parsetest tests/parse-eof.txt 2>&1; echo "status $$?") | diff tests/expected-parse-eof.txt -
-	cd $(OUT) && ln -sf ../../tests/CharsTest.Mod . && $(POC) -o charstest CharsTest.Mod
+	cd $(OUT) && ln -sf ../../tests/CharsTest.Mod . && $(POC) $(POCFLAGS) -o charstest CharsTest.Mod
 	($(OUT)/charstest tests/chars.txt 2>&1; echo "status $$?") | diff tests/expected-chars-scan.txt -
-	cd $(OUT) && ln -sf ../../tests/DeclsTest.Mod . && $(POC) -o declstest DeclsTest.Mod
+	cd $(OUT) && ln -sf ../../tests/DeclsTest.Mod . && $(POC) $(POCFLAGS) -o declstest DeclsTest.Mod
 	($(OUT)/declstest tests/decls.txt 2>&1; echo "status $$?") | diff tests/expected-decls-scan.txt -
-	cd $(BUILDDIR) && ln -sf ../tests/SetTest.Mod . && $(POC) -o settest SetTest.Mod
+	# scanners that read code points (PLAN.md D8): uni.ATG's reads UTF-8;
+	# uni-raw.ATG, the same grammar in UTF-8 with a byte order mark, gives
+	# the same modules; with -input detect, uni.txt is read as Latin-1,
+	# and as UTF-8 after a byte order mark
+	cd $(OUT) && ln -sf ../../tests/UniTest.Mod . && $(POC) $(POCFLAGS) -o unitest UniTest.Mod
+	($(OUT)/unitest tests/uni.txt 2>&1; echo "status $$?") | diff tests/expected-uni-scan.txt -
+	rm -rf $(BUILDDIR)/uni && mkdir -p $(BUILDDIR)/uni/raw $(BUILDDIR)/uni/det
+	$(COCO) -frames frames -o $(BUILDDIR)/uni/raw tests/uni-raw.ATG > /dev/null
+	for m in UniS UniP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/uni/raw/$$m.Mod || exit 1; done
+	$(COCO) -frames frames -o $(BUILDDIR)/uni/det -input detect -module Det tests/uni.ATG > /dev/null 2>&1
+	sed 's/UniS\([.,;]\)/DetScanner\1/g; s/UniTest/DetTest/g' tests/UniTest.Mod > $(BUILDDIR)/uni/det/DetTest.Mod
+	cd $(BUILDDIR)/uni/det && $(POC) $(POCFLAGS) -o dettest DetTest.Mod
+	printf '\357\273\277' | cat - tests/uni.txt > $(BUILDDIR)/uni/bom.txt
+	( echo "-- no byte order mark"; $(BUILDDIR)/uni/det/dettest tests/uni.txt; \
+	  echo "-- byte order mark"; $(BUILDDIR)/uni/det/dettest $(BUILDDIR)/uni/bom.txt ) 2>&1 \
+	  | diff tests/expected-uni-detect.txt -
+	# -input overrides $$input, with a warning; -encoding utf8 reads a
+	# Latin-1 grammar as UTF-8, which it is not; values they do not take
+	# are errors; latin1.ATG's GLOBAL text is copied whole (PLAN.md D8.4)
+	( $(COCO) -frames frames -o $(BUILDDIR)/uni -input bytes tests/uni.ATG; echo "status $$?"; \
+	  $(COCO) -frames frames -o $(BUILDDIR)/uni -encoding utf8 tests/latin1.ATG; echo "status $$?"; \
+	  $(COCO) -frames frames -o $(BUILDDIR)/uni -encoding latin1 tests/latin1.ATG; echo "status $$?"; \
+	  $(COCO) -input wide tests/uni.ATG; echo "status $$?"; \
+	  $(COCO) -encoding utf16 tests/uni.ATG; echo "status $$?"; \
+	  grep -a caf $(OUT)/LatinP.Mod ) 2>&1 | diff tests/expected-input-flags.txt -
+	cd $(BUILDDIR) && ln -sf ../tests/SetTest.Mod . && $(POC) $(POCFLAGS) -o settest SetTest.Mod
 	$(BUILDDIR)/settest | diff tests/expected-sets.txt -
 	# several grammars in one process (PLAN.md D4.6)
 	rm -rf $(BUILDDIR)/twice && mkdir -p $(BUILDDIR)/twice/1 $(BUILDDIR)/twice/2
-	cd $(BUILDDIR) && ln -sf ../tests/TwiceTest.Mod . && $(POC) -o twicetest TwiceTest.Mod
+	cd $(BUILDDIR) && ln -sf ../tests/TwiceTest.Mod . && $(POC) $(POCFLAGS) -o twicetest TwiceTest.Mod
 	($(BUILDDIR)/twicetest $(BUILDDIR)/twice 2>&1; echo "status $$?") | diff tests/expected-twice.txt -
 	for m in CalcS CalcP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/twice/1/$$m.Mod || exit 1; done
 	for m in CalcS CalcP CocoS CocoP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/twice/2/$$m.Mod || exit 1; done
@@ -173,7 +202,7 @@ test: $(COCO) test-target
 	  d=$${x%:*}; m=$${x#*:}; \
 	  sed "s/CalcS\([.,;]\)/$${m}Scanner\1/g; s/CalcP\([.,;]\)/$${m}Parser\1/g" examples/calc/CalcMain.Mod \
 	    > $(BUILDDIR)/module/$$d/CalcMain.Mod && \
-	  (cd $(BUILDDIR)/module/$$d && $(POC) -o calcmain CalcMain.Mod) && \
+	  (cd $(BUILDDIR)/module/$$d && $(POC) $(POCFLAGS) -o calcmain CalcMain.Mod) && \
 	  $(BUILDDIR)/module/$$d/calcmain examples/calc/in.txt | diff examples/calc/expected.txt - || exit 1; \
 	done
 	# the examples
@@ -181,7 +210,7 @@ test: $(COCO) test-target
 	mkdir -p $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
 	cp examples/calc/Calc.ATG examples/calc/CalcMain.Mod $(BUILDDIR)/calc/
 	cd $(BUILDDIR)/calc && ../coco -frames ../../frames Calc.ATG > /dev/null
-	cd $(BUILDDIR)/calc && $(POC) -o calcmain CalcMain.Mod
+	cd $(BUILDDIR)/calc && $(POC) $(POCFLAGS) -o calcmain CalcMain.Mod
 	for f in in in-crlf in-cr; do \
 	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
 	done
@@ -190,15 +219,15 @@ test: $(COCO) test-target
 	    | diff examples/calc/expected-$$f.txt - || exit 1; \
 	done
 	ln -sf ../../$(TARGET)/PeekTest.Mod $(BUILDDIR)/calc/
-	cd $(BUILDDIR)/calc && $(POC) -o peektest PeekTest.Mod
+	cd $(BUILDDIR)/calc && $(POC) $(POCFLAGS) -o peektest PeekTest.Mod
 	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -
 	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
 	cd $(BUILDDIR)/context && ../coco -frames ../../frames Ctx.ATG > /dev/null
-	cd $(BUILDDIR)/context && $(POC) -o ctxmain CtxMain.Mod
+	cd $(BUILDDIR)/context && $(POC) $(POCFLAGS) -o ctxmain CtxMain.Mod
 	$(BUILDDIR)/context/ctxmain examples/context/in.txt | diff examples/context/expected.txt -
 	cp examples/include/Incl.ATG examples/include/InclMain.Mod $(BUILDDIR)/include/
 	cd $(BUILDDIR)/include && ../coco -frames ../../frames Incl.ATG > /dev/null
-	cd $(BUILDDIR)/include && $(POC) -o inclmain InclMain.Mod
+	cd $(BUILDDIR)/include && $(POC) $(POCFLAGS) -o inclmain InclMain.Mod
 	for f in main bad loop; do \
 	  ($(BUILDDIR)/include/inclmain examples/include/$$f.txt 2>&1; echo "status $$?") \
 	    | diff examples/include/expected-$$f.txt - || exit 1; \
@@ -212,7 +241,7 @@ test-target:
 	rm -rf $(BUILDDIR)/target
 	mkdir -p $(BUILDDIR)/target
 	cd $(BUILDDIR)/target && for m in CalcS CalcP CalcMain PeekTest; do ln -sf ../../$(TARGET)/$$m.Mod .; done
-	cd $(BUILDDIR)/target && $(POC) -o calcmain CalcMain.Mod && $(POC) -o peektest PeekTest.Mod
+	cd $(BUILDDIR)/target && $(POC) $(POCFLAGS) -o calcmain CalcMain.Mod && $(POC) $(POCFLAGS) -o peektest PeekTest.Mod
 	cd $(TARGET) && ../../$(BUILDDIR)/target/calcmain in.txt crlf.txt cr.txt | diff expected.txt -
 	cd $(TARGET) && (../../$(BUILDDIR)/target/calcmain bad.txt 2>&1; echo "status $$?") | diff expected-bad.txt -
 	cd $(TARGET) && (../../$(BUILDDIR)/target/calcmain open.txt 2>&1; echo "status $$?") | diff expected-open.txt -
