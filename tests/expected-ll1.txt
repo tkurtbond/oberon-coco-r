@@ -14,4 +14,5 @@ tests/ll1.ATG:11:21: (pos 456) warning: LL1 warning in Opt: an ANY node that mat
 tests/ll1.ATG:11:39: (pos 474) warning: LL1 warning in Opt: an ANY node that matches no symbol
 tests/ll1.ATG:10:15: (pos 411) warning: LL1 warning in Expr: "+" is start & successor of deletable structure
  +parser +scanner generated
+0 errors detected
 status 0

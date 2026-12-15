@@ -873,7 +873,7 @@ build it. Decided:
 
 ### Development D6: Grammar analysis
 
-Open.
+Done (2026-12-14).
 
 #### Phase D6.1: Conflict resolvers
 
@@ -917,10 +917,26 @@ node that matches no symbol.
 
 #### Phase D6.3: Messages
 
-Open. Coco's messages give `file:line:col`, warnings say "warning"
+Done (2026-12-14). Coco's messages give `file:line:col`, warnings say "warning"
 (both done in D4.3 for Tab's checks; the parser's messages already had
 positions), and the run ends with "N errors detected" and status 1. Errors go to
 standard error, the rest to standard output: this finishes E2.
+
+Decided:
+- **The summary is always written**, as C#'s is: "0 errors detected"
+  after a clean run, and "1 error detected", not C#'s "1 errors".
+- **Errors and warnings go to standard error** (`Coco.Errors`), and so
+  does the summary, so that `coco g.ATG >/dev/null` still shows it.
+  Before writing one, Coco ends the log's line if it is not at the
+  start of one, so the two read in order when they are merged.
+- **Command-line errors** ("coco: no grammar given") and the usage
+  after them go to standard error; `-h` writes the usage to standard
+  output.
+- **CocoMain writes the summary**, not `Coco.Compile`, so a program
+  that calls Compile (TwiceTest) writes none.
+- Coco.ATG's last action ends the log's line only if it is not ended
+  already, which takes away the empty line after a run with errors.
+- `tests/expected-streams.txt` checks each stream alone.
 
 ### Development D7: Generated-code features
 
@@ -1107,11 +1123,10 @@ with `coco` looking there after the grammar's directory.
 
 ### Enhancement E2: Diagnostics on standard error
 
-Open. Everything goes to `Oberon.Log`, which is standard output. Errors
-(Coco's `Error`, CRT's grammar checks) would go to standard error, as
-poc's do; the progress line (`checking +parser +scanner done`) and the
-traces stay on standard output. D3.4 does this for generated compilers,
-D6.3 for Coco. The generated compilers' half is done (D3.4).
+Done with D6.3 (2026-12-14). Everything went to `Oberon.Log`, which
+is standard output. Now errors and warnings go to standard error, as
+poc's do, and the progress line and the traces stay on standard
+output: D3.4 did this for generated compilers, D6.3 for Coco.
 
 ### Enhancement E3: Line and column in generated compilers' errors
 

@@ -10,34 +10,42 @@
    Tab, DFA and ParserGen for the grammar, parses it, which checks it
    and makes the modules, and writes them if there were no errors. Coco
    keeps no state between calls, so a program may compile any number of
-   grammars. The traces go to Oberon.Log; C#'s go to trace.txt (D7.6). *)
+   grammars. The progress line and the traces go to Oberon.Log, which
+   is standard output; C#'s traces go to trace.txt (D7.6). Errors and
+   warnings go to standard error (D6.3). *)
 MODULE Coco;
 
-IMPORT Oberon, Texts, CocoS, CocoP, Tab, DFA, ParserGen, CRF;
+IMPORT Oberon, Texts, Err, CocoS, CocoP, Tab, DFA, ParserGen, CRF;
 
 TYPE
-	(* reports the scanner's, parser's and checks' errors to Oberon.Log *)
+	(* reports the scanner's, parser's and checks' errors to standard error *)
 	Errors* = POINTER TO ErrorsDesc;
 	ErrorsDesc* = RECORD (CocoP.ErrorsDesc)
 		name: ARRAY CRF.pathLength OF CHAR  (* the grammar's file *)
 	END;
 
-(* write msg, as file:line:col: (pos N) msg, or alone if line is 0 (a
-   position Coco does not know), with "warning: " before a warning's;
-   after a line end if the log is not at the start of a line *)
-PROCEDURE (e: Errors) Report (line, col, pos: LONGINT; warning: BOOLEAN; msg: ARRAY OF CHAR);
+(* end the line on Oberon.Log, if it is not at the start of one *)
+PROCEDURE EndLogLine*;
 	VAR w: Texts.Writer;
 BEGIN
-	Texts.OpenWriter(w);
-	Tab.BeginLine(w, Oberon.Log);  (* after the grammar's name, or a trace *)
+	Texts.OpenWriter(w); Tab.BeginLine(w, Oberon.Log); Texts.Append(Oberon.Log, w.buf)
+END EndLogLine;
+
+(* write msg, as file:line:col: (pos N) msg, or alone if line is 0 (a
+   position Coco does not know), with "warning: " before a warning's,
+   to standard error; first end the log's line, if it is not at the
+   start of one, so that the two read in order when they are merged *)
+PROCEDURE (e: Errors) Report (line, col, pos: LONGINT; warning: BOOLEAN; msg: ARRAY OF CHAR);
+BEGIN
+	EndLogLine;  (* after the grammar's name, or a trace *)
 	IF line > 0 THEN
-		Texts.WriteString(w, e.name); Texts.Write(w, ":");
-		Texts.WriteInt(w, line, 0); Texts.Write(w, ":");
-		Texts.WriteInt(w, col, 0); Texts.WriteString(w, ": (pos ");
-		Texts.WriteInt(w, pos, 0); Texts.WriteString(w, ") ")
+		Err.String(e.name); Err.Char(":");
+		Err.Int(line, 0); Err.Char(":");
+		Err.Int(col, 0); Err.String(": (pos ");
+		Err.Int(pos, 0); Err.String(") ")
 	END;
-	IF warning THEN Texts.WriteString(w, "warning: ") END;
-	Texts.WriteString(w, msg); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
+	IF warning THEN Err.String("warning: ") END;
+	Err.String(msg); Err.Ln
 END Report;
 
 PROCEDURE (e: Errors) Error* (line, col, pos: LONGINT; msg: ARRAY OF CHAR);
@@ -50,7 +58,7 @@ BEGIN
 	e.Report(line, col, pos, TRUE, msg)
 END Warning;
 
-(* errors that report to Oberon.Log, naming the grammar's file srcName *)
+(* errors that report to standard error, naming the grammar's file srcName *)
 PROCEDURE NewErrors* (srcName: ARRAY OF CHAR): Errors;
 	VAR e: Errors;
 BEGIN

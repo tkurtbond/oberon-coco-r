@@ -9,5 +9,5 @@ tests/dfa.ATG:14:15: (pos 296) comment delimiters may not be structured
 tests/dfa.ATG:15:15: (pos 323) comment delimiters must be 1 or 2 characters long
 tests/dfa.ATG:12:3: (pos 233) Tokens ident and ctx cannot be distinguished
 tests/dfa.ATG:17:37: (pos 384) tokens "ab" and ident cannot be distinguished
-
+9 errors detected
 status 1

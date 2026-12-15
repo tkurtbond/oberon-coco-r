@@ -58,5 +58,5 @@ Literal Tokens:
 _tabbed = "<\t>".
 _if_ = "if".
 
-
+0 errors detected
 status 0

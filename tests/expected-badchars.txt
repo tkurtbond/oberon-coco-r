@@ -18,5 +18,5 @@ tests/badchars.ATG:17:8: (pos 305) invalid TokenFactor
 tests/badchars.ATG:17:3: (pos 300) token might be empty
 tests/badchars.ATG:19:29: (pos 351) warning: use "..." for a string
 tests/badchars.ATG:19:36: (pos 358) bad escape sequence in string or character
-
+14 errors detected
 status 1

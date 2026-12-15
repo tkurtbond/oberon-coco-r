@@ -6,4 +6,5 @@ tests/resolvers.ATG:15:15: (pos 479) warning: Misplaced resolver: no LL(1) confl
 tests/resolvers.ATG:16:15: (pos 515) warning: Misplaced resolver: no LL(1) conflict.
 tests/resolvers.ATG:19:9: (pos 561) warning: Misplaced resolver: no alternative.
  +parser +scanner generated
+0 errors detected
 status 0

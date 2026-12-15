@@ -2,5 +2,5 @@ Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/unreach.ATG checking
 tests/unreach.ATG:9:1: (pos 241) warning: B cannot be reached
 tests/unreach.ATG:10:1: (pos 252) warning: C cannot be reached
-
+0 errors detected
 status 0

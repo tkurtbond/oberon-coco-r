@@ -22,5 +22,5 @@ tests/errors.ATG:22:6: (pos 432) attribute mismatch between declaration and use 
 tests/errors.ATG:23:3: (pos 443) attribute mismatch between declaration and use of this symbol
 tests/errors.ATG:24:3: (pos 454) this symbol kind not allowed on left side of production
 tests/errors.ATG:25:5: (pos 471) name does not match grammar name
-
+22 errors detected
 status 1

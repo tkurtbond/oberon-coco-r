@@ -2,5 +2,5 @@ Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/open-resolver.ATG
 tests/open-resolver.ATG:6:15: (pos 189) bad string in resolver
 tests/open-resolver.ATG:10:5: (pos 229) resolver not closed
-
+2 errors detected
 status 1

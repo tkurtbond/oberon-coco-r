@@ -3,5 +3,5 @@ tests/circular.ATG checking
 tests/circular.ATG:7:5: (pos 189) A --> B
 tests/circular.ATG:8:13: (pos 212) B --> C
 tests/circular.ATG:9:5: (pos 219) C --> A
-
+3 errors detected
 status 1

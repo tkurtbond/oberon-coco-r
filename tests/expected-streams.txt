@@ -1,0 +1,32 @@
+-- ll1, standard output
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/ll1.ATG checking
+ +parser +scanner generated
+-- ll1, standard error
+tests/ll1.ATG:8:1: (pos 314) warning: Stat deletable
+tests/ll1.ATG:9:1: (pos 371) warning: Rest deletable
+tests/ll1.ATG:7:7: (pos 296) warning: LL1 warning in LL1: ident is start & successor of deletable structure
+tests/ll1.ATG:7:7: (pos 296) warning: LL1 warning in LL1: number is start & successor of deletable structure
+tests/ll1.ATG:7:7: (pos 296) warning: LL1 warning in LL1: ";" is start & successor of deletable structure
+tests/ll1.ATG:7:7: (pos 296) warning: LL1 warning in LL1: "x" is start & successor of deletable structure
+tests/ll1.ATG:8:25: (pos 338) warning: LL1 warning in Stat: ident is start of several alternatives
+tests/ll1.ATG:8:41: (pos 354) warning: LL1 warning in Stat: ident is start of several alternatives
+tests/ll1.ATG:11:7: (pos 442) warning: LL1 warning in Opt: contents of [...] or {...} must not be deletable
+tests/ll1.ATG:11:9: (pos 444) warning: LL1 warning in Opt: "a" is start & successor of deletable structure
+tests/ll1.ATG:11:21: (pos 456) warning: LL1 warning in Opt: an ANY node that matches no symbol
+tests/ll1.ATG:11:39: (pos 474) warning: LL1 warning in Opt: an ANY node that matches no symbol
+tests/ll1.ATG:10:15: (pos 411) warning: LL1 warning in Expr: "+" is start & successor of deletable structure
+0 errors detected
+-- syntax, standard output
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/syntax.ATG
+-- syntax, standard error
+tests/syntax.ATG:3:13: (pos 34) invalid SimSet
+1 error detected
+-- no grammar, standard output
+-- no grammar, standard error
+coco: no grammar given
+usage: coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
+-- -h, standard output
+usage: coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
+-- -h, standard error

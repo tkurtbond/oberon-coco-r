@@ -6,22 +6,20 @@ ok
 -- tests/syntax.ATG
 tests/syntax.ATG
 tests/syntax.ATG:3:13: (pos 34) invalid SimSet
-
 failed
 -- tests/parser.ATG
 tests/parser.ATG checking
 tests/parser.ATG:53:5: (pos 1868) warning: LL1 warning in Cmd: ident is start of several alternatives
  +parser
 frame file tests/nowhere/Parser.FRM not found; give the frame files' directory with -frames
-
 failed
 -- tests/nowhere.ATG
 cannot read tests/nowhere.ATG
 failed
 -- src/Coco.ATG
 src/Coco.ATG checking
-src/Coco.ATG:475:1: (pos 21439) warning: Expression deletable
-src/Coco.ATG:483:1: (pos 21832) warning: Term deletable
+src/Coco.ATG:475:1: (pos 21451) warning: Expression deletable
+src/Coco.ATG:483:1: (pos 21844) warning: Term deletable
  +parser +scanner generated
 ok
 -- examples/calc/Calc.ATG

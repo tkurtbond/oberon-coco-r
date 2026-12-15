@@ -559,7 +559,7 @@ END NodeAt;
       END
     END;
     IF p.tab.ddt[6] THEN p.tab.PrintSymbolTable END;
-    Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf) ;
+    Tab.BeginLine(w, Oberon.Log); Texts.Append(Oberon.Log, w.buf) ;
   END Coco;
 
   PROCEDURE Declaration;

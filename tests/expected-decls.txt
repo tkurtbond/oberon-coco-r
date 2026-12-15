@@ -23,5 +23,5 @@ Literal Tokens:
 _while = "while".
 _trace = "trace".
 
-
+0 errors detected
 status 0

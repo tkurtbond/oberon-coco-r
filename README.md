@@ -38,7 +38,13 @@ coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
   grammar's directory.
 
 Errors are reported as `file:line:col: (pos N) message`, where `N` is
-the byte offset in the file, from 0, as V2.2 reported positions. The exit status is 0
+the byte offset in the file, from 0, as V2.2 reported positions, and
+warnings as `file:line:col: (pos N) warning: message`. Errors and
+warnings go to standard error, and so does the last line, `N errors
+detected` (`1 error detected`); the banner, the progress line
+(`grammar.ATG checking +parser +scanner generated`) and the traces go
+to standard output, and so does the usage that `-h` asks for; a wrong
+command line writes its error and the usage to standard error. The exit status is 0
 on success, 1 if the grammar has errors or a frame file is missing,
 2 if the command line is wrong, and 99 if poc's `Files` cannot create
 an output file (it says `-- file not created: <path>`). Coco writes the

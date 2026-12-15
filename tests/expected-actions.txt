@@ -4,5 +4,5 @@ tests/actions.ATG:9:29: (pos 345) bad string in semantic action
 tests/actions.ATG:11:9: (pos 381) bad string in attributes
 tests/actions.ATG:13:11: (pos 402) bad string in attributes
 tests/actions.ATG:15:29: (pos 440) bad string in semantic action
-
+4 errors detected
 status 1

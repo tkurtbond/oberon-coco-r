@@ -2,5 +2,5 @@ Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/sections.ATG
 tests/sections.ATG:8:1: (pos 164) GLOBAL given twice
 tests/sections.ATG:12:3: (pos 211) name reserved by the generated parser
-
+2 errors detected
 status 1

@@ -33,7 +33,8 @@ make clean
     `open-attrs.ATG` and `open-string.ATG`, the options and trace
     letters of `options.ATG`, and text after the grammar,
     `after-end.ATG`, and resolvers, `resolvers.ATG` and
-    `open-resolver.ATG`;
+    `open-resolver.ATG`; and which messages go to standard output and
+    which to standard error (`expected-streams.txt`);
   - `tests/ScanTest.Mod` on `states.txt`, with the scanner made from
     `states.ATG` (`expected-scan.txt`), and `tests/ParseTest.Mod` on
     `parse.txt`, with the parser made from `parser.ATG`

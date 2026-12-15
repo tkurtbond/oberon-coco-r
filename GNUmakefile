@@ -67,6 +67,20 @@ test: $(COCO) test-target
 	  ($(COCO) -frames src -o $(OUT) tests/$$g.ATG; echo "status $$?") 2>&1 \
 	    | diff tests/expected-$$g.txt - || exit 1; \
 	done
+	# errors and warnings on standard error, the rest on standard output
+	( echo "-- ll1, standard output"; \
+	  $(COCO) -frames src -o $(OUT) tests/ll1.ATG 2>/dev/null; \
+	  echo "-- ll1, standard error"; \
+	  $(COCO) -frames src -o $(OUT) tests/ll1.ATG 2>&1 >/dev/null; \
+	  echo "-- syntax, standard output"; \
+	  $(COCO) -frames src -o $(OUT) tests/syntax.ATG 2>/dev/null; \
+	  echo "-- syntax, standard error"; \
+	  $(COCO) -frames src -o $(OUT) tests/syntax.ATG 2>&1 >/dev/null; \
+	  echo "-- no grammar, standard output"; $(COCO) 2>/dev/null; \
+	  echo "-- no grammar, standard error"; $(COCO) 2>&1 >/dev/null; \
+	  echo "-- -h, standard output"; $(COCO) -h 2>/dev/null; \
+	  echo "-- -h, standard error"; $(COCO) -h 2>&1 >/dev/null; \
+	  true ) | diff tests/expected-streams.txt -
 	# $$checkEOF: on unless the grammar turns it off, as options.ATG does
 	grep -q 'Expect(0)' $(OUT)/ProgP.Mod
 	! grep -q 'Expect(0)' $(OUT)/OptP.Mod

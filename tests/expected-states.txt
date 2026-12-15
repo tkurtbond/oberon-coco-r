@@ -48,4 +48,5 @@ noEol     : 0..9 11..65535
 #C        : '0'..'9' 'a'..'z' 
 
  generated
+0 errors detected
 status 0

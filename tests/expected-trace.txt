@@ -431,5 +431,5 @@ Symbol Table:
 Literal Tokens:
 --------------
 
-
+0 errors detected
 status 0

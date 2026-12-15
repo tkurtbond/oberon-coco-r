@@ -10,37 +10,36 @@
    as V2.2's (src/Coco.Mod at the v2.2-poc tag), until D7.6 (PLAN.md D4.6): -x lists the
    cross reference ($7), -s the first and follow sets ($1); the frames
    are read from, and the modules written to, the grammar's directory
-   unless -frames and -o say otherwise. It runs Coco.Compile, and exits
-   with status 1 if the grammar has errors, 2 if the command line is
-   wrong. *)
+   unless -frames and -o say otherwise. It runs Coco.Compile, ends with
+   "N errors detected" on standard error, as C# does on standard output
+   (PLAN.md D6.3), and exits with status 1 if the grammar has errors, 2
+   if the command line is wrong. Errors go to standard error, and the
+   usage after them; -h writes the usage to standard output. *)
 MODULE CocoMain;
 
-IMPORT Args, Oberon, Texts, Tab, Coco, CRF;
+IMPORT Args, Oberon, Texts, Err, Tab, Coco, CRF;
 
 VAR
 	w: Texts.Writer;
 
-PROCEDURE Usage;
-BEGIN
-	Texts.WriteString(w, "usage: coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG"); Texts.WriteLn(w);
-	Texts.Append(Oberon.Log, w.buf)
-END Usage;
+CONST usage = "usage: coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG";
 
 PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
 BEGIN
-	Texts.WriteString(w, "coco: "); Texts.WriteString(w, s1); Texts.WriteString(w, s2); Texts.WriteLn(w);
-	Usage; HALT(2)
+	Err.String("coco: "); Err.String(s1); Err.String(s2); Err.Ln;
+	Err.String(usage); Err.Ln; HALT(2)
 END Fail;
 
 PROCEDURE Run;
 	VAR i, j: INTEGER; arg, srcName, frameDir, outDir: ARRAY CRF.pathLength OF CHAR;
-		ddt: ARRAY 3 OF CHAR;
+		ddt: ARRAY 3 OF CHAR; e: Coco.Errors; ok: BOOLEAN;
 BEGIN
 	srcName := ""; frameDir := ""; outDir := ""; ddt := "";
 	i := 1;
 	WHILE i < Args.argc DO
 		Args.Get(i, arg);
-		IF (arg = "-h") OR (arg = "-help") OR (arg = "--help") THEN Usage; RETURN
+		IF (arg = "-h") OR (arg = "-help") OR (arg = "--help") THEN
+			Texts.WriteString(w, usage); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf); RETURN
 		ELSIF arg = "-frames" THEN
 			INC(i); IF i >= Args.argc THEN Fail("-frames needs a directory", "") END;
 			Args.Get(i, frameDir)
@@ -64,7 +63,13 @@ BEGIN
 	IF srcName = "" THEN Fail("no grammar given", "") END;
 	Texts.WriteString(w, "Coco/R - Compiler-Compiler (Oberon, after the C# version)"); Texts.WriteLn(w);
 	Texts.Append(Oberon.Log, w.buf);
-	IF ~Coco.Compile(srcName, frameDir, outDir, ddt, NIL) THEN HALT(1) END
+	e := Coco.NewErrors(srcName);
+	ok := Coco.Compile(srcName, frameDir, outDir, ddt, e);
+	Coco.EndLogLine;
+	Err.Int(e.count, 0);
+	IF e.count = 1 THEN Err.String(" error detected") ELSE Err.String(" errors detected") END;
+	Err.Ln;
+	IF ~ok THEN HALT(1) END
 END Run;
 
 BEGIN
