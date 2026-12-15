@@ -27,6 +27,7 @@ CONST
 
 TYPE
 	String* = POINTER TO ARRAY OF CHAR;
+	Char* = Utf8.Rune;  (*a character read: a code point or a byte, or EOF*)
 
 	(*A token (PLAN.md D3.3)*)
 	Token* = POINTER TO TokenDesc;
@@ -61,7 +62,7 @@ TYPE
 		buffer*: Buffer;
 		errors*: Errors;  (*where the scanner reports a comment left open*)
 		t: Token;  (*the token being scanned*)
-		ch: LONGINT;  (*current input character, or EOF*)
+		ch: Char;  (*current input character, or EOF*)
 		pos: LONGINT;  (*position of ch*)
 		col: LONGINT;  (*column of ch*)
 		line: LONGINT;  (*line of ch*)
@@ -88,13 +89,13 @@ BEGIN
 END NewString;
 
 (*The code point at pos, moving pos past it; invalid UTF-8 is U+FFFD*)
-PROCEDURE (b: Buffer) Decode(VAR pos: LONGINT): LONGINT;
+PROCEDURE (b: Buffer) Decode(VAR pos: LONGINT): Char;
 	VAR r: Utf8.Rune; ok: BOOLEAN;
 BEGIN ok := Utf8.Decode(b.buf^, pos, r); RETURN r
 END Decode;
 
 (*The code point at b.pos, not moving past it*)
-PROCEDURE (b: Buffer) PeekDecode(): LONGINT;
+PROCEDURE (b: Buffer) PeekDecode(): Char;
 	VAR pos: LONGINT;
 BEGIN pos := b.pos; RETURN b.Decode(pos)
 END PeekDecode;
@@ -138,8 +139,8 @@ BEGIN
 END OpenString;
 
 (*The next character, or EOF*)
-PROCEDURE (b: Buffer) Read*(): LONGINT;
-	VAR ch: LONGINT;
+PROCEDURE (b: Buffer) Read*(): Char;
+	VAR ch: Char;
 BEGIN
 	IF b.pos >= b.len THEN ch := EOF
 	ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.Decode(b.pos)
@@ -149,8 +150,8 @@ BEGIN
 END Read;
 
 (*The next character, or EOF, without moving past it*)
-PROCEDURE (b: Buffer) Peek*(): LONGINT;
-	VAR ch: LONGINT;
+PROCEDURE (b: Buffer) Peek*(): Char;
+	VAR ch: Char;
 BEGIN
 	IF b.pos >= b.len THEN ch := EOF
 	ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.PeekDecode()

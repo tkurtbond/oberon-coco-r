@@ -35,6 +35,7 @@ make          # build build/pococo
 make test     # pococo regenerates its own scanner and parser unchanged,
               # gives the messages and traces expected, and the
               # examples generate, compile and run
+make test-oc  # the same, built under poc's -OC size model
 make install  # install pococo, its man page and the frames in ~/.local
 make clean
 ```

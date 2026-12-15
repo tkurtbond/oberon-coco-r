@@ -19,6 +19,11 @@
 #                 quotes is in the file it names (tests/quotes.awk);
 #                 and that the hand-written target in target/calc
 #                 (PLAN.md D3.1) compiles and runs
+#   make test-oc  the same tests with pococo, and all they compile, built
+#                 under poc's -OC size model (32-bit INTEGER, 64-bit
+#                 LONGINT; PLAN.md E4.2), in a copy of the tree in
+#                 build-oc/tree, so that the expected outputs, which
+#                 name build/, serve for both
 #   make install  install pococo, its man page and the frames under
 #                 PREFIX (default ~/.local), below DESTDIR if it is set
 #   make uninstall
@@ -36,6 +41,7 @@ POC ?= poc
 POCLIBDIR ?= $(HOME)/.local/lib/poc
 POCFLAGS = -library-path $(POCLIBDIR)
 BUILDDIR = build
+OCDIR = build-oc
 MODULES = BitSet CharSet CRF Tab DFA ParserGen CocoS CocoP Coco CocoMain
 SOURCES = $(addprefix src/,$(addsuffix .Mod,$(MODULES)))
 COCO = $(BUILDDIR)/pococo
@@ -49,7 +55,7 @@ FRAMESDIR = $(PREFIX)/share/pococo/frames
 MAN1DIR = $(PREFIX)/share/man/man1
 CONFIG = $(BUILDDIR)/PococoConfig.Mod
 
-.PHONY: all test test-target install uninstall clean FORCE
+.PHONY: all test test-oc test-target install uninstall clean FORCE
 
 all: $(COCO)
 
@@ -358,5 +364,14 @@ test-target:
 	cd $(TARGET) && (../../$(BUILDDIR)/target/calcmain open.txt 2>&1; echo "status $$?") | diff expected-open.txt -
 	$(BUILDDIR)/target/peektest | diff $(TARGET)/expected-peek.txt -
 
+# the tests under -OC (PLAN.md E4.2), in a copy of the tree without
+# .git and the build directories
+test-oc:
+	rm -rf $(OCDIR) && mkdir -p $(OCDIR)/tree
+	tar -cf - --exclude=./.git --exclude=./$(BUILDDIR) --exclude=./$(OCDIR) . \
+	  | tar -xf - -C $(OCDIR)/tree
+	$(MAKE) -C $(OCDIR)/tree test POCFLAGS="$(POCFLAGS) -OC"
+	@echo "all tests passed under -OC"
+
 clean:
-	rm -rf $(BUILDDIR)
+	rm -rf $(BUILDDIR) $(OCDIR)

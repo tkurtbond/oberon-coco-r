@@ -145,11 +145,12 @@ Factor<VAR type: INTEGER> (. VAR n, d: LONGINT; i: INTEGER; obj: Obj; name: Tast
                               END
                             ELSE SemErr("variable expected")
                             END .)
-  | number               (. (* any LONGINT: CONST's operand has 4 bytes *)
+  | number               (. (* up to 7FFFFFFFH, what CONST's 4 bytes hold,
+                               under -O2 and -OC alike (PLAN.md E4.2) *)
                             n := 0; i := 0;
                             WHILE (t.val[i] # 0X) & (n >= 0) DO
                               d := ORD(t.val[i]) - ORD("0");
-                              IF n <= (MAX(LONGINT) - d) DIV 10 THEN n := 10 * n + d ELSE n := -1 END;
+                              IF n <= (7FFFFFFFH - d) DIV 10 THEN n := 10 * n + d ELSE n := -1 END;
                               INC(i)
                             END;
                             IF n < 0 THEN SemErr("number too large"); n := 0 END;

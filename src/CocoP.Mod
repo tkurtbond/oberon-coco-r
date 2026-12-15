@@ -204,7 +204,7 @@ END Chars;
 PROCEDURE Lower(ch: LONGINT): LONGINT;
 BEGIN
   IF ~p.dfa.ignoreCase THEN (* as it is *)
-  ELSIF p.tab.CodePoints() THEN ch := Unicode.ToLower(ch)
+  ELSIF p.tab.CodePoints() THEN ch := Unicode.ToLower(VAL(Utf8.Rune, ch))
   ELSIF (ch >= ORD("A")) & (ch <= ORD("Z")) THEN INC(ch, 32)
   END;
   RETURN ch

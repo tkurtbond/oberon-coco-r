@@ -16,7 +16,7 @@
      stack is full; Emit, when the code is, sets full.
    - The values are LONGINTs, and DIV truncates, as C#'s "/" does.
    - CONST's operand has 4 bytes, not 2, so that a number in the
-     program can be any LONGINT (C# keeps its low 16 bits). The code
+     program can be up to 2147483647 (C# keeps its low 16 bits). The code
      after a CONST is 2 bytes further on than C#'s, and so are the
      addresses in the listing. The other operands have 2 bytes. *)
 MODULE CodeGen;

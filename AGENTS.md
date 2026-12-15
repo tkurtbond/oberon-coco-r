@@ -17,6 +17,7 @@ B (bug fixes). Cite the ID in commit messages.
 ```sh
 make           # build/pococo
 make test      # bootstrap check, tests/, examples/; ends "all tests passed"
+make test-oc   # the same under -OC, in build-oc/tree; ends "... under -OC"
 make install   # bin/pococo, the man page, the frames, under PREFIX (~/.local)
 make clean
 ```
@@ -200,8 +201,16 @@ make clean
   empty, so an installed pococo's frames cannot hide a missing one.
 - `Oberon.Log` echoes to standard output; `Oberon.Par` and selections
   do not apply. `HALT(n)` exits with status n.
-- The size model is poc's default, `-O2` (INTEGER 16 bits), matching
-  the Oberon system's (PLAN.md E4).
+- **pococo builds under both of poc's size models** (PLAN.md E4):
+  `make` and `make test` use the default, `-O2` (INTEGER 16 bits,
+  LONGINT 32, as on the Oberon system); `make test-oc` runs every test
+  under `-OC` (32 and 64) in a copy of the tree in `build-oc/tree`, so
+  the expected outputs, which name `build/`, serve both. Run both
+  before a commit. Use LONGINT for what can pass 32767; a value for
+  `Utf8` is a `Utf8.Rune` (`SYSTEM.INT32`), which a LONGINT is not
+  under `-OC`: convert with `VAL(Utf8.Rune, x)`, not `SHORT`, which is
+  16 bits under `-O2`. The generated scanner's characters are its
+  `Char` type, `Utf8.Rune` or LONGINT (the frame marker `-->chartype`).
 - **Coco.ATG is in D5's notation** (D5.5): `'\n'`, `'A' .. 'Z'`.
   V2.2 Coco can no longer build it; `CHR(n)` is still legal, and the
   examples and tests use both.

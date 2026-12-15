@@ -760,6 +760,7 @@ CONST
 
 TYPE
   String* = POINTER TO ARRAY OF CHAR;
+  Char* = Utf8.Rune;  (* a character read, or EOF; LONGINT in a byte scanner *)
 
   Token* = POINTER TO TokenDesc;
   TokenDesc* = RECORD
@@ -803,8 +804,8 @@ PROCEDURE OpenString*(s: ARRAY OF CHAR): Buffer;    (* s up to its 0X *)
 PROCEDURE NewErrors*(): Errors;
 PROCEDURE NewScanner*(b: Buffer): Scanner;          (* with a new Errors *)
 
-PROCEDURE (b: Buffer) Read*(): LONGINT;      (* the next character, or EOF *)
-PROCEDURE (b: Buffer) Peek*(): LONGINT;      (* the next character, not read *)
+PROCEDURE (b: Buffer) Read*(): Char;      (* the next character, or EOF *)
+PROCEDURE (b: Buffer) Peek*(): Char;      (* the next character, not read *)
 PROCEDURE (b: Buffer) Pos*(): LONGINT;       (* byte position of the next one *)
 PROCEDURE (b: Buffer) SetPos*(pos: LONGINT);
 PROCEDURE (b: Buffer) GetString*(beg, end: LONGINT): String;  (* bytes beg to end-1 *)
@@ -850,7 +851,9 @@ PROCEDURE (s: Scanner) ResetPeek*;
 
 With `$input=utf8` or `detect`, the scanner reads code points:
 
-- `Buffer.Read` and `Buffer.Peek` return code points, up to U+10FFFF.
+- `Buffer.Read` and `Buffer.Peek` return code points, up to U+10FFFF,
+  as `Char`, which is `Utf8.Rune`, 32 bits under both of poc's size
+  models; in a scanner that reads bytes, `Char` is `LONGINT`.
   `Buffer` has a read-only field `utf8`, which says whether it is read
   as UTF-8 or as Latin-1 bytes, and `SetUtf8*(on: BOOLEAN)` changes
   it. `OpenFile` sets it, past a byte order mark if there is one;
@@ -998,6 +1001,7 @@ replaces it.
 | `-->modulename` | the scanner module's name |
 | `-->imports` | `, Utf8` (and `, Unicode`) for a code-point scanner |
 | `-->declarations` | the token constants, `maxT` and `noKind` |
+| `-->chartype` | the type of a character: `Utf8.Rune`, or `LONGINT` for a byte scanner |
 | `-->buffer` | the code-point buffer's fields |
 | `-->casing1` | the field holding the lowered character, with IGNORECASE |
 | `-->bufferprocs` | the code-point buffer's procedures |

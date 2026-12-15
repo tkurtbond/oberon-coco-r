@@ -1420,9 +1420,13 @@ page and AGENTS.md point to it.
 
 ### Enhancement E1: Install
 
-Open. A `make install` that puts `coco` on PATH and the frame files
-(`frames/`) where it finds them without `-frames`, e.g. `$(PREFIX)/share/coco`,
-with `coco` looking there after the grammar's directory.
+Done with D9.6 (2026-12-14). A `make install` that puts the program
+on PATH and the frame files (`frames/`) where it finds them without
+`-frames`. D9.6 did this: `make install` and `make uninstall` put
+`pococo`, its man page and the frames under `PREFIX` (default
+`~/.local`; the frames in `$(PREFIX)/share/pococo/frames`), pococo
+looks there (`PococoConfig.framesDir`) after `-frames` and the
+grammar's directory, and `make test` checks that it finds them.
 
 ### Enhancement E2: Diagnostics on standard error
 
@@ -1444,12 +1448,56 @@ generated `Errors` writes `file:line:col: message`, and
 
 ### Enhancement E4: Size model
 
-Open. Built with the default `-O2` (16-bit INTEGER, as on the Oberon
+Done (2026-12-14), with E4.1 and E4.2. Built with the default `-O2` (16-bit INTEGER, as on the Oberon
 system). Check the limits that follow (CRS's `col` and line counts,
 table sizes in CRT) and whether `-OC` builds and passes `make test`.
 Decided (2026-12-14): stay with `-O2`; D3 onward uses LONGINT for
 positions, line and column numbers, and anything else that can grow
 past 32767.
+
+Reopened (2026-12-14): pococo should build and pass its tests under
+both `-O2` and `-OC`. Nothing in it needs 16-bit INTEGER; what fails
+under `-OC` is pounicode's `Utf8.Rune`, which is `SYSTEM.INT32`. Under
+`-O2` LONGINT is 32 bits, so a LONGINT character passes as a Rune;
+under `-OC` LONGINT is 64 bits and that is a narrowing, which poc
+refuses. (poc's `INTn` mix with the predeclared integers by width, so
+no change to poc is needed. `SHORT` is no way across: `SHORT` of a
+LONGINT is 16 bits under `-O2`. No predeclared type is 32 bits in
+both models, so Rune stays `SYSTEM.INT32`.)
+
+#### Phase E4.1: Characters as Utf8.Rune
+
+Done (2026-12-14). Decided (2026-12-14): in a scanner that reads UTF-8, the
+characters (`ch`, `valCh`, `Buffer.Read`, `Peek`, `Decode`,
+`PeekDecode`) are `Utf8.Rune`; the frame takes the type from a frame
+part, `Utf8.Rune` or LONGINT by the scanner's encoding, so a Latin-1
+scanner needs no Utf8. A Rune widens to LONGINT by itself in both
+models. pococo's own `Tab` and `DFA`, which keep code points as
+LONGINT, convert with poc's predeclared `VAL(Utf8.Rune, x)` where one
+goes to Utf8. Generated code stays as close to the report as now.
+
+Done: the frame declares `Char* = -->chartype;` and uses `Char` for
+`ch`, `Read` and `Peek`; DFA puts `Utf8.Rune` or `LONGINT` at the
+marker and declares `valCh`, `Decode` and `PeekDecode` as `Char`;
+`Tab.Escape`, DFA's `ToUtf8` and Coco.ATG's `Lower` convert with
+`VAL(Utf8.Rune, x)`. The Reference Manual lists the marker and the
+type. Two warnings' positions in Coco.ATG moved (`expected-good.txt`,
+`expected-twice.txt`).
+
+#### Phase E4.2: make test-oc
+
+Done (2026-12-14). Decided (2026-12-14): a target `test-oc` builds pococo with
+`-OC` in a build directory of its own and runs the tests there,
+generated scanners and parsers and examples included, with the same
+expected outputs; `make test` stays `-O2` only. AGENTS.md says to run
+both before a commit.
+
+Done: `make test-oc` copies the tree, without `.git` and the build
+directories, to `build-oc/tree` and runs `make test` there with
+`-OC` added to `POCFLAGS`; the expected outputs name `build/`, and in
+the copy they still match. Every test passed once Taste's number
+limit was `7FFFFFFFH`, what CONST's 4 bytes hold, and not
+`MAX(LONGINT)`, which is 2^63-1 under `-OC`.
 
 ### Enhancement E5: Documentation of the grammar notation
 
@@ -1473,6 +1521,52 @@ extension of `Errors` gets it, and messages read
 `file:line:col: (pos N) message`, which editors still parse as
 `file:line:col:`. Coco's own `Errors` and the generated `Errors` both
 write it; `target/calc` and the tests' expected outputs are updated.
+
+### Enhancement E7: An Oberon-2 grammar, with -strict
+
+Open. A scanner and parser for poc's Oberon-2, the language of
+Peaseblossom's reference guide (`~/Repos/Oberon/Peaseblossom/doc/
+reference-guide.md`), with a `-strict` mode that accepts only the
+Oberon-2 report, as `poc -strict` does, giving poc's messages (`... is
+not in the Oberon-2 report (-strict)`). Decided (2026-12-14): in
+`examples/oberon2/`, built and tested by `make test`, with a chapter
+in the User Manual. It keeps a symbol table (#3b), so `-strict`
+catches both the extensions that are syntax (initializers, record and
+array literals, declarations after procedures, external procedures
+and variables, `_` and `$` in identifiers, hexadecimal constants of
+16 digits taken as 64-bit patterns) and those found by name when the
+program does not declare its own (HUGEINT, ASSERT, `VAL`, the
+unsigned types, and `SYSTEM`'s names beyond Appendix C); those that
+need types (array assignment, indexing a string constant, `ORD` of a
+set, comparing `SYSTEM.PTR`) are listed as not checked.
+Tested on poc's own sources, which poc compiles with `-strict`, and
+on small inputs that use each extension.
+
+### Enhancement E8: Another of C#'s Coco/R examples
+
+Open. Port another example from Coco/R's home page, as Taste was in
+D9.1. Decided (2026-12-14): first download the candidates (`C/C.atg`,
+the C# grammars `CS/CSharp*.ATG`, `Doc/AST.zip` and others on the
+page) into `/usr/local/sw/src/coco-r`, say what each is, and choose
+then.
+
+### Enhancement E9: pococo's output against C#'s
+
+Open. Check what pococo decides against what Coco/R for C# decides
+on the same grammars: its messages and LL(1) warnings, the `-trace`
+output (FIRST and FOLLOW sets, the DFA's states), token numbers and
+the parser's structure. Decided (2026-12-14), in two phases:
+
+#### Phase E9.1: Coco/R's test suite
+
+Open. Download `Doc/TestSuite.zip`, run pococo on its grammars, and
+explain or fix each difference from C#'s expected output.
+
+#### Phase E9.2: Our own grammars
+
+Open. Build C# Coco/R here (mono or dotnet), run it and pococo on the
+grammars in `tests/` and `examples/`, and explain or fix each
+difference.
 
 ## Bug Fixes
 

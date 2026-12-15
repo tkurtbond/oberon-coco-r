@@ -5,7 +5,9 @@
    that reads code points, not bytes (PLAN.md D8), gets its UTF-8 code
    at the markers imports, buffer, bufferprocs, open, read, peek, addch,
    behind and start; one that reads bytes gets nothing there but what
-   the frame had before.
+   the frame had before. At chartype goes the type of a character:
+   Utf8.Rune for a scanner that reads code points, LONGINT for one that
+   reads bytes (PLAN.md E4.1).
 
    Part of the Oberon port of Coco/R, derived from Coco/R for C#,
    Copyright (c) 1990, 2004 Hanspeter Moessenboeck, University of Linz,
@@ -27,6 +29,7 @@ CONST
 
 TYPE
 	String* = POINTER TO ARRAY OF CHAR;
+	Char* = -->chartype;  (*a character read: a code point or a byte, or EOF*)
 
 	(*A token (PLAN.md D3.3)*)
 	Token* = POINTER TO TokenDesc;
@@ -60,7 +63,7 @@ TYPE
 		buffer*: Buffer;
 		errors*: Errors;  (*where the scanner reports a comment left open*)
 		t: Token;  (*the token being scanned*)
-		ch: LONGINT;  (*current input character, or EOF*)
+		ch: Char;  (*current input character, or EOF*)
 		pos: LONGINT;  (*position of ch*)
 		col: LONGINT;  (*column of ch*)
 		line: LONGINT;  (*line of ch*)
@@ -109,8 +112,8 @@ BEGIN
 END OpenString;
 
 (*The next character, or EOF*)
-PROCEDURE (b: Buffer) Read*(): LONGINT;
-	VAR ch: LONGINT;
+PROCEDURE (b: Buffer) Read*(): Char;
+	VAR ch: Char;
 BEGIN
 	IF b.pos >= b.len THEN ch := EOF
 -->read	ELSE ch := ORD(b.buf[b.pos]); INC(b.pos)
@@ -119,8 +122,8 @@ BEGIN
 END Read;
 
 (*The next character, or EOF, without moving past it*)
-PROCEDURE (b: Buffer) Peek*(): LONGINT;
-	VAR ch: LONGINT;
+PROCEDURE (b: Buffer) Peek*(): Char;
+	VAR ch: Char;
 BEGIN
 	IF b.pos >= b.len THEN ch := EOF
 -->peek	ELSE ch := ORD(b.buf[b.pos])

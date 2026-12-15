@@ -919,7 +919,7 @@ PROCEDURE (dfa: DFA) GenLiterals;
 		NEW(b, 4 * len + 1); j := 0;
 		FOR i := 0 TO len - 1 DO
 			k := 0;
-			IF ~Utf8.Encode(val[i], s, k) THEN s[0] := "?"; k := 1 END;
+			IF ~Utf8.Encode(VAL(Utf8.Rune, val[i]), s, k) THEN s[0] := "?"; k := 1 END;
 			FOR m := 0 TO k - 1 DO b[j] := ORD(s[m]); INC(j) END
 		END;
 		val := b; len := j
@@ -1121,12 +1121,12 @@ END WriteStartChain;
 PROCEDURE (dfa: DFA) WriteBufferProcs;
 BEGIN
 	dfa.PutS("(*The code point at pos, moving pos past it; invalid UTF-8 is U+FFFD*)$");
-	dfa.PutS("PROCEDURE (b: Buffer) Decode(VAR pos: LONGINT): LONGINT;$");
+	dfa.PutS("PROCEDURE (b: Buffer) Decode(VAR pos: LONGINT): Char;$");
 	dfa.PutS("	VAR r: Utf8.Rune; ok: BOOLEAN;$");
 	dfa.PutS("BEGIN ok := Utf8.Decode(b.buf^, pos, r); RETURN r$");
 	dfa.PutS("END Decode;$$");
 	dfa.PutS("(*The code point at b.pos, not moving past it*)$");
-	dfa.PutS("PROCEDURE (b: Buffer) PeekDecode(): LONGINT;$");
+	dfa.PutS("PROCEDURE (b: Buffer) PeekDecode(): Char;$");
 	dfa.PutS("	VAR pos: LONGINT;$");
 	dfa.PutS("BEGIN pos := b.pos; RETURN b.Decode(pos)$");
 	dfa.PutS("END PeekDecode;$$");
@@ -1176,11 +1176,16 @@ BEGIN
 	dfa.tab.WriteTokenConsts(dfa.out);  (* PLAN.md D7.3 *)
 	dfa.PutS("	maxT* = "); dfa.PutI(dfa.tab.terminals.count - 1);
 	dfa.PutS("; noKind = "); dfa.PutI(dfa.tab.noSym.n); dfa.PutS(";");
+	(* a character: a Rune, which is 32 bits under -O2 and -OC alike, or
+	   LONGINT, which a scanner that reads bytes can use without Utf8
+	   (PLAN.md E4.1) *)
+	dfa.CopyFramePart("-->chartype");
+	IF cp THEN dfa.PutS("Utf8.Rune") ELSE dfa.PutS("LONGINT") END;
 	dfa.CopyFramePart("-->buffer");
 	IF cp THEN dfa.PutS("		utf8-: BOOLEAN  (*whether buf is read as UTF-8, or as Latin-1 bytes*)$") END;
 	(* IGNORECASE: s.ch is lowered, s.valCh is what was read (D5.2a) *)
 	dfa.CopyFramePart("-->casing1");
-	IF dfa.ignoreCase THEN dfa.PutS("		valCh: LONGINT;  (*ch before it was lowered, for t.val*)$") END;
+	IF dfa.ignoreCase THEN dfa.PutS("		valCh: Char;  (*ch before it was lowered, for t.val*)$") END;
 	dfa.CopyFramePart("-->bufferprocs");
 	IF cp THEN dfa.WriteBufferProcs END;
 	dfa.CopyFramePart("-->open");

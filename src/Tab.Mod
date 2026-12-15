@@ -505,7 +505,7 @@ BEGIN
 		ELSIF n = 0DH THEN Put("\"); Put("r")
 		ELSIF n = 0AH THEN Put("\"); Put("n")
 		ELSIF n > 0FFFFH THEN  (* no escape: as itself, in UTF-8 (PLAN.md D8) *)
-			k := j; IF Utf8.Encode(n, s^, k) THEN j := k ELSE Put("?") END
+			k := j; IF Utf8.Encode(VAL(Utf8.Rune, n), s^, k) THEN j := k ELSE Put("?") END
 		ELSIF (n < 20H) OR (n > 7FH) THEN
 			Put("\"); Put("u");
 			FOR k := 3 TO 0 BY -1 DO

@@ -1,5 +1,5 @@
-// Division truncates, as in C#; a number may be any LONGINT (C# keeps
-// its low 16 bits); then a runtime error, a division by zero.
+// Division truncates, as in C#; a number may be up to 2147483647 (C#
+// keeps its low 16 bits); then a runtime error, a division by zero.
 program Div {
 	void Main() {
 		int a;
