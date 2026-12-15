@@ -1953,6 +1953,31 @@ test had given it (2026-12-15), with scratch scripts:
   set, without a message, as in C#. 33,000 tokens take 49 seconds, and
   33,000 productions 19 (E17 looks at speed).
 
+### Enhancement E17: Speed of pococo and of the parsers it generates
+
+Done. The generated parsers were timed on large inputs, and pococo on
+the outsized grammars of E16, both profiled with `perf` (2026-12-15):
+
+- **The parsers**: the examples' C parser on `types.c` 4,000 times
+  over (6.3 MB), the Java parser on `Shapes.java` 3,000 times over
+  (6.5 MB), and the Oberon-2 parser on pococo's and poc's sources (30
+  modules, 1.2 MB), the best of three runs. Java and Oberon-2 read 50
+  to 55 MB/s under `-O2` and 37 to 68 under `-OC`; the scanner and
+  parser frames have no hot spot. C read 1.3 MB/s: 96% of its time
+  was in `IsTypeName`, which searched the outermost scope's list of
+  76,000 names. Each scope is now a hash table of 128 chains, and C
+  reads 34 MB/s (User Manual §14.1).
+- **pococo**: `Tab.FindSym`, `FindLiteral` and `NewLiteral` searched
+  lists of all the symbols and literals, and `DFA.DeleteRedundantStates`
+  compared each final state with every later one. The symbols and
+  literals are now also in hash tables of 4,096 chains, and the final
+  states are merged in one pass with one, which leaves the generated
+  code the same. 33,000 tokens took 49 seconds and take 7.7.
+- **Not changed**: `AllNtToTerm` and `CompFollowSets` repeat over all
+  the nonterminals, as C#'s do, so 33,000 productions take 12 seconds
+  and 33,000 with two alternatives each 20. The repo's grammars each
+  take under 10 milliseconds.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path

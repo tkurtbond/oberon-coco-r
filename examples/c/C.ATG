@@ -27,11 +27,16 @@ COMPILER C
      error and finds the errors after it (PLAN.md E14). *)
 IMPORT Out;
 
+  CONST buckets = 128;
+
   TYPE
     Name = POINTER TO NameDesc;
     NameDesc = RECORD text: CS.String; isType: BOOLEAN; next: Name END;
     Scope = POINTER TO ScopeDesc;
-    ScopeDesc = RECORD names: Name; level: INTEGER; outer: Scope END;
+    (* a scope's names, hashed into chains, the newest first in each *)
+    ScopeDesc = RECORD
+      names: ARRAY buckets OF Name; level: INTEGER; outer: Scope
+    END;
 
   VAR
     scope: Scope;  (* the innermost scope; the file's is level 0 *)
@@ -39,9 +44,10 @@ IMPORT Out;
                        the function's body sees *)
 
   PROCEDURE OpenScope;
-    VAR s: Scope;
+    VAR s: Scope; i: INTEGER;
   BEGIN
-    NEW(s); s.names := NIL; s.outer := scope;
+    NEW(s); s.outer := scope;
+    FOR i := 0 TO buckets - 1 DO s.names[i] := NIL END;
     IF scope = NIL THEN s.level := 0 ELSE s.level := scope.level + 1 END;
     scope := s
   END OpenScope;
@@ -50,12 +56,23 @@ IMPORT Out;
   BEGIN scope := scope.outer
   END CloseScope;
 
+  (* the chain that name s is in *)
+  PROCEDURE Hash(s: CS.String): INTEGER;
+    VAR h, i: INTEGER;
+  BEGIN
+    h := 0; i := 0;
+    WHILE (i < LEN(s^)) & (s[i] # 0X) DO
+      h := (h * 31 + ORD(s[i])) MOD buckets; INC(i)
+    END;
+    RETURN h
+  END Hash;
+
   (* enter x's name in the innermost scope; with -d, print it *)
   PROCEDURE Declare(x: CS.Token; isType: BOOLEAN);
-    VAR n: Name; i: INTEGER;
+    VAR n: Name; i, h: INTEGER;
   BEGIN
     NEW(n); n.text := x.val; n.isType := isType;
-    n.next := scope.names; scope.names := n;
+    h := Hash(x.val); n.next := scope.names[h]; scope.names[h] := n;
     IF p.showNames THEN
       FOR i := 1 TO scope.level DO Out.String("  ") END;
       Out.Int(x.line, 0); Out.Char(":"); Out.Int(x.col, 0);
@@ -73,12 +90,12 @@ IMPORT Out;
 
   (* x is a name that, in the innermost scope that has it, is a type's *)
   PROCEDURE IsTypeName(x: CS.Token): BOOLEAN;
-    VAR s: Scope; n: Name;
+    VAR s: Scope; n: Name; h: INTEGER;
   BEGIN
     IF x.kind = identSym THEN
-      s := scope;
+      s := scope; h := Hash(x.val);
       WHILE s # NIL DO
-        n := s.names;
+        n := s.names[h];
         WHILE n # NIL DO
           IF n.text^ = x.val^ THEN RETURN n.isType END;
           n := n.next

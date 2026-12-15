@@ -1452,21 +1452,22 @@ errors, 2 when a file cannot be read.
 ### 14.1 The table of names
 
 The table is in the grammar's declarations (chapter 11 put Taste's
-there too): a list of scopes, each a list of names, the innermost
-first. A name is a type's if `typedef` declared it, in the innermost
-scope that has the name at all, so that a variable hides a type of the
-same name:
+there too): a list of scopes, the innermost first, each a small hash
+table of its names, chains of them by `Hash` of the name, the newest
+first in each. A name is a type's if `typedef` declared it, in the
+innermost scope that has the name at all, so that a variable hides a
+type of the same name:
 
 <!-- file: examples/c/C.ATG -->
 ```oberon
   (* x is a name that, in the innermost scope that has it, is a type's *)
   PROCEDURE IsTypeName(x: CS.Token): BOOLEAN;
-    VAR s: Scope; n: Name;
+    VAR s: Scope; n: Name; h: INTEGER;
   BEGIN
     IF x.kind = identSym THEN
-      s := scope;
+      s := scope; h := Hash(x.val);
       WHILE s # NIL DO
-        n := s.names;
+        n := s.names[h];
         WHILE n # NIL DO
           IF n.text^ = x.val^ THEN RETURN n.isType END;
           n := n.next
@@ -1482,6 +1483,11 @@ A block opens a scope, and so does a parameter list. A function's
 body sees its parameters: the declarator leaves them in `params`, and
 `ExternalDecl` makes them the body's scope. Struct and union members
 and tags are not entered, as C keeps them apart from the other names.
+
+The parser asks the table at nearly every name it reads, so it is
+worth hashing: with one list for each scope, a file of 6 MB, whose
+outermost scope gathers 76,000 names, took 25 times as long
+(PLAN.md E17).
 
 ### 14.2 Entering the names
 

@@ -279,22 +279,28 @@ END FindUsedStates;
 (* take out the states that cannot be reached, make one of equal final
    states, and number the rest again *)
 PROCEDURE (dfa: DFA) DeleteRedundantStates;
+  TYPE
+    (* the first final state with no actions for a token *)
+    Final = POINTER TO RECORD state: State; next: Final END;
   VAR newState: POINTER TO ARRAY OF State; used: BitSet.Set;
-    s1, s2, state: State; a: Action;
+    s1, state: State; a: Action;
+    finals: POINTER TO ARRAY OF Final; f: Final; h: LONGINT;
 BEGIN
   NEW(newState, dfa.lastStateNr + 1);
   used := BitSet.New(dfa.lastStateNr + 1);
   FindUsedStates(dfa.firstState, used);
-  (* make one of equal final states *)
+  (* make one of equal final states: each one with no actions becomes the
+     first such state for its token, found in finals, chains of them by
+     Tab.Hash of the token's name (PLAN.md E17) *)
+  NEW(finals, Tab.hashSize);
+  FOR h := 0 TO Tab.hashSize - 1 DO finals[h] := NIL END;
   s1 := dfa.firstState.next;  (* the first state cannot be final *)
   WHILE s1 # NIL DO
     IF used.Get(s1.nr) & (s1.endOf # NIL) & (s1.firstAction = NIL) & ~s1.ctx THEN
-      s2 := s1.next;
-      WHILE s2 # NIL DO
-        IF used.Get(s2.nr) & (s1.endOf = s2.endOf) & (s2.firstAction = NIL) & ~s2.ctx THEN
-          used.Set(s2.nr, FALSE); newState[s2.nr] := s1
-        END;
-        s2 := s2.next
+      h := Tab.Hash(s1.endOf.name^); f := finals[h];
+      WHILE (f # NIL) & (f.state.endOf # s1.endOf) DO f := f.next END;
+      IF f # NIL THEN used.Set(s1.nr, FALSE); newState[s1.nr] := f.state
+      ELSE NEW(f); f.state := s1; f.next := finals[h]; finals[h] := f
       END
     END;
     s1 := s1.next

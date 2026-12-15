@@ -54,6 +54,7 @@ CONST
   classLitToken* = 3;  (* a token class that may also be a literal *)
 
   initialSize = 16;  (* of a list's array, which doubles as it fills *)
+  hashSize* = 4096;  (* chains in the tables of names and literals (PLAN.md E17) *)
 
   (* what the scanner reads (Tab.input, PLAN.md D8) *)
   bytesInput* = 0;  (* bytes, as Latin-1 *)
@@ -97,7 +98,8 @@ TYPE
     col*: LONGINT;  (* the column there, from 1 *)
     beg*: LONGINT;  (* the byte position there, from 0 *)
     attrPos*: Position;  (* nt: its formal attributes, or NIL *)
-    semPos*: Position  (* pr: its action; nt: its local declarations *)
+    semPos*: Position;  (* pr: its action; nt: its local declarations *)
+    hnext: Symbol  (* t, nt: the next in its chain of Tab.tHash or Tab.ntHash *)
   END;
 
   NodeDesc* = RECORD
@@ -160,7 +162,8 @@ TYPE
     name: String;  (* the literal, in double quotes *)
     text: String;  (* the literal as the grammar spells it *)
     sym: Symbol;
-    next: Literal
+    next: Literal;
+    hnext: Literal  (* the next in its chain of Tab.litHash *)
   END;
 
   (* NoCircularProductions: left --> right, with nothing else *)
@@ -215,6 +218,10 @@ TYPE
     classes-: ClassList;  (* class n is classes.Get(n) *)
     literals: Literal;  (* in the order declared *)
     lastLiteral: Literal;
+    (* chains of the terminals, nonterminals and literals by Hash of
+       their names, each in the order declared (PLAN.md E17) *)
+    tHash, ntHash: ARRAY hashSize OF Symbol;
+    litHash: ARRAY hashSize OF Literal;
     dummyNode: Node;  (* node 0 *)
     dummyName: INTEGER;  (* the next class "#A", "#B", ... *)
     visited: BitSet.Set;  (* marks for graph walks *)
@@ -571,6 +578,33 @@ END CodePoints;
 
 (* ---------- Symbols ---------- *)
 
+(* the chain that name s is in, in Tab.tHash, ntHash or litHash *)
+PROCEDURE Hash* (s: ARRAY OF CHAR): LONGINT;
+  VAR h, i: LONGINT;
+BEGIN
+  h := 0; i := 0;
+  WHILE (i < LEN(s)) & (s[i] # 0X) DO h := (h * 31 + ORD(s[i])) MOD hashSize; INC(i) END;
+  RETURN h
+END Hash;
+
+(* put sym at the end of its chain in table *)
+PROCEDURE Chain (VAR table: ARRAY OF Symbol; sym: Symbol);
+  VAR h: LONGINT; s: Symbol;
+BEGIN
+  sym.hnext := NIL; h := Hash(sym.name^);
+  IF table[h] = NIL THEN table[h] := sym
+  ELSE s := table[h]; WHILE s.hnext # NIL DO s := s.hnext END; s.hnext := sym
+  END
+END Chain;
+
+(* the first symbol in table called name, or NIL *)
+PROCEDURE Lookup (VAR table: ARRAY OF Symbol; name: ARRAY OF CHAR): Symbol;
+  VAR s: Symbol;
+BEGIN
+  s := table[Hash(name)]; WHILE (s # NIL) & (s.name^ # name) DO s := s.hnext END;
+  RETURN s
+END Lookup;
+
 (* a new symbol of type typ (t, nt or pr) *)
 PROCEDURE (tab: Tab) NewSym* (typ: INTEGER; name: ARRAY OF CHAR; line: LONGINT): Symbol;
   VAR sym: Symbol;
@@ -578,44 +612,42 @@ BEGIN
   NEW(sym); sym.typ := typ; sym.name := CocoS.NewString(name); sym.text := sym.name;
   sym.line := line;
   CASE typ OF
-  | t: sym.n := tab.terminals.count; tab.terminals.Add(sym)
+  | t: sym.n := tab.terminals.count; tab.terminals.Add(sym); Chain(tab.tHash, sym)
   | pr: tab.pragmas.Add(sym)  (* numbered by RenumberPragmas *)
-  | nt: sym.n := tab.nonterminals.count; tab.nonterminals.Add(sym)
+  | nt: sym.n := tab.nonterminals.count; tab.nonterminals.Add(sym); Chain(tab.ntHash, sym)
   END;
   RETURN sym
 END NewSym;
 
 (* the terminal or nonterminal called name, or NIL *)
 PROCEDURE (tab: Tab) FindSym* (name: ARRAY OF CHAR): Symbol;
-  VAR i: LONGINT;
+  VAR sym: Symbol;
 BEGIN
-  FOR i := 0 TO tab.terminals.count - 1 DO
-    IF tab.terminals.elem[i].name^ = name THEN RETURN tab.terminals.elem[i] END
-  END;
-  FOR i := 0 TO tab.nonterminals.count - 1 DO
-    IF tab.nonterminals.elem[i].name^ = name THEN RETURN tab.nonterminals.elem[i] END
-  END;
-  RETURN NIL
+  sym := Lookup(tab.tHash, name);
+  IF sym = NIL THEN sym := Lookup(tab.ntHash, name) END;
+  RETURN sym
 END FindSym;
 
 (* the token declared as the literal s, or NIL (C# tab.literals[s]) *)
 PROCEDURE (tab: Tab) FindLiteral* (s: ARRAY OF CHAR): Symbol;
   VAR l: Literal;
 BEGIN
-  l := tab.literals; WHILE (l # NIL) & (l.name^ # s) DO l := l.next END;
+  l := tab.litHash[Hash(s)]; WHILE (l # NIL) & (l.name^ # s) DO l := l.hnext END;
   IF l = NIL THEN RETURN NIL ELSE RETURN l.sym END
 END FindLiteral;
 
 (* record that the literal s, which the grammar spells text, is the
    token sym (C# tab.literals[s] = sym) *)
 PROCEDURE (tab: Tab) NewLiteral* (s, text: ARRAY OF CHAR; sym: Symbol);
-  VAR l: Literal;
+  VAR l: Literal; h: LONGINT;
 BEGIN
-  l := tab.literals; WHILE (l # NIL) & (l.name^ # s) DO l := l.next END;
+  h := Hash(s);
+  l := tab.litHash[h]; WHILE (l # NIL) & (l.name^ # s) DO l := l.hnext END;
   IF l # NIL THEN l.sym := sym
   ELSE
     NEW(l); l.name := CocoS.NewString(s); l.text := CocoS.NewString(text);
     l.sym := sym; l.next := NIL;
+    l.hnext := tab.litHash[h]; tab.litHash[h] := l;  (* a name is in a chain once *)
     IF tab.literals = NIL THEN tab.literals := l ELSE tab.lastLiteral.next := l END;
     tab.lastLiteral := l
   END
@@ -1812,7 +1844,7 @@ END WriteOutputs;
 (* a new table that reports to errors and traces to Oberon.Log; it holds
    the symbol EOF and node 0 *)
 PROCEDURE New* (errors: CocoS.Errors): Tab;
-  VAR tab: Tab; i: INTEGER;
+  VAR tab: Tab; i: INTEGER; j: LONGINT;
 BEGIN
   NEW(tab); tab.errors := errors; NEW(tab.trace); Texts.Open(tab.trace, "");
   tab.srcName := ""; tab.srcDir := ""; tab.frameDir := ""; tab.lastFrameDir := ""; tab.outDir := "";
@@ -1822,6 +1854,9 @@ BEGIN
   tab.nonterminals := NewSymbolList(); tab.nodes := NewNodeList();
   tab.classes := NewClassList();
   tab.literals := NIL; tab.lastLiteral := NIL; tab.dummyName := ORD("A");
+  FOR j := 0 TO hashSize - 1 DO
+    tab.tHash[j] := NIL; tab.ntHash[j] := NIL; tab.litHash[j] := NIL
+  END;
   Texts.OpenWriter(tab.w);
   FOR i := 0 TO LEN(tab.ddt) - 1 DO tab.ddt[i] := FALSE END;
   tab.checkEOF := TRUE; tab.moduleName := ""; tab.moduleArg := FALSE;
