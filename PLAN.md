@@ -1303,12 +1303,25 @@ in Coco's own parser and has no test.
 
 #### Phase D9.3: Documentation
 
-Open. README: the notation, the generated interface, the command line,
+Done (2026-12-14). README: the notation, the generated interface, the command line,
 and how this version differs from C# Coco/R. The C#
 user manual (UserManual.pdf on the home page) describes the notation;
 the README gives the Oberon differences. AGENTS.md: the new modules
 and the bootstrap. D9.4 and D9.5 replace the pointer to C#'s manual
 with manuals of our own; the README then points to them.
+
+The README is rearranged: the command line, with its messages and
+exit status; the notation, as what differs from C#'s User Manual
+(Oberon in the grammar, characters, strings and tokens, options and
+trace switches, V2.2's notation, and the errors C# does not report);
+the generated scanner and parser, with a main program; `Coco.Compile`;
+a short list of the differences from C#, pointing to PLAN's "Decided"
+entries for the reasons; and the examples. It no longer points to
+V2.2's `Coco.Tool` for the notation, and no longer gives exit status
+99, which B4 took away; neither does the man page. AGENTS.md already
+had the modules and the bootstrap; it now notes B4's `CRF.Store` and
+that README.md is where a change to the notation or the interface is
+documented.
 
 #### Phase D9.4: Reference Manual
 

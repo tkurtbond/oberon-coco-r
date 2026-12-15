@@ -134,6 +134,14 @@ make clean
   it in Coco.ATG, build, and regenerate again. Keep a working pococo
   (`build/pococo`, or one built from the last commit) at hand while doing
   so.
+- **CRF.Store makes the file with `Platform.New` before writing it**
+  (PLAN.md B4): poc's `Files.New` makes nothing on disk, and halts the
+  program with status 99 when a file cannot be made, so a module that
+  cannot be written would never be reported as "cannot write".
+- **README.md documents the differences from C#'s User Manual** (the
+  notation, the command line, the generated modules, `Coco.Compile`);
+  a change to any of those goes there, and in `man/pococo.1` if it is
+  the command line (PLAN.md D9.3).
 - **Line ends: the grammar is read as bytes, frames as Oberon texts.**
   Coco reads the grammar with `CocoS.OpenFile` into a `CocoS.Buffer`;
   the scanners (`EOL = 0AX`) make a lone CR an LF and give CR LF as CR
