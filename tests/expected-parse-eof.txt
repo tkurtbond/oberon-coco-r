@@ -1,0 +1,4 @@
+nop
+error 4:5: EOF expected
+1 errors
+status 1

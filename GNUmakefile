@@ -41,7 +41,7 @@ GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 	examples/include/Incl.ATG
 CHECKED = open-comment sections syntax errors noprod unreach circular \
 	underiv ll1 trace dfa states parser chars badchars decls order actions \
-	open-action open-attrs open-string
+	open-action open-attrs open-string options after-end
 
 # The bootstrap: coco generates CocoS.Mod and CocoP.Mod again, byte for
 # byte, also from Coco.ATG with CR LF and with CR line ends (PLAN.md D3.2)
@@ -66,12 +66,16 @@ test: $(COCO) test-target
 	  ($(COCO) -frames src -o $(OUT) tests/$$g.ATG; echo "status $$?") 2>&1 \
 	    | diff tests/expected-$$g.txt - || exit 1; \
 	done
+	# $$checkEOF: on unless the grammar turns it off, as options.ATG does
+	grep -q 'Expect(0)' $(OUT)/ProgP.Mod
+	! grep -q 'Expect(0)' $(OUT)/OptP.Mod
 	# the scanner and parser generated for states.ATG and parser.ATG, and
 	# the scanners for chars.ATG and decls.ATG
 	cd $(OUT) && ln -sf ../../tests/ScanTest.Mod . && $(POC) -o scantest ScanTest.Mod
 	($(OUT)/scantest tests/states.txt 2>&1; echo "status $$?") | diff tests/expected-scan.txt -
 	cd $(OUT) && ln -sf ../../tests/ParseTest.Mod . && $(POC) -o parsetest ParseTest.Mod
 	($(OUT)/parsetest tests/parse.txt 2>&1; echo "status $$?") | diff tests/expected-parse.txt -
+	($(OUT)/parsetest tests/parse-eof.txt 2>&1; echo "status $$?") | diff tests/expected-parse-eof.txt -
 	cd $(OUT) && ln -sf ../../tests/CharsTest.Mod . && $(POC) -o charstest CharsTest.Mod
 	($(OUT)/charstest tests/chars.txt 2>&1; echo "status $$?") | diff tests/expected-chars-scan.txt -
 	cd $(OUT) && ln -sf ../../tests/DeclsTest.Mod . && $(POC) -o declstest DeclsTest.Mod

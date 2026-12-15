@@ -44,11 +44,24 @@ on success, 1 if the grammar has errors or a frame file is missing,
 an output file (it says `-- file not created: <path>`). Coco writes the
 generated modules only at the end, and only if everything succeeded,
 so a failed run writes none of them. A grammar can also set
-the trace switches with the pragma `$digits`: 0 traces the automaton,
-1 lists the first and follow sets (as `-s`), 2 prints the syntax
-graph, 3 traces the computation of the first sets, 4 prints the ANY
-and SYNC sets, 6 lists the symbol table, 7 the cross reference (as
-`-x`), and 8 prints statistics. The traces go to standard output.
+the trace switches with the pragma `$` and digits or C#'s letters:
+0 or A traces the automaton, 1 or F lists the first and follow sets
+(as `-s`), 2 or G prints the syntax graph, 3 or I traces the
+computation of the first sets, 4 or J prints the ANY and SYNC sets,
+6 or S lists the symbol table, 7 or X the cross reference (as `-x`),
+and 8 or P prints statistics. The traces go to standard output. Any
+other letter gives a warning.
+
+Options are pragmas `$name=value`:
+- `$checkEOF=false` leaves out the generated parser's check that the
+  input ends after the start symbol; by default it reports "EOF
+  expected" for text after it, as C#'s does. Coco itself reports text
+  after a grammar's `END name.`.
+- `$module=prefix` is read, with a warning that it is not yet used
+  (PLAN.md D7.5).
+
+An unknown option, or a value `$checkEOF` does not take, gives a
+warning.
 
 The grammar notation is V2.2's (`oberon-text/Coco.Tool`), moving
 toward Coco/R for C#'s (PLAN.md D5). So far:

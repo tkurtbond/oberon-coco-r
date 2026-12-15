@@ -4,7 +4,7 @@ MODULE CocoP;
 IMPORT CocoS, Tab, DFA, ParserGen, CharSet, Texts, Oberon;
 
 CONST
-	maxP        = 47;
+	maxP        = 48;
   maxT        = 46;
   nrSets = 22;
 
@@ -293,6 +293,65 @@ BEGIN
   END
 END NotClosed;
 
+(* a warning at la, the pragma being read *)
+PROCEDURE PragmaWarning(msg: ARRAY OF CHAR);
+BEGIN p.errors.Warning(la.line, la.col, la.pos, msg)
+END PragmaWarning;
+
+(* the trace switches s, "$" and digits and C#'s letters (PLAN.md
+   D5.4); the first that is neither gives a warning, which C# does not
+   give: "$checkEOF = false", spaced, is the switches C, H, E, ... *)
+PROCEDURE Switches(s: ARRAY OF CHAR);
+  VAR i: LONGINT; msg: ARRAY 32 OF CHAR; ch: CHAR; warned: BOOLEAN;
+BEGIN
+  i := 1; warned := FALSE;
+  WHILE s[i] # 0X DO
+    ch := CAP(s[i]);
+    IF ~warned & ((ch < "0") OR (ch > "9")) & (ch # "A") & (ch # "F") & (ch # "G")
+        & (ch # "I") & (ch # "J") & (ch # "P") & (ch # "S") & (ch # "X") THEN
+      msg := "unknown trace switch  "; msg[21] := s[i]; PragmaWarning(msg);
+      warned := TRUE
+    END;
+    INC(i)
+  END;
+  p.tab.SetDDT(s)
+END Switches;
+
+(* the option s, "$name=value" (PLAN.md D5.4): $checkEOF=true|false
+   (D7.1) and $module=prefix (D7.5, not yet used); C# ignores other
+   names and takes any value but true as false, where these give a
+   warning *)
+PROCEDURE Option(s: ARRAY OF CHAR);
+  VAR k, n, i: LONGINT; msg: ARRAY 64 OF CHAR;
+
+  (* s[from .. to-1] is str *)
+  PROCEDURE Is(from, to: LONGINT; str: ARRAY OF CHAR): BOOLEAN;
+    VAR i: LONGINT;
+  BEGIN
+    i := 0;
+    WHILE (from + i < to) & (str[i] # 0X) & (s[from + i] = str[i]) DO INC(i) END;
+    RETURN (from + i = to) & (str[i] = 0X)
+  END Is;
+
+BEGIN
+  k := 0; WHILE s[k] # "=" DO INC(k) END;
+  n := k; WHILE s[n] # 0X DO INC(n) END;
+  IF Is(0, k, "$checkEOF") THEN
+    IF Is(k + 1, n, "true") THEN p.tab.checkEOF := TRUE
+    ELSIF Is(k + 1, n, "false") THEN p.tab.checkEOF := FALSE
+    ELSE PragmaWarning("$checkEOF takes true or false")
+    END
+  ELSIF Is(0, k, "$module") THEN
+    NEW(p.tab.moduleName, n - k);
+    FOR i := k + 1 TO n DO p.tab.moduleName[i - k - 1] := s[i] END;
+    PragmaWarning("$module is not yet used (PLAN.md D7.5)")
+  ELSE
+    msg := "unknown option ";
+    i := 0; WHILE (i < k) & (15 + i < LEN(msg) - 1) DO msg[15 + i] := s[i]; INC(i) END;
+    msg[15 + i] := 0X; PragmaWarning(msg)
+  END
+END Option;
+
 (* sym is declared at tok *)
 PROCEDURE SymAt(sym: Tab.Symbol; tok: CocoS.Token);
 BEGIN sym.line := tok.line; sym.col := tok.col; sym.beg := tok.pos
@@ -311,7 +370,10 @@ END NodeAt;
 			t := la; la := scanner.Scan();
 			IF la.kind <= maxT THEN INC(errDist); EXIT END;
       IF la.kind = 47 THEN
-         p.tab.SetDDT(la.val^) 
+         Switches(la.val^) 
+      END ;
+      IF la.kind = 48 THEN
+         Option(la.val^) 
       END ;
 			la := t
 		END
@@ -468,7 +530,9 @@ END NodeAt;
       SemErr("missing production for grammar name")
     ELSIF p.tab.gramSy.attrPos # NIL THEN
       SemErr("grammar symbol must not have attributes")
-    END;
+    END ;
+    Expect(14);
+    IF la.kind # 0 THEN SynErr(0) END;
     p.tab.noSym := p.tab.NewSym(Tab.t, "???", 0);  (* noSym gets the highest number *)
     p.tab.SetupAnys;
     p.tab.RenumberPragmas;
@@ -493,7 +557,6 @@ END NodeAt;
     END;
     IF p.tab.ddt[6] THEN p.tab.PrintSymbolTable END;
     Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf) ;
-    Expect(14);
   END Coco;
 
   PROCEDURE Declaration;
@@ -984,6 +1047,7 @@ BEGIN
 	NEW(la); NEW(la.val, 1); la.val[0] := 0X;
 	Get;
   Coco;
+  Expect(0);
 
 END Parse;
 

@@ -30,11 +30,14 @@ make clean
     `states.ATG`, `parser.ATG`, and the notation of `chars.ATG`,
     `badchars.ATG`, `decls.ATG` and `order.ATG`, and the errors of
     actions and attributes cut off, `actions.ATG`, `open-action.ATG`,
-    `open-attrs.ATG` and `open-string.ATG`;
+    `open-attrs.ATG` and `open-string.ATG`, the options and trace
+    letters of `options.ATG`, and text after the grammar,
+    `after-end.ATG`;
   - `tests/ScanTest.Mod` on `states.txt`, with the scanner made from
     `states.ATG` (`expected-scan.txt`), and `tests/ParseTest.Mod` on
     `parse.txt`, with the parser made from `parser.ATG`
-    (`expected-parse.txt`), and `tests/CharsTest.Mod` on `chars.txt`
+    (`expected-parse.txt`) and on `parse-eof.txt`, text after the end
+    (`expected-parse-eof.txt`), and `tests/CharsTest.Mod` on `chars.txt`
     and `tests/DeclsTest.Mod` on `decls.txt`, with the scanners made
     from `chars.ATG` and `decls.ATG` (`expected-chars-scan.txt`,
     `expected-decls-scan.txt`);

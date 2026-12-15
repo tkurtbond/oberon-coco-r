@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/after-end.ATG
+tests/after-end.ATG:7:1: (pos 132) EOF expected
+
+status 1

@@ -1,0 +1,4 @@
+(* input for ParseTest: text after the end is an error, as $checkEOF is
+   on (PLAN.md D5.4) *)
+nop;
+end extra

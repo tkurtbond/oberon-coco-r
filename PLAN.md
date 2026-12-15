@@ -831,9 +831,26 @@ Tested by `tests/actions.ATG` (bad strings), `open-action.ATG`,
 
 #### Phase D5.4: Options
 
-Open. Option pragmas `$name=value`. `$checkEOF=true|false` (D7.1) and a
-module-name option (D7.5) are the first. The `$` trace switches take
-C#'s letters (`A F G I J P S X`) as well as V2.2's digits.
+Done (2026-12-14). Option pragmas `$name=value` (C#'s `optionSym`,
+`Coco.ATG`'s `Option`), and the `$` trace switches take C#'s letters
+(`A F G I J P S X`) as well as V2.2's digits (`Switches`; `Tab.SetDDT`
+had them since D4.1). Decided:
+- **`$checkEOF`** came with D7.1, done here: the generated parser
+  expects EOF after the start symbol unless `$checkEOF=false`. Coco's
+  own parser checks this too, before it generates, so text after a
+  grammar's `END name.` is an error and no modules are written.
+- **`$module=prefix`** is read into `Tab.moduleName`, with the warning
+  "$module is not yet used (PLAN.md D7.5)", until D7.5.
+- **Warnings C# does not give**: an unknown option ("unknown option
+  $colour"), a value `$checkEOF` does not take ("$checkEOF takes true
+  or false"; C# takes anything but `true` as false), and the first
+  letter in a `$` pragma that is no trace switch ("unknown trace
+  switch Z"), so that `$checkEOF = false`, spaced, which is the trace
+  switches C, H, E, ..., does not go unnoticed.
+
+Tested by `tests/options.ATG` (its parser has no `Expect(0)`, which
+the GNUmakefile checks, and `parser.ATG`'s has), `tests/after-end.ATG`,
+and ParseTest on `tests/parse-eof.txt`.
 
 #### Phase D5.5: Coco.ATG in the new notation
 
@@ -887,8 +904,9 @@ Open.
 
 #### Phase D7.1: checkEOF
 
-Open. Unless `$checkEOF=false`, the parser expects EOF after the start
-symbol.
+Done with D5.4 (2026-12-14). Unless `$checkEOF=false`, the parser
+expects EOF after the start symbol: `ParserGen` writes `Expect(0)`
+after its call in `Parse`.
 
 #### Phase D7.2: CASE for alternatives
 
@@ -933,7 +951,9 @@ Open. Keep the previous generated module as `name.Mod.old`.
 Open. The equivalent of C#'s `-namespace` and Java's `-package`: a
 `-module prefix` option and a `$module=` pragma, which name the
 generated modules `<prefix>Scanner` and `<prefix>Parser`. Without them,
-the modules are `<Grammar>S` and `<Grammar>P` as now.
+the modules are `<Grammar>S` and `<Grammar>P` as now. D5.4 reads
+`$module` into `Tab.moduleName`, with a warning that it is not yet
+used; D7.5 removes the warning.
 
 #### Phase D7.6: Trace output
 

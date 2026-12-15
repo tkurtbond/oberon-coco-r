@@ -1,0 +1,7 @@
+(* Coco's parser expects the end of the file after the grammar
+   (PLAN.md D5.4, D7.1). *)
+COMPILER A
+PRODUCTIONS
+  A = "a".
+END A.
+B = "b".

@@ -1,7 +1,7 @@
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 src/Coco.ATG checking
-src/Coco.ATG:410:1: (pos 18927) warning: Expression deletable
-src/Coco.ATG:418:1: (pos 19320) warning: Term deletable
+src/Coco.ATG:473:1: (pos 21433) warning: Expression deletable
+src/Coco.ATG:481:1: (pos 21826) warning: Term deletable
  +parser +scanner generated
 status 0
 Coco/R - Compiler-Compiler (Oberon, after the C# version)

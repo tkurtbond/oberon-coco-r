@@ -179,6 +179,8 @@ TYPE
 		semDeclPos*: Position;  (* the grammar's declarations, after COMPILER name *)
 		ignored*: CharSet.Set;  (* the characters the scanner skips *)
 		ddt*: ARRAY 10 OF BOOLEAN;  (* trace switches, $0 to $9 *)
+		checkEOF*: BOOLEAN;  (* the parser expects EOF after the start symbol: $checkEOF *)
+		moduleName*: CocoS.String;  (* $module, NIL if not given; not yet used (PLAN.md D7.5) *)
 		gramSy*: Symbol;  (* the start symbol *)
 		eofSy*: Symbol;
 		noSym*: Symbol;  (* stands for a symbol that is not one *)
@@ -1591,6 +1593,7 @@ BEGIN
 	tab.literals := NIL; tab.lastLiteral := NIL; tab.dummyName := ORD("A");
 	Texts.OpenWriter(tab.w);
 	FOR i := 0 TO LEN(tab.ddt) - 1 DO tab.ddt[i] := FALSE END;
+	tab.checkEOF := TRUE; tab.moduleName := NIL;
 	tab.eofSy := tab.NewSym(t, "EOF", 0);
 	tab.dummyNode := tab.NewNode(eps, NIL, 0);
 	RETURN tab

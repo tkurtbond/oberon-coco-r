@@ -29,7 +29,9 @@
    - An option whose first set is what is already checked has no test.
    - The code is indented with spaces, as V2.2's is; actions keep their
      indentation, less the column they start at.
-   - No checkEOF (PLAN.md D7.1) and no token constants (D7.3).
+   - Parse expects EOF after the start symbol unless $checkEOF=false
+     (PLAN.md D7.1), as C#'s does.
+   - No token constants (D7.3).
    The statistics ($8) are C#'s, and go to tab.trace. *)
 MODULE ParserGen;
 
@@ -514,6 +516,7 @@ BEGIN
 	pgen.CopyFramePart("-->productions"); pgen.GenForwardRefs; pgen.GenProductions;
 	pgen.CopyFramePart("-->parseRoot");
 	pgen.Indent(2); pgen.PutS(pgen.tab.gramSy.name^); pgen.PutS(";$");
+	IF pgen.tab.checkEOF THEN pgen.Indent(2); pgen.PutS("Expect(0);$") END;
 	pgen.CopyFramePart("-->initialization"); pgen.InitSets;
 	pgen.CopyFramePart("-->modulename"); pgen.PutS(parser);
 	pgen.CopyFramePart("");  (* the rest of the frame *)

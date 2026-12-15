@@ -309,59 +309,74 @@ BEGIN
 			ELSE t.kind := 5; EXIT
 			END
 		| 6: recLen := s.tlen; recKind := 47;
-			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN
+			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
 			ELSE t.kind := 47; EXIT
 			END
-		| 7:
+		| 7: recLen := s.tlen; recKind := 48;
+			IF ((s.ch>=ORD("-")) & (s.ch<=ORD(".")) OR (s.ch>=ORD("0")) & (s.ch<=ORD(":")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
+			ELSE t.kind := 48; EXIT
+			END
+		| 8:
 			IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=34) OR (s.ch=ORD("\"))) THEN
-			ELSIF (s.ch = ORD("\")) THEN state := 9;
+			ELSIF (s.ch = ORD("\")) THEN state := 11;
 			ELSIF (s.ch = 10) THEN state := 4;
 			ELSIF (s.ch = 34) THEN state := 2;
 			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
-		| 8:
+		| 9:
 			IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=ORD("'")) OR (s.ch=ORD("\"))) THEN
-			ELSIF (s.ch = ORD("\")) THEN state := 10;
+			ELSIF (s.ch = ORD("\")) THEN state := 12;
 			ELSIF (s.ch = 10) THEN state := 4;
 			ELSIF (s.ch = ORD("'")) THEN state := 3;
 			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
-		| 9:
-			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 7;
-			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+		| 10: recLen := s.tlen; recKind := 47;
+			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
+			ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN state := 13;
+			ELSE t.kind := 47; EXIT
 			END
-		| 10:
+		| 11:
 			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 8;
 			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
-		| 11: t.kind := 8; EXIT
-		| 12: t.kind := 13; EXIT
-		| 13: t.kind := 25; EXIT
-		| 14: t.kind := 26; EXIT
-		| 15: t.kind := 29; EXIT
-		| 16: t.kind := 30; EXIT
-		| 17: t.kind := 33; EXIT
-		| 18: t.kind := 34; EXIT
-		| 19: t.kind := 35; EXIT
-		| 20: t.kind := 36; EXIT
-		| 21: t.kind := 38; EXIT
-		| 22: t.kind := 39; EXIT
-		| 23: t.kind := 40; EXIT
-		| 24: t.kind := 41; EXIT
-		| 25: t.kind := 44; EXIT
-		| 26: t.kind := 45; EXIT
-		| 27: recLen := s.tlen; recKind := 14;
-			IF (s.ch = ORD(".")) THEN state := 16;
-			ELSIF (s.ch = ORD(">")) THEN state := 19;
-			ELSIF (s.ch = ORD(")")) THEN state := 26;
+		| 12:
+			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 9;
+			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+			END
+		| 13: recLen := s.tlen; recKind := 47;
+			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
+			ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
+			ELSIF (s.ch = ORD("=")) THEN state := 7;
+			ELSE t.kind := 47; EXIT
+			END
+		| 14: t.kind := 8; EXIT
+		| 15: t.kind := 13; EXIT
+		| 16: t.kind := 25; EXIT
+		| 17: t.kind := 26; EXIT
+		| 18: t.kind := 29; EXIT
+		| 19: t.kind := 30; EXIT
+		| 20: t.kind := 33; EXIT
+		| 21: t.kind := 34; EXIT
+		| 22: t.kind := 35; EXIT
+		| 23: t.kind := 36; EXIT
+		| 24: t.kind := 38; EXIT
+		| 25: t.kind := 39; EXIT
+		| 26: t.kind := 40; EXIT
+		| 27: t.kind := 41; EXIT
+		| 28: t.kind := 44; EXIT
+		| 29: t.kind := 45; EXIT
+		| 30: recLen := s.tlen; recKind := 14;
+			IF (s.ch = ORD(".")) THEN state := 19;
+			ELSIF (s.ch = ORD(">")) THEN state := 22;
+			ELSIF (s.ch = ORD(")")) THEN state := 29;
 			ELSE t.kind := 14; EXIT
 			END
-		| 28: recLen := s.tlen; recKind := 28;
-			IF (s.ch = ORD(".")) THEN state := 25;
+		| 31: recLen := s.tlen; recKind := 28;
+			IF (s.ch = ORD(".")) THEN state := 28;
 			ELSE t.kind := 28; EXIT
 			END
-		| 29: recLen := s.tlen; recKind := 32;
-			IF (s.ch = ORD(".")) THEN state := 18;
+		| 32: recLen := s.tlen; recKind := 32;
+			IF (s.ch = ORD(".")) THEN state := 21;
 			ELSE t.kind := 32; EXIT
 			END
 		END
@@ -419,23 +434,23 @@ BEGIN
 	start[95] := 1;
 	FOR i := 97 TO 122 DO start[i] := 1 END;
 	FOR i := 48 TO 57 DO start[i] := 5 END;
-	start[34] := 7;
-	start[39] := 8;
-	start[36] := 6;
-	start[59] := 11;
-	start[61] := 12;
-	start[46] := 27;
-	start[43] := 13;
-	start[45] := 14;
-	start[40] := 28;
-	start[41] := 15;
-	start[60] := 29;
-	start[62] := 17;
-	start[124] := 20;
-	start[91] := 21;
-	start[93] := 22;
-	start[123] := 23;
-	start[125] := 24;
+	start[34] := 8;
+	start[39] := 9;
+	start[36] := 10;
+	start[59] := 14;
+	start[61] := 15;
+	start[46] := 30;
+	start[43] := 16;
+	start[45] := 17;
+	start[40] := 31;
+	start[41] := 18;
+	start[60] := 32;
+	start[62] := 20;
+	start[124] := 23;
+	start[91] := 24;
+	start[93] := 25;
+	start[123] := 26;
+	start[125] := 27;
 END InitStart;
 
 BEGIN

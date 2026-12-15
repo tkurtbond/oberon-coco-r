@@ -1,0 +1,32 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/options.ATG
+tests/options.ATG:8:1: (pos 300) warning: $module is not yet used (PLAN.md D7.5)
+tests/options.ATG:9:1: (pos 312) warning: $checkEOF takes true or false
+tests/options.ATG:10:1: (pos 328) warning: unknown option $colour
+tests/options.ATG:11:1: (pos 340) warning: unknown trace switch Z
+ checking
+
+Cross reference list:
+--------------------
+
+  "a"            13
+  "b"            13
+  Opt           -13
+
+
+ +parser +scanner generated
+Symbol Table:
+------------
+
+ nr name          typ  hasAt graph  del    line tokenKind
+  0 EOF            t    false                 0 fixedToken
+  1 "a"            t    false                13 fixedToken
+  2 "b"            t    false                13 fixedToken
+  3 ???            t    false                 0 fixedToken
+  0 Opt            nt   false     1 false    13 fixedToken
+
+Literal Tokens:
+--------------
+
+
+status 0
