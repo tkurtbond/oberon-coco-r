@@ -50,6 +50,22 @@ graph, 3 traces the computation of the first sets, 4 prints the ANY
 and SYNC sets, 6 lists the symbol table, 7 the cross reference (as
 `-x`), and 8 prints statistics. The traces go to standard output.
 
+The grammar notation is V2.2's (`oberon-text/Coco.Tool`), moving
+toward Coco/R for C#'s (PLAN.md D5). So far:
+- `'x'` is a character and `"..."` a string; both take the escapes
+  `\\ \' \" \r \n \t \0 \a \b \f \v`, and `\uXXXX` or `\xXXXX`
+  with exactly four hex digits. A `'...'` of more than one character
+  is still taken as a string, with the warning `use "..." for a
+  string`. `CHR(n)` still works too.
+- CHARACTERS take ranges: `'a' .. 'z'`, `CHR(0) .. CHR(31)`. A set
+  may hold characters up to `\uffff`, but the scanner reads bytes, and
+  a token or literal may use only `0X` to `0FFX`.
+- Identifiers may contain `_`.
+- A literal is the same token however it is written: `"a"`, `'a'` and
+  `"\u0061"` are one.
+- Actions are read with the same tokens, so an Oberon string holding
+  a backslash, `"\"`, is not ended where Oberon ends it: write `5CX`.
+
 The generated scanner reads a `Buffer`: `XS.OpenFile(name)` reads a
 file (NIL if it cannot) and `XS.OpenString(s)` takes a string.
 `XS.NewScanner(buffer)` makes a scanner, whose `Scan` returns the next
@@ -126,7 +142,8 @@ of its own.
 
 `oberon-text/Coco.Tool` is the original's tool text, which describes
 how Coco was used within the Oberon system; it also explains the
-grammar notation, which coco still reads (until D5), with examples.
+grammar notation, with examples; coco reads it, with the additions
+under "Using it" (PLAN.md D5).
 
 ## Changing Coco
 

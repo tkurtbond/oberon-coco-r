@@ -27,11 +27,13 @@ make clean
   - its messages and traces against `tests/expected-*.txt`: the
     grammars that must read cleanly (`expected-good.txt`), a grammar
     per check of Tab's and DFA's, `trace.ATG`, the automaton of
-    `states.ATG`, and `parser.ATG`;
+    `states.ATG`, `parser.ATG`, and the notation of `chars.ATG` and
+    `badchars.ATG`;
   - `tests/ScanTest.Mod` on `states.txt`, with the scanner made from
     `states.ATG` (`expected-scan.txt`), and `tests/ParseTest.Mod` on
     `parse.txt`, with the parser made from `parser.ATG`
-    (`expected-parse.txt`);
+    (`expected-parse.txt`), and `tests/CharsTest.Mod` on `chars.txt`,
+    with the scanner made from `chars.ATG` (`expected-chars-scan.txt`);
   - `tests/SetTest.Mod`, the sets and Tab's lists (`expected-sets.txt`);
   - `tests/TwiceTest.Mod`, which compiles several grammars, some with
     errors, in one process (`expected-twice.txt`), and must write the
@@ -98,12 +100,15 @@ make clean
   strings is a line end too. Both become LF on output.
 - Generated code must compile with poc: test a change to the code
   generators (DFA, ParserGen) or the frames with `make test`, whose
-  examples and `tests/states.ATG` and `tests/parser.ATG` cover
-  grammars other than Coco's own.
+  examples and `tests/states.ATG`, `tests/parser.ATG` and
+  `tests/chars.ATG` cover grammars other than Coco's own.
 - `Oberon.Log` echoes to standard output; `Oberon.Par` and selections
   do not apply. `HALT(n)` exits with status n.
 - The size model is poc's default, `-O2` (INTEGER 16 bits), matching
   the Oberon system's (PLAN.md E4).
+- **A backslash in an action** must not be in an Oberon string:
+  actions are scanned with Coco.ATG's tokens, where `\` escapes, so
+  `"\"` does not end. Write `5CX` (PLAN.md D5.1).
 - Temporary files go in `/usr/local/sw/tmp`, not `/tmp`.
 - **Coco/R for C# is the reference.** Its sources are in
   `/usr/local/sw/src/coco-r/CS/src`. To build it, copy the `*.cs` and

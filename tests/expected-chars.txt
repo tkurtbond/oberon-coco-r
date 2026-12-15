@@ -1,0 +1,62 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/chars.ATG checking
+tests/chars.ATG:25:3: (pos 636) warning: Chars deletable
+ +parser +scanner
+
+---------- states ----------
+                 0: letter   1
+                    quote   2
+                    wide   6
+                    '<'   3
+                     92   7
+                    '$'   8
+E(ident       )  1: #A   1
+E(quoted      )  2: #C   2
+                 3:   9   4
+                 4: '>'   5
+E(tabbed      )  5:
+E(accent      )  6: wide   6
+E(back        )  7: letter   7
+E(option      )  8: letter   8
+
+---------- character classes ----------
+lower_case: 'a'..'z' 
+letter    : 'A'..'Z' '_' 'a'..'z' 
+digit     : '0'..'9' 
+quote     : '"' 39 
+ctl       : 1..4 
+wide      : 233 256..65535 
+tab_      : 9 
+#A        : '0'..'9' 'A'..'Z' '_' 'a'..'z' 
+#B        : '"' 39 'A'..'Z' '_' 'a'..'z' 
+#C        : 1..4 '"' 39 'A'..'Z' '_' 'a'..'z' 
+
+ generated
+Symbol Table:
+------------
+
+ nr name          typ  hasAt graph  del    line tokenKind
+  0 EOF            t    false                 0 fixedToken
+  1 ident          t    false                15 classLitToken
+  2 quoted         t    false                16 classLitToken
+  3 tabbed         t    false                17 fixedToken
+  4 accent         t    false                18 classToken
+  5 if_            t    false                19 litToken
+  6 back           t    false                20 classLitToken
+  7 "x"            t    false                26 litToken
+  8 "y"            t    false                26 litToken
+  9 "\"q"          t    false                26 litToken
+ 10 "\'\""         t    false                26 litToken
+ 11 "\'\u0001"     t    false                26 litToken
+ 12 "\\b"          t    false                26 litToken
+ 13 ???            t    false                 0 fixedToken
+ 14 option         pr   false                22 classToken
+  0 Chars          nt   false    25 true     25 fixedToken
+
+Literal Tokens:
+--------------
+_tabbed = "<\t>".
+_if_ = "if".
+
+
+status 0

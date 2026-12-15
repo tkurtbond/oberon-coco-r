@@ -191,13 +191,31 @@ END CopySection;
 (* ---------- Error messages ---------- *)
 
 (* the next error message, of kind errTyp about sym, as a case of
-   SynErr; its number is pgen.errorNr *)
+   SynErr; its number is pgen.errorNr. A literal's name, which Tab.Escape
+   made, is in single quotes, and a double quote in it is \u0022, so
+   that the message fits in an Oberon string (C# shows the name in
+   double quotes) *)
 PROCEDURE (pgen: ParserGen) GenErrorMsg (errTyp: INTEGER; sym: Tab.Symbol);
-	VAR i: LONGINT; name: ARRAY 256 OF CHAR;
+	VAR i, j: LONGINT; name: ARRAY 256 OF CHAR;
+
+	PROCEDURE Put (ch: CHAR);
+	BEGIN
+		IF j < LEN(name) - 1 THEN name[j] := ch; INC(j) END
+	END Put;
+
 BEGIN
 	INC(pgen.errorNr);
-	COPY(sym.name^, name);
-	i := 0; WHILE name[i] # 0X DO IF name[i] = 22X THEN name[i] := "'" END; INC(i) END;
+	i := 0; j := 0;
+	WHILE sym.name[i] # 0X DO
+		IF (sym.name[i] = "\") & (sym.name[i+1] = 22X) THEN
+			Put("\"); Put("u"); Put("0"); Put("0"); Put("2"); Put("2"); INC(i)
+		ELSIF sym.name[i] = 22X THEN Put("'")
+		ELSIF sym.name[i] = "\" THEN Put("\"); INC(i); Put(sym.name[i])
+		ELSE Put(sym.name[i])
+		END;
+		INC(i)
+	END;
+	name[j] := 0X;
 	IF pgen.errorNr > 0 THEN Texts.WriteLn(pgen.err) END;  (* the frame ends the last line *)
 	Texts.Write(pgen.err, 9X); Texts.WriteString(pgen.err, "| ");
 	Texts.WriteInt(pgen.err, pgen.errorNr, 0);

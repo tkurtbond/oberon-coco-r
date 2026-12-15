@@ -4,8 +4,8 @@ MODULE CocoP;
 IMPORT CocoS, Tab, DFA, ParserGen, CharSet, Texts, Oberon;
 
 CONST
-	maxP        = 44;
-  maxT        = 43;
+	maxP        = 46;
+  maxT        = 45;
   nrSets = 22;
 
 	minErrDist = 2;  (*tokens to read after an error before the next is reported*)
@@ -48,60 +48,63 @@ BEGIN
 	| 0: e.Error(line, col, pos, "EOF expected")
 	| 1: e.Error(line, col, pos, "ident expected")
 	| 2: e.Error(line, col, pos, "string expected")
-	| 3: e.Error(line, col, pos, "badString expected")
-	| 4: e.Error(line, col, pos, "number expected")
-	| 5: e.Error(line, col, pos, "'COMPILER' expected")
-	| 6: e.Error(line, col, pos, "'IMPORT' expected")
-	| 7: e.Error(line, col, pos, "';' expected")
-	| 8: e.Error(line, col, pos, "'GLOBAL' expected")
-	| 9: e.Error(line, col, pos, "'FIELDS' expected")
-	| 10: e.Error(line, col, pos, "'PRODUCTIONS' expected")
-	| 11: e.Error(line, col, pos, "'=' expected")
-	| 12: e.Error(line, col, pos, "'.' expected")
-	| 13: e.Error(line, col, pos, "'END' expected")
-	| 14: e.Error(line, col, pos, "'CHARACTERS' expected")
-	| 15: e.Error(line, col, pos, "'TOKENS' expected")
-	| 16: e.Error(line, col, pos, "'PRAGMAS' expected")
-	| 17: e.Error(line, col, pos, "'COMMENTS' expected")
-	| 18: e.Error(line, col, pos, "'FROM' expected")
-	| 19: e.Error(line, col, pos, "'TO' expected")
-	| 20: e.Error(line, col, pos, "'NESTED' expected")
-	| 21: e.Error(line, col, pos, "'IGNORE' expected")
-	| 22: e.Error(line, col, pos, "'CASE' expected")
-	| 23: e.Error(line, col, pos, "'+' expected")
-	| 24: e.Error(line, col, pos, "'-' expected")
-	| 25: e.Error(line, col, pos, "'CHR' expected")
-	| 26: e.Error(line, col, pos, "'(' expected")
-	| 27: e.Error(line, col, pos, "')' expected")
-	| 28: e.Error(line, col, pos, "'ANY' expected")
-	| 29: e.Error(line, col, pos, "'<' expected")
-	| 30: e.Error(line, col, pos, "'>' expected")
-	| 31: e.Error(line, col, pos, "'<.' expected")
-	| 32: e.Error(line, col, pos, "'.>' expected")
-	| 33: e.Error(line, col, pos, "'|' expected")
-	| 34: e.Error(line, col, pos, "'WEAK' expected")
-	| 35: e.Error(line, col, pos, "'[' expected")
-	| 36: e.Error(line, col, pos, "']' expected")
-	| 37: e.Error(line, col, pos, "'{' expected")
-	| 38: e.Error(line, col, pos, "'}' expected")
-	| 39: e.Error(line, col, pos, "'SYNC' expected")
-	| 40: e.Error(line, col, pos, "'CONTEXT' expected")
-	| 41: e.Error(line, col, pos, "'(.' expected")
-	| 42: e.Error(line, col, pos, "'.)' expected")
-	| 43: e.Error(line, col, pos, "??? expected")
-	| 44: e.Error(line, col, pos, "this symbol not expected in Coco")
-	| 45: e.Error(line, col, pos, "invalid Declaration")
-	| 46: e.Error(line, col, pos, "invalid Declaration")
+	| 3: e.Error(line, col, pos, "char expected")
+	| 4: e.Error(line, col, pos, "badString expected")
+	| 5: e.Error(line, col, pos, "number expected")
+	| 6: e.Error(line, col, pos, "'COMPILER' expected")
+	| 7: e.Error(line, col, pos, "'IMPORT' expected")
+	| 8: e.Error(line, col, pos, "';' expected")
+	| 9: e.Error(line, col, pos, "'GLOBAL' expected")
+	| 10: e.Error(line, col, pos, "'FIELDS' expected")
+	| 11: e.Error(line, col, pos, "'PRODUCTIONS' expected")
+	| 12: e.Error(line, col, pos, "'=' expected")
+	| 13: e.Error(line, col, pos, "'.' expected")
+	| 14: e.Error(line, col, pos, "'END' expected")
+	| 15: e.Error(line, col, pos, "'CHARACTERS' expected")
+	| 16: e.Error(line, col, pos, "'TOKENS' expected")
+	| 17: e.Error(line, col, pos, "'PRAGMAS' expected")
+	| 18: e.Error(line, col, pos, "'COMMENTS' expected")
+	| 19: e.Error(line, col, pos, "'FROM' expected")
+	| 20: e.Error(line, col, pos, "'TO' expected")
+	| 21: e.Error(line, col, pos, "'NESTED' expected")
+	| 22: e.Error(line, col, pos, "'IGNORE' expected")
+	| 23: e.Error(line, col, pos, "'CASE' expected")
+	| 24: e.Error(line, col, pos, "'+' expected")
+	| 25: e.Error(line, col, pos, "'-' expected")
+	| 26: e.Error(line, col, pos, "'CHR' expected")
+	| 27: e.Error(line, col, pos, "'(' expected")
+	| 28: e.Error(line, col, pos, "')' expected")
+	| 29: e.Error(line, col, pos, "'..' expected")
+	| 30: e.Error(line, col, pos, "'ANY' expected")
+	| 31: e.Error(line, col, pos, "'<' expected")
+	| 32: e.Error(line, col, pos, "'>' expected")
+	| 33: e.Error(line, col, pos, "'<.' expected")
+	| 34: e.Error(line, col, pos, "'.>' expected")
+	| 35: e.Error(line, col, pos, "'|' expected")
+	| 36: e.Error(line, col, pos, "'WEAK' expected")
+	| 37: e.Error(line, col, pos, "'[' expected")
+	| 38: e.Error(line, col, pos, "']' expected")
+	| 39: e.Error(line, col, pos, "'{' expected")
+	| 40: e.Error(line, col, pos, "'}' expected")
+	| 41: e.Error(line, col, pos, "'SYNC' expected")
+	| 42: e.Error(line, col, pos, "'CONTEXT' expected")
+	| 43: e.Error(line, col, pos, "'(.' expected")
+	| 44: e.Error(line, col, pos, "'.)' expected")
+	| 45: e.Error(line, col, pos, "??? expected")
+	| 46: e.Error(line, col, pos, "this symbol not expected in Coco")
 	| 47: e.Error(line, col, pos, "invalid Declaration")
-	| 48: e.Error(line, col, pos, "invalid AttrDecl")
-	| 49: e.Error(line, col, pos, "this symbol not expected in TokenDecl")
-	| 50: e.Error(line, col, pos, "invalid TokenDecl")
-	| 51: e.Error(line, col, pos, "invalid SimSet")
-	| 52: e.Error(line, col, pos, "invalid Sym")
-	| 53: e.Error(line, col, pos, "invalid Term")
-	| 54: e.Error(line, col, pos, "invalid Factor")
-	| 55: e.Error(line, col, pos, "invalid Attribs")
-	| 56: e.Error(line, col, pos, "invalid TokenFactor")
+	| 48: e.Error(line, col, pos, "invalid Declaration")
+	| 49: e.Error(line, col, pos, "invalid Declaration")
+	| 50: e.Error(line, col, pos, "invalid AttrDecl")
+	| 51: e.Error(line, col, pos, "this symbol not expected in TokenDecl")
+	| 52: e.Error(line, col, pos, "invalid TokenDecl")
+	| 53: e.Error(line, col, pos, "invalid SimSet")
+	| 54: e.Error(line, col, pos, "invalid Char")
+	| 55: e.Error(line, col, pos, "invalid Sym")
+	| 56: e.Error(line, col, pos, "invalid Term")
+	| 57: e.Error(line, col, pos, "invalid Factor")
+	| 58: e.Error(line, col, pos, "invalid Attribs")
+	| 59: e.Error(line, col, pos, "invalid TokenFactor")
 	ELSE e.Error(line, col, pos, "syntax error")
 	END
 END SynErr;
@@ -165,18 +168,78 @@ PROCEDURE Log(s: ARRAY OF CHAR);
 BEGIN Texts.WriteString(w, s); Texts.Append(Oberon.Log, w.buf)
 END Log;
 
-(* name, which is a string in single or double quotes, in double quotes,
-   unless it holds a double quote *)
-PROCEDURE FixString(VAR name: CocoS.String);
-  VAR double: BOOLEAN; i, len: LONGINT;
+(* the characters of the string or char token t, between its quotes,
+   with their escapes replaced *)
+PROCEDURE Chars(VAR val: Tab.Codes; VAR len: LONGINT);
+  VAR n: LONGINT;
 BEGIN
-  len := 0; WHILE name[len] # 0X DO INC(len) END;
-  double := FALSE;
-  FOR i := 1 TO len - 2 DO
-    IF name[i] = '"' THEN double := TRUE END
+  n := 0; WHILE t.val[n] # 0X DO INC(n) END;
+  IF ~Tab.Unescape(t.val^, 1, n - 1, val, len) THEN
+    SemErr("bad escape sequence in string or character")
+  END
+END Chars;
+
+(* ch in lower case, if the grammar ignores case *)
+PROCEDURE Lower(ch: LONGINT): LONGINT;
+BEGIN
+  IF p.dfa.ignoreCase & (ch >= ORD("A")) & (ch <= ORD("Z")) THEN INC(ch, 32) END;
+  RETURN ch
+END Lower;
+
+(* add the characters of the string or char token t to s *)
+PROCEDURE AddChars(s: CharSet.Set);
+  VAR val: Tab.Codes; len, i: LONGINT;
+BEGIN
+  Chars(val, len);
+  FOR i := 0 TO len - 1 DO s.Set(Lower(val[i])) END
+END AddChars;
+
+(* the character of the char token t, or -1 if it is not one character;
+   'abc' is the string "abc", added to s, with a warning *)
+PROCEDURE CharOrString(s: CharSet.Set): LONGINT;
+  VAR val: Tab.Codes; len, i: LONGINT;
+BEGIN
+  Chars(val, len);
+  IF len = 1 THEN RETURN Lower(val[0])
+  ELSIF len = 0 THEN SemErr("unacceptable character value")
+  ELSE
+    Warning('use "..." for a string');
+    FOR i := 0 TO len - 1 DO s.Set(Lower(val[i])) END
   END;
-  IF ~double THEN name[0] := '"'; name[len-1] := '"' END
-END FixString;
+  RETURN -1
+END CharOrString;
+
+(* the value of the number token t, a character *)
+PROCEDURE Number(): LONGINT;
+  VAR n, i: LONGINT;
+BEGIN
+  n := 0; i := 0;
+  WHILE t.val[i] # 0X DO
+    IF n <= 10000H THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
+    INC(i)
+  END;
+  IF n > CharSet.maxChar THEN SemErr("character value too large"); n := 0 END;
+  RETURN n
+END Number;
+
+(* the name of the literal that the string or char token t is: its
+   characters, with Tab.Escape's escapes, in double quotes, so that "a",
+   'a' and "\u0061" are the same literal *)
+PROCEDURE Literal(char: BOOLEAN): CocoS.String;
+  VAR val: Tab.Codes; len, i: LONGINT; blank, large: BOOLEAN;
+BEGIN
+  Chars(val, len);
+  IF char & (len > 1) THEN Warning('use "..." for a string') END;
+  blank := FALSE; large := FALSE;
+  FOR i := 0 TO len - 1 DO
+    val[i] := Lower(val[i]);
+    IF val[i] = ORD(" ") THEN blank := TRUE ELSIF val[i] > 0FFH THEN large := TRUE END
+  END;
+  IF blank THEN SemErr("literal tokens must not contain blanks") END;
+  IF large THEN SemErr("character value too large") END;
+  IF len = 0 THEN SemErr("empty token not allowed") END;  (* Tab.cs's, in StrToGraph *)
+  RETURN Tab.Escape(val, len)
+END Literal;
 
 (* sym is declared at tok *)
 PROCEDURE SymAt(sym: Tab.Symbol; tok: CocoS.Token);
@@ -188,17 +251,6 @@ PROCEDURE NodeAt(n: Tab.Node; tok: CocoS.Token);
 BEGIN n.line := tok.line; n.col := tok.col; n.beg := tok.pos
 END NodeAt;
 
-(* name in lower case *)
-PROCEDURE ToLower(VAR name: CocoS.String);
-  VAR i: LONGINT;
-BEGIN
-  i := 0;
-  WHILE name[i] # 0X DO
-    IF (name[i] >= "A") & (name[i] <= "Z") THEN name[i] := CHR(ORD(name[i]) + 32) END;
-    INC(i)
-  END
-END ToLower;
-
 
 
 	PROCEDURE Get;
@@ -206,7 +258,7 @@ END ToLower;
 		LOOP
 			t := la; la := scanner.Scan();
 			IF la.kind <= maxT THEN INC(errDist); EXIT END;
-      IF la.kind = 44 THEN
+      IF la.kind = 46 THEN
          p.tab.SetDDT(la.val^) 
       END ;
 			la := t
@@ -255,6 +307,7 @@ END ToLower;
   PROCEDURE ^TokenExpr(VAR g: Tab.Graph);
   PROCEDURE ^Set(VAR s: CharSet.Set);
   PROCEDURE ^SimSet(VAR s: CharSet.Set);
+  PROCEDURE ^Char(VAR n: LONGINT);
   PROCEDURE ^Sym(VAR name: CocoS.String; VAR kind: INTEGER);
   PROCEDURE ^Term(VAR g: Tab.Graph);
   PROCEDURE ^Factor(VAR g: Tab.Graph);
@@ -266,20 +319,20 @@ END ToLower;
     VAR sym: Tab.Symbol; g: Tab.Graph; gramName: CocoS.String;
         beg, line: LONGINT; undef, noAttrs: BOOLEAN;  
   BEGIN
-    Expect(5);
+    Expect(6);
     Texts.OpenWriter(w);
     genScanner := TRUE; noString := CocoS.NewString("-none-") ;
     Expect(1);
     gramName := t.val;
     beg := la.pos; line := la.line ;
     WHILE StartOf(1)  DO
-      IF (la.kind = 6) THEN
+      IF (la.kind = 7) THEN
         Get;
         beg := la.pos ;
         WHILE StartOf(2)  DO
           Get;
         END ;
-        Expect(7);
+        Expect(8);
         p.pgen.importPos := Tab.NewPosition(beg, t.pos, 0, line);
         beg := la.pos; line := la.line ;
       ELSE
@@ -287,8 +340,8 @@ END ToLower;
       END ;
     END ;
     p.tab.semDeclPos := Tab.NewPosition(beg, la.pos, 0, line) ;
-    WHILE (la.kind = 8) OR (la.kind = 9) DO
-      IF (la.kind = 8) THEN
+    WHILE (la.kind = 9) OR (la.kind = 10) DO
+      IF (la.kind = 9) THEN
         Get;
         IF p.pgen.globalPos # NIL THEN SemErr("GLOBAL given twice") END;
         beg := la.pos; line := la.line;
@@ -311,8 +364,8 @@ END ToLower;
     WHILE StartOf(3)  DO
       Declaration;
     END ;
-    WHILE ~( (la.kind = 0) OR (la.kind = 10)) DO SynErr(44); Get END ;
-    Expect(10);
+    WHILE ~( (la.kind = 0) OR (la.kind = 11)) DO SynErr(46); Get END ;
+    Expect(11);
     IF genScanner THEN p.dfa.MakeDeterministic END;
     p.tab.DeleteNodes ;
     WHILE (la.kind = 1) DO
@@ -333,22 +386,22 @@ END ToLower;
       SymAt(sym, t);
       noAttrs := sym.attrPos = NIL;
       sym.attrPos := NIL ;
-      IF (la.kind = 29) OR (la.kind = 31) THEN
+      IF (la.kind = 31) OR (la.kind = 33) THEN
         AttrDecl(sym);
       END ;
       IF ~undef & (noAttrs # (sym.attrPos = NIL)) THEN
         SemErr("attribute mismatch between declaration and use of this symbol")
       END ;
-      IF (la.kind = 41) THEN
+      IF (la.kind = 43) THEN
         SemText(sym.semPos);
       END ;
-      ExpectWeak(11, 4);
+      ExpectWeak(12, 4);
       Expression(g);
       sym.graph := g.l;
       p.tab.Finish(g) ;
-      ExpectWeak(12, 5);
+      ExpectWeak(13, 5);
     END ;
-    Expect(13);
+    Expect(14);
     Expect(1);
     IF gramName^ # t.val^ THEN
       SemErr("name does not match grammar name")
@@ -383,59 +436,59 @@ END ToLower;
     END;
     IF p.tab.ddt[6] THEN p.tab.PrintSymbolTable END;
     Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf) ;
-    Expect(12);
+    Expect(13);
   END Coco;
 
   PROCEDURE Declaration;
     VAR g1, g2: Tab.Graph; nested: BOOLEAN; s: CharSet.Set;  
   BEGIN
-    IF (la.kind = 14) THEN
+    IF (la.kind = 15) THEN
       Get;
       WHILE (la.kind = 1) DO
         SetDecl;
       END ;
-    ELSIF (la.kind = 15) THEN
-      Get;
-      WHILE (la.kind = 1) OR (la.kind = 2) DO
-        TokenDecl(Tab.t);
-      END ;
     ELSIF (la.kind = 16) THEN
       Get;
-      WHILE (la.kind = 1) OR (la.kind = 2) DO
-        TokenDecl(Tab.pr);
+      WHILE (la.kind = 1) OR (la.kind = 2) OR (la.kind = 3) DO
+        TokenDecl(Tab.t);
       END ;
     ELSIF (la.kind = 17) THEN
       Get;
-      Expect(18);
-      TokenExpr(g1);
+      WHILE (la.kind = 1) OR (la.kind = 2) OR (la.kind = 3) DO
+        TokenDecl(Tab.pr);
+      END ;
+    ELSIF (la.kind = 18) THEN
+      Get;
       Expect(19);
+      TokenExpr(g1);
+      Expect(20);
       TokenExpr(g2);
-      IF (la.kind = 20) THEN
+      IF (la.kind = 21) THEN
         Get;
         nested := TRUE ;
       ELSIF StartOf(6)  THEN
         nested := FALSE ;
-      ELSE SynErr(45)
+      ELSE SynErr(47)
       END ;
       p.dfa.NewComment(g1.l, g2.l, nested) ;
-    ELSIF (la.kind = 21) THEN
+    ELSIF (la.kind = 22) THEN
       Get;
-      IF (la.kind = 22) THEN
+      IF (la.kind = 23) THEN
         Get;
         p.dfa.ignoreCase := TRUE ;
       ELSIF StartOf(7)  THEN
         Set(s);
         p.tab.ignored.Or(s) ;
-      ELSE SynErr(46)
+      ELSE SynErr(48)
       END ;
-    ELSE SynErr(47)
+    ELSE SynErr(49)
     END ;
   END Declaration;
 
   PROCEDURE AttrDecl(sym: Tab.Symbol);
     VAR beg, col, line: LONGINT;  
   BEGIN
-    IF (la.kind = 29) THEN
+    IF (la.kind = 31) THEN
       Get;
       beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(8)  DO
@@ -446,9 +499,9 @@ END ToLower;
           SemErr("bad string in attributes") ;
         END ;
       END ;
-      Expect(30);
+      Expect(32);
       IF t.pos > beg THEN sym.attrPos := Tab.NewPosition(beg, t.pos, col, line) END ;
-    ELSIF (la.kind = 31) THEN
+    ELSIF (la.kind = 33) THEN
       Get;
       beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(10)  DO
@@ -459,21 +512,21 @@ END ToLower;
           SemErr("bad string in attributes") ;
         END ;
       END ;
-      Expect(32);
+      Expect(34);
       IF t.pos > beg THEN sym.attrPos := Tab.NewPosition(beg, t.pos, col, line) END ;
-    ELSE SynErr(48)
+    ELSE SynErr(50)
     END ;
   END AttrDecl;
 
   PROCEDURE SemText(VAR pos: Tab.Position);
     VAR beg, col, line: LONGINT;  
   BEGIN
-    Expect(41);
+    Expect(43);
     beg := la.pos; col := la.col; line := la.line ;
     WHILE StartOf(12)  DO
       IF StartOf(13)  THEN
         Get;
-      ELSIF (la.kind = 3) THEN
+      ELSIF (la.kind = 4) THEN
         Get;
         SemErr("bad string in semantic action") ;
       ELSE
@@ -481,7 +534,7 @@ END ToLower;
         SemErr("missing end of previous semantic action") ;
       END ;
     END ;
-    Expect(42);
+    Expect(44);
     pos := Tab.NewPosition(beg, t.pos, col, line) ;
   END SemText;
 
@@ -490,7 +543,7 @@ END ToLower;
   BEGIN
     Term(g);
     first := TRUE ;
-    WHILE WeakSeparator(33, 14, 15)  DO
+    WHILE WeakSeparator(35, 14, 15)  DO
       Term(g2);
       IF first THEN p.tab.MakeFirstAlt(g); first := FALSE END;
       p.tab.MakeAlternative(g, g2) ;
@@ -504,11 +557,11 @@ END ToLower;
     name := t.val;
     c := p.tab.FindCharClass(name^);
     IF c # NIL THEN SemErr("name declared twice") END ;
-    Expect(11);
+    Expect(12);
     Set(s);
     IF s.Elements() = 0 THEN SemErr("character set must not be empty") END;
     c := p.tab.NewCharClass(name^, s) ;
-    Expect(12);
+    Expect(13);
   END SetDecl;
 
   PROCEDURE TokenDecl(typ: INTEGER);
@@ -523,11 +576,11 @@ END ToLower;
       sym.tokenKind := Tab.fixedToken
     END;
     tokenString := NIL ;
-    WHILE ~( StartOf(16) ) DO SynErr(49); Get END ;
-    IF (la.kind = 11) THEN
+    WHILE ~( StartOf(16) ) DO SynErr(51); Get END ;
+    IF (la.kind = 12) THEN
       Get;
       TokenExpr(g);
-      Expect(12);
+      Expect(13);
       IF kind = str THEN SemErr("a literal must not be declared with a structure") END;
       p.tab.Finish(g);
       IF (tokenString = NIL) OR (tokenString = noString) THEN
@@ -543,9 +596,9 @@ END ToLower;
       IF kind = id THEN genScanner := FALSE
       ELSE p.dfa.MatchLiteral(sym.name^, sym)
       END ;
-    ELSE SynErr(50)
+    ELSE SynErr(52)
     END ;
-    IF (la.kind = 41) THEN
+    IF (la.kind = 43) THEN
       SemText(sym.semPos);
       IF typ # Tab.pr THEN SemErr("semantic action not allowed here") END ;
     END ;
@@ -556,7 +609,7 @@ END ToLower;
   BEGIN
     TokenTerm(g);
     first := TRUE ;
-    WHILE WeakSeparator(33, 18, 19)  DO
+    WHILE WeakSeparator(35, 18, 19)  DO
       TokenTerm(g2);
       IF first THEN p.tab.MakeFirstAlt(g); first := FALSE END;
       p.tab.MakeAlternative(g, g2) ;
@@ -567,8 +620,8 @@ END ToLower;
     VAR s2: CharSet.Set;  
   BEGIN
     SimSet(s);
-    WHILE (la.kind = 23) OR (la.kind = 24) DO
-      IF (la.kind = 23) THEN
+    WHILE (la.kind = 24) OR (la.kind = 25) DO
+      IF (la.kind = 24) THEN
         Get;
         SimSet(s2);
         s.Or(s2) ;
@@ -581,7 +634,7 @@ END ToLower;
   END Set;
 
   PROCEDURE SimSet(VAR s: CharSet.Set);
-    VAR c: Tab.CharClass; n, i: LONGINT; ch: CHAR;  
+    VAR c: Tab.CharClass; n1, n2: LONGINT;  
   BEGIN
     s := CharSet.New() ;
     IF (la.kind = 1) THEN
@@ -590,36 +643,54 @@ END ToLower;
       IF c = NIL THEN SemErr("undefined name") ELSE s.Or(c.set) END ;
     ELSIF (la.kind = 2) THEN
       Get;
-      i := 1;
-      WHILE t.val[i] # t.val[0] DO
-        ch := t.val[i];
-        IF p.dfa.ignoreCase & (ch >= "A") & (ch <= "Z") THEN
-          ch := CHR(ORD(ch) + 32)
-        END;
-        s.Set(ORD(ch)); INC(i)
+      AddChars(s) ;
+    ELSIF (la.kind = 3) OR (la.kind = 26) THEN
+      IF (la.kind = 3) THEN
+        Get;
+        n1 := CharOrString(s) ;
+      ELSE
+        Get;
+        Expect(27);
+        Expect(5);
+        n1 := Lower(Number()) ;
+        Expect(28);
       END ;
-    ELSIF (la.kind = 25) THEN
-      Get;
-      Expect(26);
-      Expect(4);
-      n := 0; i := 0;
-      WHILE t.val[i] # 0X DO
-        IF n <= 10000H THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
-        INC(i)
-      END;
-      IF n > CharSet.maxChar THEN SemErr("character value too large"); n := 0 END;
-      IF p.dfa.ignoreCase & (n >= ORD("A")) & (n <= ORD("Z")) THEN INC(n, 32) END;
-      s.Set(n) ;
-      Expect(27);
-    ELSIF (la.kind = 28) THEN
+      IF n1 >= 0 THEN s.Set(n1) END ;
+      IF (la.kind = 29) THEN
+        Get;
+        Char(n2);
+        IF n1 < 0 THEN SemErr("unacceptable character value")
+        ELSE s.SetRange(n1, n2)
+        END ;
+      END ;
+    ELSIF (la.kind = 30) THEN
       Get;
       s.Fill ;
-    ELSE SynErr(51)
+    ELSE SynErr(53)
     END ;
   END SimSet;
 
+  PROCEDURE Char(VAR n: LONGINT);
+    VAR val: Tab.Codes; len: LONGINT;  
+  BEGIN
+    n := 0 ;
+    IF (la.kind = 3) THEN
+      Get;
+      Chars(val, len);
+      IF len = 1 THEN n := Lower(val[0])
+      ELSE SemErr("unacceptable character value")
+      END ;
+    ELSIF (la.kind = 26) THEN
+      Get;
+      Expect(27);
+      Expect(5);
+      n := Lower(Number()) ;
+      Expect(28);
+    ELSE SynErr(54)
+    END ;
+  END Char;
+
   PROCEDURE Sym(VAR name: CocoS.String; VAR kind: INTEGER);
-    VAR i: LONGINT;  
   BEGIN
     name := CocoS.NewString("???"); kind := id ;
     IF (la.kind = 1) THEN
@@ -627,14 +698,11 @@ END ToLower;
       kind := id; name := t.val ;
     ELSIF (la.kind = 2) THEN
       Get;
-      kind := str; name := CocoS.NewString(t.val^);
-      FixString(name);
-      IF p.dfa.ignoreCase THEN ToLower(name) END;
-      i := 0;
-      WHILE (name[i] # 0X) & (name[i] # " ") DO INC(i) END;
-      IF name[i] = " " THEN SemErr("literal tokens must not contain blanks") END;
-      IF i = 2 THEN SemErr("empty token not allowed") END  (* Tab.cs's, in NewSym and StrToGraph *) ;
-    ELSE SynErr(52)
+      kind := str; name := Literal(FALSE) ;
+    ELSIF (la.kind = 3) THEN
+      Get;
+      kind := str; name := Literal(TRUE) ;
+    ELSE SynErr(55)
     END ;
   END Sym;
 
@@ -651,7 +719,7 @@ END ToLower;
     ELSIF StartOf(21)  THEN
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0));
       NodeAt(g.l, la)  (* an empty alternative: where it ends *) ;
-    ELSE SynErr(53)
+    ELSE SynErr(56)
     END ;
     IF g = NIL THEN  (* invalid start of Term *)
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
@@ -665,7 +733,7 @@ END ToLower;
   BEGIN
     g := NIL; weak := FALSE ;
     CASE la.kind OF
-    | 1,2,34:       IF (la.kind = 34) THEN
+    | 1,2,3,36:       IF (la.kind = 36) THEN
         Get;
         weak := TRUE ;
       END ;
@@ -695,7 +763,7 @@ END ToLower;
       END;
       n := p.tab.NewNode(typ, sym, t.line); NodeAt(n, t);
       g := Tab.NewGraph(n) ;
-      IF (la.kind = 29) OR (la.kind = 31) THEN
+      IF (la.kind = 31) OR (la.kind = 33) THEN
         Attribs(n);
         IF kind # id THEN SemErr("a literal must not have attributes") END ;
       END ;
@@ -704,31 +772,31 @@ END ToLower;
       ELSIF (n.pos = NIL) # (sym.attrPos = NIL) THEN
         SemErr("attribute mismatch between declaration and use of this symbol")
       END ;
-    | 26:       Get;
+    | 27:       Get;
       Expression(g);
-      Expect(27);
-    | 35:       Get;
-      tok := t ;
-      Expression(g);
-      Expect(36);
-      p.tab.MakeOption(g); NodeAt(g.l, tok) ;
+      Expect(28);
     | 37:       Get;
       tok := t ;
       Expression(g);
       Expect(38);
+      p.tab.MakeOption(g); NodeAt(g.l, tok) ;
+    | 39:       Get;
+      tok := t ;
+      Expression(g);
+      Expect(40);
       p.tab.MakeIteration(g); NodeAt(g.l, tok) ;
-    | 41:       tok := la ;
+    | 43:       tok := la ;
       SemText(pos);
       n := p.tab.NewNode(Tab.sem, NIL, 0); NodeAt(n, tok);
       n.pos := pos;
       g := Tab.NewGraph(n) ;
-    | 28:       Get;
+    | 30:       Get;
       n := p.tab.NewNode(Tab.any, NIL, 0); NodeAt(n, t);  (* n.set is set in SetupAnys *)
       g := Tab.NewGraph(n) ;
-    | 39:       Get;
+    | 41:       Get;
       n := p.tab.NewNode(Tab.sync, NIL, 0); NodeAt(n, t);
       g := Tab.NewGraph(n) ;
-    ELSE SynErr(54)
+    ELSE SynErr(57)
     END ;
     IF g = NIL THEN  (* invalid start of Factor *)
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
@@ -738,7 +806,7 @@ END ToLower;
   PROCEDURE Attribs(n: Tab.Node);
     VAR beg, col, line: LONGINT;  
   BEGIN
-    IF (la.kind = 29) THEN
+    IF (la.kind = 31) THEN
       Get;
       beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(8)  DO
@@ -749,9 +817,9 @@ END ToLower;
           SemErr("bad string in attributes") ;
         END ;
       END ;
-      Expect(30);
+      Expect(32);
       IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END ;
-    ELSIF (la.kind = 31) THEN
+    ELSIF (la.kind = 33) THEN
       Get;
       beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(10)  DO
@@ -762,9 +830,9 @@ END ToLower;
           SemErr("bad string in attributes") ;
         END ;
       END ;
-      Expect(32);
+      Expect(34);
       IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END ;
-    ELSE SynErr(55)
+    ELSE SynErr(58)
     END ;
   END Attribs;
 
@@ -776,13 +844,13 @@ END ToLower;
       TokenFactor(g2);
       p.tab.MakeSequence(g, g2) ;
     END ;
-    IF (la.kind = 40) THEN
+    IF (la.kind = 42) THEN
       Get;
-      Expect(26);
+      Expect(27);
       TokenExpr(g2);
       p.tab.SetContextTrans(g2.l); p.dfa.hasCtxMoves := TRUE;
       p.tab.MakeSequence(g, g2) ;
-      Expect(27);
+      Expect(28);
     END ;
   END TokenTerm;
 
@@ -791,7 +859,7 @@ END ToLower;
     tok: CocoS.Token;  
   BEGIN
     g := NIL ;
-    IF (la.kind = 1) OR (la.kind = 2) THEN
+    IF (la.kind = 1) OR (la.kind = 2) OR (la.kind = 3) THEN
       Sym(name, kind);
       tok := t;
       IF kind = id THEN
@@ -811,23 +879,23 @@ END ToLower;
         ELSE tokenString := noString
         END
       END ;
-    ELSIF (la.kind = 26) THEN
+    ELSIF (la.kind = 27) THEN
       Get;
       TokenExpr(g);
-      Expect(27);
-    ELSIF (la.kind = 35) THEN
-      Get;
-      tok := t ;
-      TokenExpr(g);
-      Expect(36);
-      p.tab.MakeOption(g); NodeAt(g.l, tok); tokenString := noString ;
+      Expect(28);
     ELSIF (la.kind = 37) THEN
       Get;
       tok := t ;
       TokenExpr(g);
       Expect(38);
+      p.tab.MakeOption(g); NodeAt(g.l, tok); tokenString := noString ;
+    ELSIF (la.kind = 39) THEN
+      Get;
+      tok := t ;
+      TokenExpr(g);
+      Expect(40);
       p.tab.MakeIteration(g); NodeAt(g.l, tok); tokenString := noString ;
-    ELSE SynErr(56)
+    ELSE SynErr(59)
     END ;
     IF g = NIL THEN  (* invalid start of TokenFactor *)
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
@@ -845,50 +913,50 @@ END Parse;
 
 PROCEDURE InitSets;
 BEGIN
-  symSet[0, 0] := {0,1,2,10,11,14,15,16,17,21};
-  symSet[0, 1] := {9};
-  symSet[1, 0] := {1,2,3,4,5,6,7,11,12,13,18,19,20,22,23,24,25,26,27,28,29,30,31};
-  symSet[1, 1] := {0,1,2,3,4,5,6,7,8,9,10,11};
-  symSet[2, 0] := {1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[2, 1] := {0,1,2,3,4,5,6,7,8,9,10,11};
-  symSet[3, 0] := {14,15,16,17,21};
+  symSet[0, 0] := {0,1,2,3,11,12,15,16,17,18,22};
+  symSet[0, 1] := {11};
+  symSet[1, 0] := {1,2,3,4,5,6,7,8,12,13,14,19,20,21,23,24,25,26,27,28,29,30,31};
+  symSet[1, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13};
+  symSet[2, 0] := {1,2,3,4,5,6,7,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
+  symSet[2, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13};
+  symSet[3, 0] := {15,16,17,18,22};
   symSet[3, 1] := {};
-  symSet[4, 0] := {0,1,2,10,11,12,14,15,16,17,21,26,28};
-  symSet[4, 1] := {1,2,3,5,7,9};
-  symSet[5, 0] := {0,1,2,10,11,13,14,15,16,17,21};
-  symSet[5, 1] := {9};
-  symSet[6, 0] := {10,14,15,16,17,21};
+  symSet[4, 0] := {0,1,2,3,11,12,13,15,16,17,18,22,27,30};
+  symSet[4, 1] := {3,4,5,7,9,11};
+  symSet[5, 0] := {0,1,2,3,11,12,14,15,16,17,18,22};
+  symSet[5, 1] := {11};
+  symSet[6, 0] := {11,15,16,17,18,22};
   symSet[6, 1] := {};
-  symSet[7, 0] := {1,2,25,28};
+  symSet[7, 0] := {1,2,3,26,30};
   symSet[7, 1] := {};
-  symSet[8, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31};
-  symSet[8, 1] := {0,1,2,3,4,5,6,7,8,9,10,11};
-  symSet[9, 0] := {1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,31};
-  symSet[9, 1] := {0,1,2,3,4,5,6,7,8,9,10,11};
+  symSet[8, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
+  symSet[8, 1] := {1,2,3,4,5,6,7,8,9,10,11,12,13};
+  symSet[9, 0] := {1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
+  symSet[9, 1] := {1,2,3,4,5,6,7,8,9,10,11,12,13};
   symSet[10, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[10, 1] := {1,2,3,4,5,6,7,8,9,10,11};
-  symSet[11, 0] := {1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[11, 1] := {1,2,3,4,5,6,7,8,9,10,11};
+  symSet[10, 1] := {0,1,3,4,5,6,7,8,9,10,11,12,13};
+  symSet[11, 0] := {1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
+  symSet[11, 1] := {0,1,3,4,5,6,7,8,9,10,11,12,13};
   symSet[12, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[12, 1] := {0,1,2,3,4,5,6,7,8,9,11};
-  symSet[13, 0] := {1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[13, 1] := {0,1,2,3,4,5,6,7,8,11};
-  symSet[14, 0] := {1,2,12,26,27,28};
-  symSet[14, 1] := {1,2,3,4,5,6,7,9};
-  symSet[15, 0] := {12,27};
-  symSet[15, 1] := {4,6};
-  symSet[16, 0] := {0,1,2,10,11,14,15,16,17,21};
-  symSet[16, 1] := {9};
-  symSet[17, 0] := {1,2,10,14,15,16,17,21};
-  symSet[17, 1] := {9};
-  symSet[18, 0] := {1,2,26};
-  symSet[18, 1] := {3,5};
-  symSet[19, 0] := {10,12,14,15,16,17,19,20,21,27};
-  symSet[19, 1] := {4,6};
-  symSet[20, 0] := {1,2,26,28};
-  symSet[20, 1] := {2,3,5,7,9};
-  symSet[21, 0] := {12,27};
-  symSet[21, 1] := {1,4,6};
+  symSet[12, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,13};
+  symSet[13, 0] := {1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
+  symSet[13, 1] := {0,1,2,3,4,5,6,7,8,9,10,13};
+  symSet[14, 0] := {1,2,3,13,27,28,30};
+  symSet[14, 1] := {3,4,5,6,7,8,9,11};
+  symSet[15, 0] := {13,28};
+  symSet[15, 1] := {6,8};
+  symSet[16, 0] := {0,1,2,3,11,12,15,16,17,18,22};
+  symSet[16, 1] := {11};
+  symSet[17, 0] := {1,2,3,11,15,16,17,18,22};
+  symSet[17, 1] := {11};
+  symSet[18, 0] := {1,2,3,27};
+  symSet[18, 1] := {5,7};
+  symSet[19, 0] := {11,13,15,16,17,18,20,21,22,28};
+  symSet[19, 1] := {6,8};
+  symSet[20, 0] := {1,2,3,27,30};
+  symSet[20, 1] := {4,5,7,9,11};
+  symSet[21, 0] := {13,28};
+  symSet[21, 1] := {3,6,8};
 
 END InitSets;
 

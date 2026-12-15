@@ -9,10 +9,12 @@
    It is written in, and describes, the notation of V2.2's CR.ATG,
    which V2.2 Coco generated its scanner and parser from until D4.7;
    since then coco generates them itself, as src/CocoS.Mod and
-   src/CocoP.Mod. D5 adds C#'s notation. The parts of C#'s grammar that V2.2's notation has no
-   syntax for (char tokens, ranges, IGNORECASE, option pragmas,
-   resolvers) are left out; IMPORT, GLOBAL, FIELDS, CHR(n) and
-   IGNORE CASE are V2.2's. *)
+   src/CocoP.Mod. D5 adds C#'s notation: D5.1 its characters ('x'),
+   escapes, ranges and _ in names. Until D5.5 rewrites this grammar in
+   the new notation, it uses only the range in printable, and writes a
+   backslash as CHR(92). The parts of C#'s grammar
+   still left out are IGNORECASE, option pragmas and resolvers; IMPORT,
+   GLOBAL, FIELDS, CHR(n) and IGNORE CASE are V2.2's. *)
 
 COMPILER Coco
 
@@ -31,18 +33,78 @@ PROCEDURE Log(s: ARRAY OF CHAR);
 BEGIN Texts.WriteString(w, s); Texts.Append(Oberon.Log, w.buf)
 END Log;
 
-(* name, which is a string in single or double quotes, in double quotes,
-   unless it holds a double quote *)
-PROCEDURE FixString(VAR name: CocoS.String);
-  VAR double: BOOLEAN; i, len: LONGINT;
+(* the characters of the string or char token t, between its quotes,
+   with their escapes replaced *)
+PROCEDURE Chars(VAR val: Tab.Codes; VAR len: LONGINT);
+  VAR n: LONGINT;
 BEGIN
-  len := 0; WHILE name[len] # 0X DO INC(len) END;
-  double := FALSE;
-  FOR i := 1 TO len - 2 DO
-    IF name[i] = '"' THEN double := TRUE END
+  n := 0; WHILE t.val[n] # 0X DO INC(n) END;
+  IF ~Tab.Unescape(t.val^, 1, n - 1, val, len) THEN
+    SemErr("bad escape sequence in string or character")
+  END
+END Chars;
+
+(* ch in lower case, if the grammar ignores case *)
+PROCEDURE Lower(ch: LONGINT): LONGINT;
+BEGIN
+  IF p.dfa.ignoreCase & (ch >= ORD("A")) & (ch <= ORD("Z")) THEN INC(ch, 32) END;
+  RETURN ch
+END Lower;
+
+(* add the characters of the string or char token t to s *)
+PROCEDURE AddChars(s: CharSet.Set);
+  VAR val: Tab.Codes; len, i: LONGINT;
+BEGIN
+  Chars(val, len);
+  FOR i := 0 TO len - 1 DO s.Set(Lower(val[i])) END
+END AddChars;
+
+(* the character of the char token t, or -1 if it is not one character;
+   'abc' is the string "abc", added to s, with a warning *)
+PROCEDURE CharOrString(s: CharSet.Set): LONGINT;
+  VAR val: Tab.Codes; len, i: LONGINT;
+BEGIN
+  Chars(val, len);
+  IF len = 1 THEN RETURN Lower(val[0])
+  ELSIF len = 0 THEN SemErr("unacceptable character value")
+  ELSE
+    Warning('use "..." for a string');
+    FOR i := 0 TO len - 1 DO s.Set(Lower(val[i])) END
   END;
-  IF ~double THEN name[0] := '"'; name[len-1] := '"' END
-END FixString;
+  RETURN -1
+END CharOrString;
+
+(* the value of the number token t, a character *)
+PROCEDURE Number(): LONGINT;
+  VAR n, i: LONGINT;
+BEGIN
+  n := 0; i := 0;
+  WHILE t.val[i] # 0X DO
+    IF n <= 10000H THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
+    INC(i)
+  END;
+  IF n > CharSet.maxChar THEN SemErr("character value too large"); n := 0 END;
+  RETURN n
+END Number;
+
+(* the name of the literal that the string or char token t is: its
+   characters, with Tab.Escape's escapes, in double quotes, so that "a",
+   'a' and "\u0061" are the same literal *)
+PROCEDURE Literal(char: BOOLEAN): CocoS.String;
+  VAR val: Tab.Codes; len, i: LONGINT; blank, large: BOOLEAN;
+BEGIN
+  Chars(val, len);
+  IF char & (len > 1) THEN Warning('use "..." for a string') END;
+  blank := FALSE; large := FALSE;
+  FOR i := 0 TO len - 1 DO
+    val[i] := Lower(val[i]);
+    IF val[i] = ORD(" ") THEN blank := TRUE ELSIF val[i] > 0FFH THEN large := TRUE END
+  END;
+  IF blank THEN SemErr("literal tokens must not contain blanks") END;
+  IF large THEN SemErr("character value too large") END;
+  IF len = 0 THEN SemErr("empty token not allowed") END;  (* Tab.cs's, in StrToGraph *)
+  RETURN Tab.Escape(val, len)
+END Literal;
 
 (* sym is declared at tok *)
 PROCEDURE SymAt(sym: Tab.Symbol; tok: CocoS.Token);
@@ -54,17 +116,6 @@ PROCEDURE NodeAt(n: Tab.Node; tok: CocoS.Token);
 BEGIN n.line := tok.line; n.col := tok.col; n.beg := tok.pos
 END NodeAt;
 
-(* name in lower case *)
-PROCEDURE ToLower(VAR name: CocoS.String);
-  VAR i: LONGINT;
-BEGIN
-  i := 0;
-  WHILE name[i] # 0X DO
-    IF (name[i] >= "A") & (name[i] <= "Z") THEN name[i] := CHR(ORD(name[i]) + 32) END;
-    INC(i)
-  END
-END ToLower;
-
 FIELDS
   tab*: Tab.Tab;
   dfa*: DFA.DFA;
@@ -72,21 +123,25 @@ FIELDS
 
 (*-------------------------------------------------------------------------*)
 CHARACTERS
-  letter   = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".
-  digit    = "0123456789".
-  eol      = CHR(10).
-  cr       = CHR(13).
-  tab      = CHR(9).
-  noQuote1 = ANY - '"' - eol.
-  noQuote2 = ANY - "'" - eol.
+  letter    = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_".
+  digit     = "0123456789".
+  eol       = CHR(10).
+  cr        = CHR(13).
+  tab       = CHR(9).
+  backslash = CHR(92).
+  stringCh  = ANY - '"' - backslash - eol.
+  charCh    = ANY - "'" - backslash - eol.
+  printable = CHR(32) .. CHR(126).
 
 IGNORE eol + cr + tab + CHR(28)
 
 
 TOKENS
   ident     = letter {letter | digit}.
-  string    = '"' {noQuote1} '"' | "'" {noQuote2} "'".
-  badString = '"' {noQuote1} eol | "'" {noQuote2} eol.
+  string    = '"' {stringCh | backslash printable} '"'.
+  char      = "'" {charCh | backslash printable} "'".
+  badString = '"' {stringCh | backslash printable} eol
+            | "'" {charCh | backslash printable} eol.
   number    = digit {digit}.
 
 
@@ -217,28 +272,30 @@ Set <VAR s: CharSet.Set>        (. VAR s2: CharSet.Set; .)
   | "-" SimSet <s2>             (. s.Subtract(s2) .)
   }.
 (*------------------------------------------------------------------------------------*)
-SimSet <VAR s: CharSet.Set>     (. VAR c: Tab.CharClass; n, i: LONGINT; ch: CHAR; .)
+SimSet <VAR s: CharSet.Set>     (. VAR c: Tab.CharClass; n1, n2: LONGINT; .)
 =                               (. s := CharSet.New() .)
 ( ident                         (. c := p.tab.FindCharClass(t.val^);
                                    IF c = NIL THEN SemErr("undefined name") ELSE s.Or(c.set) END .)
-| string                        (. i := 1;
-                                   WHILE t.val[i] # t.val[0] DO
-                                     ch := t.val[i];
-                                     IF p.dfa.ignoreCase & (ch >= "A") & (ch <= "Z") THEN
-                                       ch := CHR(ORD(ch) + 32)
-                                     END;
-                                     s.Set(ORD(ch)); INC(i)
+| string                        (. AddChars(s) .)
+| ( char                        (. n1 := CharOrString(s) .)
+  | "CHR" "(" number            (. n1 := Lower(Number()) .)
+    ")"
+  )                             (. IF n1 >= 0 THEN s.Set(n1) END .)
+  [ ".." Char <n2>              (. IF n1 < 0 THEN SemErr("unacceptable character value")
+                                   ELSE s.SetRange(n1, n2)
                                    END .)
-| "CHR" "(" number              (. n := 0; i := 0;
-                                   WHILE t.val[i] # 0X DO
-                                     IF n <= 10000H THEN n := 10 * n + (ORD(t.val[i]) - ORD("0")) END;
-                                     INC(i)
-                                   END;
-                                   IF n > CharSet.maxChar THEN SemErr("character value too large"); n := 0 END;
-                                   IF p.dfa.ignoreCase & (n >= ORD("A")) & (n <= ORD("Z")) THEN INC(n, 32) END;
-                                   s.Set(n) .)
-  ")"
+  ]
 | "ANY"                         (. s.Fill .)
+).
+(*------------------------------------------------------------------------------------*)
+Char <VAR n: LONGINT>           (. VAR val: Tab.Codes; len: LONGINT; .)
+=                               (. n := 0 .)
+( char                          (. Chars(val, len);
+                                   IF len = 1 THEN n := Lower(val[0])
+                                   ELSE SemErr("unacceptable character value")
+                                   END .)
+| "CHR" "(" number              (. n := Lower(Number()) .)
+  ")"
 ).
 (*------------------------------------------------------------------------------------*)
 TokenDecl <typ: INTEGER>        (. VAR name: CocoS.String; kind: INTEGER; sym: Tab.Symbol;
@@ -409,16 +466,11 @@ TokenFactor <VAR g: Tab.Graph>  (. VAR name: CocoS.String; kind: INTEGER; c: Tab
                                    END .)
 .
 (*------------------------------------------------------------------------------------*)
-Sym <VAR name: CocoS.String; VAR kind: INTEGER>  (. VAR i: LONGINT; .)
+Sym <VAR name: CocoS.String; VAR kind: INTEGER>
 =                               (. name := CocoS.NewString("???"); kind := id .)
 ( ident                         (. kind := id; name := t.val .)
-| string                        (. kind := str; name := CocoS.NewString(t.val^);
-                                   FixString(name);
-                                   IF p.dfa.ignoreCase THEN ToLower(name) END;
-                                   i := 0;
-                                   WHILE (name[i] # 0X) & (name[i] # " ") DO INC(i) END;
-                                   IF name[i] = " " THEN SemErr("literal tokens must not contain blanks") END;
-                                   IF i = 2 THEN SemErr("empty token not allowed") END  (* Tab.cs's, in NewSym and StrToGraph *) .)
+| string                        (. kind := str; name := Literal(FALSE) .)
+| char                          (. kind := str; name := Literal(TRUE) .)
 ).
 (*------------------------------------------------------------------------------------*)
 Attribs <n: Tab.Node>           (. VAR beg, col, line: LONGINT; .)

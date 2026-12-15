@@ -20,8 +20,8 @@ cannot read tests/nowhere.ATG
 failed
 -- src/Coco.ATG
 src/Coco.ATG checking
-src/Coco.ATG:287:1: (pos 13975) warning: Expression deletable
-src/Coco.ATG:295:1: (pos 14368) warning: Term deletable
+src/Coco.ATG:344:1: (pos 16000) warning: Expression deletable
+src/Coco.ATG:352:1: (pos 16393) warning: Term deletable
  +parser +scanner generated
 ok
 -- examples/calc/Calc.ATG

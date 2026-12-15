@@ -430,17 +430,17 @@ BEGIN
 	RETURN NIL
 END FindAction;
 
-(* make the literal s, quotes included, the token sym: as a path of its
-   own in the automaton, or as a literal of the token class it matches *)
+(* make the literal s, a name made by Tab.Escape, the token sym: as a
+   path of its own in the automaton, or as a literal of the token class
+   it matches *)
 PROCEDURE (dfa: DFA) MatchLiteral* (s: ARRAY OF CHAR; sym: Tab.Symbol);
-	VAR i, len: LONGINT; state, to: State; a: Action; matchedSym: Tab.Symbol;
+	VAR i, len: LONGINT; state, to: State; a: Action; matchedSym: Tab.Symbol; val: Tab.Codes;
 BEGIN
-	len := 0; WHILE (len < LEN(s)) & (s[len] # 0X) DO INC(len) END;
-	DEC(len);  (* s[1 .. len-1] is the literal, without its quotes *)
+	Tab.LiteralValue(s, val, len);
 	state := dfa.firstState; a := NIL;
-	i := 1;
+	i := 0;
 	WHILE i < len DO  (* match s against the automaton as it is *)
-		a := dfa.FindAction(state, ORD(s[i]));
+		a := dfa.FindAction(state, val[i]);
 		IF a = NIL THEN i := len + 1  (* exits *)
 		ELSE state := a.target.state; INC(i)
 		END
@@ -448,12 +448,12 @@ BEGIN
 	(* if s was not all matched, or leads to a state that is not final,
 	   make a path of its own for it *)
 	IF (i # len) OR (state.endOf = NIL) THEN
-		state := dfa.firstState; i := 1; a := NIL;
+		state := dfa.firstState; i := 0; a := NIL;
 		dfa.dirtyDFA := TRUE
 	END;
-	WHILE i < len DO  (* i is either 1 or len *)
+	WHILE i < len DO  (* i is either 0 or len *)
 		to := dfa.NewState();
-		dfa.NewTransition(state, to, Tab.chr, ORD(s[i]), Tab.normalTrans);
+		dfa.NewTransition(state, to, Tab.chr, val[i], Tab.normalTrans);
 		state := to; INC(i)
 	END;
 	matchedSym := state.endOf;
@@ -887,41 +887,84 @@ BEGIN
 	dfa.PutS("END Comment"); dfa.PutI(i); dfa.PutS(";$$")
 END GenComment;
 
-(* the literals, sorted, in a CASE on their first character *)
+(* the literals, sorted, in a CASE on their first character. A literal
+   is compared as a string in double quotes, or in single quotes if it
+   holds a double quote; if it holds both quotes, or characters a
+   string cannot hold, character by character (PLAN.md D5.1) *)
 PROCEDURE (dfa: DFA) GenLiterals;
-	VAR key: POINTER TO ARRAY OF Tab.String; knr: POINTER TO ARRAY OF INTEGER;
-		i, j, k, n: INTEGER; ch: CHAR; sym: Tab.Symbol; name: Tab.String;
+	VAR key: POINTER TO ARRAY OF Tab.Codes; klen: POINTER TO ARRAY OF LONGINT;
+		knr: POINTER TO ARRAY OF INTEGER;
+		i, j, k, n: INTEGER; ch: LONGINT; name: Tab.String;
+
+	(* whether a < b, compared character by character *)
+	PROCEDURE Less (a: Tab.Codes; alen: LONGINT; b: Tab.Codes; blen: LONGINT): BOOLEAN;
+		VAR i: LONGINT;
+	BEGIN
+		i := 0; WHILE (i < alen) & (i < blen) & (a[i] = b[i]) DO INC(i) END;
+		IF i = alen THEN RETURN i < blen
+		ELSIF i = blen THEN RETURN FALSE
+		ELSE RETURN a[i] < b[i]
+		END
+	END Less;
 
 	PROCEDURE Add (sym: Tab.Symbol);
-		VAR j: INTEGER;
+		VAR j: INTEGER; val: Tab.Codes; len: LONGINT;
 	BEGIN
 		IF sym.tokenKind = Tab.litToken THEN
 			name := dfa.tab.LiteralOf(sym);
 			IF name = NIL THEN name := sym.name END;  (* the name is the literal *)
+			Tab.LiteralValue(name^, val, len);
 			j := k - 1;
-			WHILE (j >= 0) & (name^ < key[j]^) DO key[j+1] := key[j]; knr[j+1] := knr[j]; DEC(j) END;
-			key[j+1] := name; knr[j+1] := sym.n; INC(k)
+			WHILE (j >= 0) & Less(val, len, key[j], klen[j]) DO
+				key[j+1] := key[j]; klen[j+1] := klen[j]; knr[j+1] := knr[j]; DEC(j)
+			END;
+			key[j+1] := val; klen[j+1] := len; knr[j+1] := sym.n; INC(k)
 		END
 	END Add;
 
+	(* the test that s.tval is the literal val[0 .. len-1] *)
+	PROCEDURE PutTest (val: Tab.Codes; len: LONGINT);
+		VAR i: LONGINT; double, single, plain: BOOLEAN; q: CHAR;
+	BEGIN
+		double := FALSE; single := FALSE; plain := TRUE;
+		FOR i := 0 TO len - 1 DO
+			IF val[i] = 22H THEN double := TRUE
+			ELSIF val[i] = 27H THEN single := TRUE
+			ELSIF (val[i] < 20H) OR (val[i] >= 7FH) THEN plain := FALSE
+			END
+		END;
+		IF plain & ~(double & single) THEN
+			IF double THEN q := "'" ELSE q := 22X END;
+			dfa.PutS("s.tval^ = "); Texts.Write(dfa.out, q);
+			FOR i := 0 TO len - 1 DO Texts.Write(dfa.out, CHR(val[i])) END;
+			Texts.Write(dfa.out, q)
+		ELSE
+			dfa.PutS("(s.tlen = "); dfa.PutI(len); dfa.PutS(")");
+			FOR i := 0 TO len - 1 DO
+				dfa.PutS(" & (s.tval["); dfa.PutI(i); dfa.PutS("] = "); dfa.PutC(CHR(val[i])); dfa.PutS(")")
+			END
+		END
+	END PutTest;
+
 BEGIN
 	n := dfa.tab.terminals.count + dfa.tab.pragmas.count;
-	NEW(key, n); NEW(knr, n); k := 0;
+	NEW(key, n); NEW(klen, n); NEW(knr, n); k := 0;
 	FOR i := 0 TO dfa.tab.terminals.count - 1 DO Add(dfa.tab.terminals.Get(i)) END;
 	FOR i := 0 TO dfa.tab.pragmas.count - 1 DO Add(dfa.tab.pragmas.Get(i)) END;
 	IF k > 0 THEN
-		dfa.PutS("	IF (s.tval[0] >= "); dfa.PutC(key[0, 1]); dfa.PutS(") & (s.tval[0] <= ");
-		dfa.PutC(key[k-1, 1]); dfa.PutS(") THEN$");
+		dfa.PutS("	IF (s.tval[0] >= "); dfa.PutC(CHR(key[0, 0])); dfa.PutS(") & (s.tval[0] <= ");
+		dfa.PutC(CHR(key[k-1, 0])); dfa.PutS(") THEN$");
 		dfa.PutS("		CASE s.tval[0] OF$");
 		i := 0;
 		WHILE i < k DO
-			ch := key[i, 1];  (* key[i, 0] is the quote *)
-			dfa.PutS("		| "); dfa.PutC(ch); j := i;
+			ch := key[i, 0];
+			dfa.PutS("		| "); dfa.PutC(CHR(ch)); j := i;
 			REPEAT
-				IF i = j THEN dfa.PutS(": IF s.tval^ = ") ELSE dfa.PutS("			ELSIF s.tval^ = ") END;
-				dfa.PutS(key[i]^); dfa.PutS(" THEN s.t.kind := "); dfa.PutI(knr[i]); dfa.PutS("$");
+				IF i = j THEN dfa.PutS(": IF ") ELSE dfa.PutS("			ELSIF ") END;
+				PutTest(key[i], klen[i]);
+				dfa.PutS(" THEN s.t.kind := "); dfa.PutI(knr[i]); dfa.PutS("$");
 				INC(i)
-			UNTIL (i = k) OR (key[i, 1] # ch);
+			UNTIL (i = k) OR (key[i, 0] # ch);
 			dfa.PutS("			END$")
 		END;
 		dfa.PutS("		ELSE$		END$	END")

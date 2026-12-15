@@ -22,10 +22,15 @@
    - Tab also keeps the generated modules until they are all made, and
      writes them only then (WriteOutputs), so that a run that fails
      writes none of them (PLAN.md B2, D4.6).
-   - Strings have no escapes until D5, so StrToGraph takes the
-     characters between the quotes as they are, and Escape, Unescape
-     and SetOption wait for D5. An empty string gives an eps graph,
-     where C#'s gives one with no left end. *)
+   - Unescape and Escape (D5.1) work on arrays of character codes
+     (Codes), as a CHAR holds only 0X .. 0FFX; Unescape returns FALSE
+     for a bad escape and the caller reports it. A literal's name is
+     always in the form Escape gives it (Coco.ATG's Literal), so that
+     "a", 'a' and "\u0061" are one literal, where C# keeps the
+     grammar's spelling; StrToGraph and DFA.MatchLiteral unescape it
+     (LiteralValue). SetOption waits for D5.4.
+   - An empty string gives an eps graph, where C#'s gives one with no
+     left end. *)
 MODULE Tab;
 
 IMPORT Texts, Oberon, CocoS, BitSet, CharSet, CRF;
@@ -49,6 +54,7 @@ CONST
 
 TYPE
 	String* = CocoS.String;
+	Codes* = POINTER TO ARRAY OF LONGINT;  (* the characters of a string, as numbers *)
 
 	(* where an attribute list or an action is in the grammar *)
 	Position* = POINTER TO PositionDesc;
@@ -394,6 +400,95 @@ BEGIN
 	Texts.WriteLn(tab.w); Flush(tab)
 END PrintSet;
 
+(* ---------- Strings and escapes ---------- *)
+
+PROCEDURE HexVal (ch: CHAR): LONGINT;
+BEGIN
+	IF (ch >= "0") & (ch <= "9") THEN RETURN ORD(ch) - ORD("0")
+	ELSIF (ch >= "a") & (ch <= "f") THEN RETURN ORD(ch) - ORD("a") + 10
+	ELSIF (ch >= "A") & (ch <= "F") THEN RETURN ORD(ch) - ORD("A") + 10
+	ELSE RETURN -1
+	END
+END HexVal;
+
+(* the characters of s[beg .. end-1], their escapes replaced, in
+   val[0 .. len-1] (C#'s Unescape); FALSE if an escape is bad, which
+   the caller reports as "bad escape sequence in string or character".
+   \x and \u take exactly 4 hex digits, as in C#. *)
+PROCEDURE Unescape* (s: ARRAY OF CHAR; beg, end: LONGINT; VAR val: Codes; VAR len: LONGINT): BOOLEAN;
+	VAR i, k, d, n: LONGINT; ok: BOOLEAN;
+BEGIN
+	IF end < beg THEN end := beg END;
+	NEW(val, end - beg + 1); len := 0; ok := TRUE; i := beg;
+	WHILE i < end DO
+		IF (s[i] = "\") & (i + 1 < end) THEN
+			n := -1;
+			CASE s[i+1] OF
+			| "\": n := 5CH | "'": n := 27H | 22X: n := 22H
+			| "r": n := 0DH | "n": n := 0AH | "t": n := 9H | "0": n := 0
+			| "a": n := 7H | "b": n := 8H | "f": n := 0CH | "v": n := 0BH
+			| "u", "x":
+				IF i + 6 <= end THEN
+					n := 0;
+					FOR k := i + 2 TO i + 5 DO
+						d := HexVal(s[k]);
+						IF d < 0 THEN ok := FALSE ELSE n := 16 * n + d END
+					END;
+					INC(i, 4)
+				ELSE ok := FALSE; i := end - 2
+				END
+			ELSE ok := FALSE
+			END;
+			IF n >= 0 THEN val[len] := n; INC(len) END;
+			INC(i, 2)
+		ELSIF s[i] = "\" THEN ok := FALSE; INC(i)
+		ELSE val[len] := ORD(s[i]); INC(len); INC(i)
+		END
+	END;
+	RETURN ok
+END Unescape;
+
+(* val[0 .. len-1] in double quotes, with escapes for the backslash,
+   the quotes, the control characters and those above 7FX, as \uXXXX
+   in lower case (C#'s Escape): the name of a literal *)
+PROCEDURE Escape* (val: Codes; len: LONGINT): String;
+	VAR s: String; i, j, k, n, d: LONGINT;
+
+	PROCEDURE Put (ch: CHAR);
+	BEGIN s[j] := ch; INC(j)
+	END Put;
+
+BEGIN
+	NEW(s, 6 * len + 3); j := 0; Put(22X);
+	FOR i := 0 TO len - 1 DO
+		n := val[i];
+		IF n = 5CH THEN Put("\"); Put("\")
+		ELSIF n = 27H THEN Put("\"); Put("'")
+		ELSIF n = 22H THEN Put("\"); Put(22X)
+		ELSIF n = 9H THEN Put("\"); Put("t")
+		ELSIF n = 0DH THEN Put("\"); Put("r")
+		ELSIF n = 0AH THEN Put("\"); Put("n")
+		ELSIF (n < 20H) OR (n > 7FH) THEN
+			Put("\"); Put("u");
+			FOR k := 3 TO 0 BY -1 DO
+				d := ASH(n, -4 * k) MOD 16;
+				IF d < 10 THEN Put(CHR(d + ORD("0"))) ELSE Put(CHR(d - 10 + ORD("a"))) END
+			END
+		ELSE Put(CHR(n))
+		END
+	END;
+	Put(22X); s[j] := 0X;
+	RETURN s
+END Escape;
+
+(* the characters of the literal name, which is in double quotes, as
+   Escape makes it *)
+PROCEDURE LiteralValue* (name: ARRAY OF CHAR; VAR val: Codes; VAR len: LONGINT);
+	VAR ok: BOOLEAN;
+BEGIN
+	ok := Unescape(name, 1, Length(name) - 1, val, len)
+END LiteralValue;
+
 (* ---------- Symbols ---------- *)
 
 (* a new symbol of type typ (t, nt or pr) *)
@@ -605,15 +700,15 @@ BEGIN
 	tab.dummyNode := tab.NewNode(eps, NIL, 0)
 END DeleteNodes;
 
-(* the graph of chr nodes for the string s, quotes included *)
+(* the graph of chr nodes for the literal s, a name made by Escape *)
 PROCEDURE (tab: Tab) StrToGraph* (s: ARRAY OF CHAR): Graph;
-	VAR g: Graph; p: Node; i, len: LONGINT;
+	VAR g: Graph; p: Node; i, len: LONGINT; val: Codes;
 BEGIN
-	len := Length(s);
-	IF len <= 2 THEN RETURN NewGraph(tab.NewNode(eps, NIL, 0)) END;  (* "": reported by Coco.ATG *)
+	LiteralValue(s, val, len);
+	IF len = 0 THEN RETURN NewGraph(tab.NewNode(eps, NIL, 0)) END;  (* "": reported by Coco.ATG *)
 	NEW(g); g.r := tab.dummyNode;
-	FOR i := 1 TO len - 2 DO
-		p := tab.NewNodeVal(chr, ORD(s[i]), 0);
+	FOR i := 0 TO len - 1 DO
+		p := tab.NewNodeVal(chr, val[i], 0);
 		g.r.next := p; g.r := p
 	END;
 	g.l := tab.dummyNode.next; tab.dummyNode.next := NIL;

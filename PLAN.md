@@ -498,8 +498,8 @@ Where it differs from C#:
 - The cross reference list is sorted by ordinal comparison, as Java's
   is. C#'s sorts by the current culture.
 - Left for later phases:
-  - `Escape`, `Unescape` (strings are taken as they are) and
-    `SetOption`: D5.
+  - `Escape`, `Unescape` (strings were taken as they are; D5.1 brought
+    them) and `SetOption`: D5.
   - Resolvers: `CheckResolvers` is ported, but the grammar notation
     cannot write one until D6.1.
 - Once `GrammarOk` passes, Coco prints " +parser +scanner generated",
@@ -689,21 +689,62 @@ warning that names the new form, so old grammars keep working.
 
 #### Phase D5.1: Characters and sets
 
-Open.
+Done (2026-12-14). `tests/chars.ATG` uses all three, with `$06`
+traces, and `tests/CharsTest.Mod` runs its scanner on
+`tests/chars.txt` (`expected-chars-scan.txt`); `tests/badchars.ATG`
+gives the errors and warnings. Decided:
+- **`'abc'`**, a char token of more than one character, is still taken
+  as the string `"abc"`, in sets and as a literal, with the warning
+  `use "..." for a string`, so that V2.2 grammars keep working. An
+  empty `''`, or a longer one beside `..`, is "unacceptable character
+  value", as C#'s `Char` reports it.
+- **`CHR(n)`** is accepted without a warning until D5.5, which
+  rewrites Coco.ATG, the examples and the tests in the new notation.
+  It may begin or end a range: `CHR(1) .. CHR(31)`.
+- **One name per literal**: `Sym` makes a literal's name the escaped
+  form of its characters in double quotes (`Tab.Escape` of
+  `Tab.Unescape`), so `"a"`, `'a'` and `"\u0061"` are the same token.
+  C# keeps the grammar's spelling, so for it they are three.
+- **Characters above `0FFX`** (`\u0100` and up) may be in a character
+  set (CharSet holds `0` to `0FFFFH`; the scanner's automaton stops at
+  `0FFX`), but a literal with one is "character value too large",
+  until D8.
+- **The literal check** (`DFA.GenLiterals`) compares the token with an
+  Oberon string, in double quotes, or in single quotes if the literal
+  holds a double quote. If it holds both quotes, a control character
+  or one above `7EX`, it compares `s.tlen` and each character instead,
+  e.g. `(s.tlen = 2) & (s.tval[0] = "'") & (s.tval[1] = 1X)`.
+- **`\x` and `\u`** take exactly four hex digits, as in C#; anything
+  else is "bad escape sequence in string or character".
+
+Also:
+- The generated parser's error messages keep a literal's escapes but
+  put it in single quotes, as before; a double quote in it becomes
+  `\u0022`, as the message is an Oberon string: `'\u0022q' expected`.
+- `Coco.ATG` was written so that the coco of the last commit could
+  read it, then regenerated twice: its one new form is the range in
+  `printable` (added once the first regeneration could read it), and
+  its backslash is `CHR(92)`. Its tokens are C#'s: `string` (`"..."`
+  with escapes), `char` (`'...'` with escapes, of any length, for the
+  above) and `badString` for either.
+- Actions are scanned with these tokens too, so an Oberon string that
+  holds a backslash, such as `"\"` or `'\'`, now reads as a string
+  that does not end, and gives "bad string in semantic action". Write
+  `5CX` instead. D5.3 may lift this.
 
 ##### D5.1a: Character literals
 
-Open. `'x'` as a character, with the escapes `\\ \' \" \r \n \t \0 \a
+Done. `'x'` as a character, with the escapes `\\ \' \" \r \n \t \0 \a
 \b \f \v \uXXXX \xXXXX`, in sets and in tokens. Strings accept the same
 escapes. (In V2.2, `'...'` and `"..."` are both strings.)
 
 ##### D5.1b: Ranges
 
-Open. `'a' .. 'z'` in CHARACTERS.
+Done. `'a' .. 'z'` in CHARACTERS.
 
 ##### D5.1c: Underscores
 
-Open. `_` in identifiers.
+Done. `_` in identifiers.
 
 #### Phase D5.2: Declarations
 
@@ -738,7 +779,9 @@ spelling but are not a character class (C#'s `fixedToken`).
 ##### D5.2e: Token checks
 
 Open. The errors "literal tokens must not contain blanks", "empty token
-not allowed" and "token might be empty".
+not allowed" and "token might be empty". All three are reported
+already (`Coco.ATG`'s `Literal` since D5.1, `DFA`'s
+`ConvertToStates`); what is left is to check them against C#'s.
 
 ##### D5.2f: Comment delimiters
 

@@ -1,0 +1,20 @@
+(* Bad characters and escapes (PLAN.md D5.1) *)
+COMPILER BadChars
+CHARACTERS
+  a = "\q".
+  b = "\u12".
+  c = '\u12g4'.
+  d = 'ab' .. 'c'.
+  e = '' + 'a'.
+  f = 'ab'.
+  g = 'a' .. 'b' + CHR(65) .. 'Z' + CHR(1) .. CHR(70000).
+TOKENS
+  t1 = "a b".
+  t2 = "\u0100".
+  t3 = 'abc'.
+  t4 = "".
+  t5 = ''.
+  t6 = "x\".
+PRODUCTIONS
+  BadChars = t1 | t2 | t3 | 'pq' | "\y".
+END BadChars.

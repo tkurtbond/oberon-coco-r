@@ -1,0 +1,27 @@
+(* Characters, escapes, ranges and _ in names (PLAN.md D5.1): $06
+   prints the automaton and the symbol table; CharsTest runs the
+   scanner on chars.txt *)
+COMPILER Chars
+$06
+CHARACTERS
+  lower_case = 'a' .. 'z'.
+  letter = lower_case + 'A' .. 'Z' + '_'.
+  digit = "0123456789".
+  quote = '"' + '\''.
+  ctl = CHR(1) .. CHR(3) + '\x0004'.
+  wide = '\u00e9' + '\u0100' .. '\uffff'.
+  tab_ = '\t'.
+TOKENS
+  ident = letter {letter | digit}.
+  quoted = quote {letter | quote | ctl}.
+  tabbed = "<\t>".
+  accent = wide {wide}.
+  if_ = "if".
+  back = '\\' {letter}.
+PRAGMAS
+  option = '$' {letter}.
+IGNORE CHR(9) + '\n' + "\r"
+PRODUCTIONS
+  Chars = { ident | quoted | tabbed | accent | back
+    | "\x0069f" | "x" | 'y' | "\"q" | "'\"" | "'\u0001" | "\\b" }.
+END Chars.
