@@ -1,5 +1,11 @@
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
-tests/trace.ATG
+tests/trace.ATG checking
+tests/trace.ATG:11:20: (pos 487) warning: LL1 warning in Stat: "else" is start & successor of deletable structure
+ +parser +scanner generated
+trace output is in build/out/TraceTrace.txt
+0 errors detected
+status 0
+-- TraceTrace.txt
 Graph nodes:
 ----------------------------------------------------
    n type name          next  down   sub   pos  line
@@ -53,7 +59,6 @@ Graph nodes:
   45 t    ")"             -0                      14
   46 alt                  -0     0    43          14
 
- checking
 
 First: node = 1
 ident "end" "if" "skip" 
@@ -278,7 +283,6 @@ First: node = 22
 
 First: node = null
 -- empty set --
-tests/trace.ATG:11:20: (pos 487) warning: LL1 warning in Stat: "else" is start & successor of deletable structure
 
 First: node = 27
 "skip" 
@@ -309,7 +313,6 @@ number
 
 First: node = 43
 "(" 
- +parser
 
 First: node = 2
 ident "if" "skip" 
@@ -403,7 +406,6 @@ number
 
 First: node = 43
 "(" 
- +scanner generated
 Symbol Table:
 ------------
 
@@ -431,5 +433,3 @@ Symbol Table:
 Literal Tokens:
 --------------
 
-0 errors detected
-status 0

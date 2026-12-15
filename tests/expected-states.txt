@@ -1,7 +1,11 @@
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/states.ATG checking
 tests/states.ATG:24:3: (pos 576) warning: States deletable
- +parser +scanner
+ +parser +scanner generated
+trace output is in build/out/StatesTrace.txt
+0 errors detected
+status 0
+-- StatesTrace.txt
 
 ---------- states ----------
                  0: letter   1
@@ -47,6 +51,3 @@ noEol     : 0..9 11..65535
 #B        : 'A'..'F' 
 #C        : '0'..'9' 'a'..'z' 
 
- generated
-0 errors detected
-status 0

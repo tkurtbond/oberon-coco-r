@@ -26,12 +26,20 @@ make clean
 ## Using it
 
 ```
-coco [-x] [-s] [-frames dir] [-o dir] [-module prefix] grammar.ATG
+coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG
 ```
 
-- `-x` prints a cross-reference list.
-- `-s` prints the start symbols and followers of each nonterminal.
-  Options can be combined: `-xs`.
+- `-trace letters` switches on traces, as C#'s does: the letters are
+  those of the `$` pragma, below. A letter it does not know is a
+  command-line error.
+- `-x` is `-trace X`, a cross-reference list.
+- `-s` is `-trace F`, the start symbols and followers of each
+  nonterminal. They can be combined: `-xs`.
+- The traces go to `GrammarTrace.txt` in the output directory, named
+  after the grammar (`CalcTrace.txt`), or `prefixTrace.txt` with
+  `-module`; Coco says `trace output is in path`. A run with no traces
+  writes none, and leaves one from an earlier run alone. C# writes
+  `trace.txt` beside the grammar.
 - `-frames dir` looks for the frame files `Parser.FRM` and
   `Scanner.FRM` in `dir`, and then in the grammar's directory; without
   it, in the grammar's directory only. They are in `frames/`. Each
@@ -59,8 +67,8 @@ the byte offset in the file, from 0, as V2.2 reported positions, and
 warnings as `file:line:col: (pos N) warning: message`. Errors and
 warnings go to standard error, and so does the last line, `N errors
 detected` (`1 error detected`); the banner, the progress line
-(`grammar.ATG checking +parser +scanner generated`) and the traces go
-to standard output, and so does the usage that `-h` asks for; a wrong
+(`grammar.ATG checking +parser +scanner generated`) go to standard
+output, and so does the usage that `-h` asks for; a wrong
 command line writes its error and the usage to standard error. The exit status is 0
 on success, 1 if the grammar has errors or a frame file is missing,
 2 if the command line is wrong, and 99 if poc's `Files` cannot create
@@ -72,8 +80,8 @@ the trace switches with the pragma `$` and digits or C#'s letters:
 (as `-s`), 2 or G prints the syntax graph, 3 or I traces the
 computation of the first sets, 4 or J prints the ANY and SYNC sets,
 6 or S lists the symbol table, 7 or X the cross reference (as `-x`),
-and 8 or P prints statistics. The traces go to standard output. Any
-other letter gives a warning.
+and 8 or P prints statistics. The traces go to the trace file, as
+`-trace`'s do. Any other letter gives a warning.
 
 Options are pragmas `$name=value`:
 - `$checkEOF=false` leaves out the generated parser's check that the

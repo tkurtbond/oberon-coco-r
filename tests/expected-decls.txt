@@ -1,5 +1,9 @@
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/decls.ATG checking +parser +scanner generated
+trace output is in build/out/DeclsTrace.txt
+0 errors detected
+status 0
+-- DeclsTrace.txt
 Symbol Table:
 ------------
 
@@ -23,5 +27,3 @@ Literal Tokens:
 _while = "while".
 _trace = "trace".
 
-0 errors detected
-status 0

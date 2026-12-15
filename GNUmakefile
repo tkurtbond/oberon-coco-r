@@ -60,12 +60,16 @@ test: $(COCO) test-target
 	  cmp src/CocoS.Mod $(BUILDDIR)/boot-$$e/CocoS.Mod && \
 	  cmp src/CocoP.Mod $(BUILDDIR)/boot-$$e/CocoP.Mod || exit 1; \
 	done
-	# messages and traces
+	# messages and traces; the traces go to GrammarTrace.txt (PLAN.md
+	# D7.6), which is shown after the messages and then removed
 	rm -rf $(OUT) && mkdir -p $(OUT)
 	for g in $(GOOD); do $(COCO) -frames frames -o $(OUT) $$g; echo "status $$?"; done 2>&1 \
 	  | diff tests/expected-good.txt -
 	for g in $(CHECKED); do \
-	  ($(COCO) -frames frames -o $(OUT) tests/$$g.ATG; echo "status $$?") 2>&1 \
+	  ($(COCO) -frames frames -o $(OUT) tests/$$g.ATG; echo "status $$?"; \
+	   for f in $(OUT)/*Trace.txt; do \
+	     if [ -e $$f ]; then echo "-- `basename $$f`"; cat $$f; rm -f $$f; fi; \
+	   done) 2>&1 \
 	    | diff tests/expected-$$g.txt - || exit 1; \
 	done
 	# errors and warnings on standard error, the rest on standard output
@@ -128,6 +132,26 @@ test: $(COCO) test-target
 	  $(COCO) -frames $(BUILDDIR)/frames/$$d -o $(BUILDDIR)/frames/out examples/calc/Calc.ATG; echo "status $$?"; \
 	done 2>&1 | diff tests/expected-frames.txt -
 	test -z "`ls $(BUILDDIR)/frames/out`"
+	# trace files (PLAN.md D7.6): named after the grammar or the -module
+	# prefix, in the output directory; none for a run without traces,
+	# which leaves an old one alone; -x and -s as -trace X and -trace F;
+	# a letter -trace does not know is a usage error
+	rm -rf $(BUILDDIR)/trace && mkdir -p $(BUILDDIR)/trace
+	echo old > $(BUILDDIR)/trace/CalcTrace.txt
+	( $(COCO) -frames frames -o $(BUILDDIR)/trace -trace AP tests/trace.ATG; echo "status $$?"; \
+	  $(COCO) -frames frames -o $(BUILDDIR)/trace examples/calc/Calc.ATG; echo "status $$?"; \
+	  $(COCO) -frames frames -o $(BUILDDIR)/trace -module Pre -trace s examples/calc/Calc.ATG; echo "status $$?"; \
+	  $(COCO) -frames frames -o $(BUILDDIR)/trace -module Xs -x -s examples/calc/Calc.ATG; echo "status $$?"; \
+	  $(COCO) -frames frames -o $(BUILDDIR)/trace -trace AQ examples/calc/Calc.ATG; echo "status $$?"; \
+	  ls $(BUILDDIR)/trace | grep Trace ) 2>&1 | diff tests/expected-trace-run.txt -
+	test "`cat $(BUILDDIR)/trace/CalcTrace.txt`" = old
+	grep -q "^Symbol Table:" $(BUILDDIR)/trace/PreTrace.txt
+	grep -q "^Cross reference list:" $(BUILDDIR)/trace/XsTrace.txt
+	grep -q "^First & follow symbols:" $(BUILDDIR)/trace/XsTrace.txt
+	# the traces of trace.ATG differ from C#'s only where PLAN.md D4.3
+	# says: the lines of SYNC, ANY, [ and { nodes, and the order of the
+	# cross reference list
+	diff tests/expected-trace-cs.txt $(BUILDDIR)/trace/TraceTrace.txt | diff tests/expected-trace-cs.diff -
 	# module names (PLAN.md D7.5): $$module=prefix and -module prefix name
 	# the modules prefixScanner and prefixParser, and -module overrides
 	# $$module with a warning; an empty prefix is none; a prefix that is

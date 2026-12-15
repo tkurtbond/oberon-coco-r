@@ -39,6 +39,10 @@ make clean
     `tests/frames/Copyright.frame` copied first, the old modules kept
     as `.old`, and the errors of a frame without `-->begin` or a
     marker (`expected-frames.txt`);
+  - the trace files (`expected-trace-run.txt`), named after the grammar
+    or the `-module` prefix, and `tests/trace.ATG`'s traces, which may
+    differ from C#'s (`expected-trace-cs.txt`, made by C#'s Coco) only
+    as `expected-trace-cs.diff` says;
   - the module names: calc made with `$module=`, `-module`, both, an
     empty prefix and bad ones (`expected-module.txt`), and its main
     program built and run against the renamed modules;

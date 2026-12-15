@@ -1,7 +1,11 @@
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/chars.ATG checking
 tests/chars.ATG:25:3: (pos 636) warning: Chars deletable
- +parser +scanner
+ +parser +scanner generated
+trace output is in build/out/CharsTrace.txt
+0 errors detected
+status 0
+-- CharsTrace.txt
 
 ---------- states ----------
                  0: letter   1
@@ -31,7 +35,6 @@ tab_      : 9
 #B        : '"' 39 'A'..'Z' '_' 'a'..'z' 
 #C        : 1..4 '"' 39 'A'..'Z' '_' 'a'..'z' 
 
- generated
 Symbol Table:
 ------------
 
@@ -58,5 +61,3 @@ Literal Tokens:
 _tabbed = "<\t>".
 _if_ = "if".
 
-0 errors detected
-status 0

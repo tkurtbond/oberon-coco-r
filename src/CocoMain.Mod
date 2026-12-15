@@ -5,10 +5,13 @@
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-     coco [-x] [-s] [-frames dir] [-o dir] [-module prefix] grammar.ATG
+     coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG
 
-   as V2.2's (src/Coco.Mod at the v2.2-poc tag), until D7.6 (PLAN.md D4.6): -x lists the
-   cross reference ($7), -s the first and follow sets ($1); each frame
+   -trace letters switches on C#'s traces (Tab.SetDDT), which go to
+   GrammarTrace.txt (or prefixTrace.txt) in the output directory
+   (PLAN.md D7.6); a letter it does not know is a usage error. -x is
+   -trace X, the cross reference, and -s -trace F, the first and follow
+   sets, as V2.2's (src/Coco.Mod at the v2.2-poc tag). Each frame
    is looked for in the -frames directory, if given, then in the
    grammar's (PLAN.md D7.4b), and the modules are written to the
    grammar's directory unless -o says otherwise; -module prefix names
@@ -25,7 +28,7 @@ IMPORT Args, Oberon, Texts, Err, Tab, Coco, CRF;
 VAR
 	w: Texts.Writer;
 
-CONST usage = "usage: coco [-x] [-s] [-frames dir] [-o dir] [-module prefix] grammar.ATG";
+CONST usage = "usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG";
 
 PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
 BEGIN
@@ -35,9 +38,9 @@ END Fail;
 
 PROCEDURE Run;
 	VAR i, j: INTEGER; arg, srcName, frameDir, outDir, module: ARRAY CRF.pathLength OF CHAR;
-		ddt: ARRAY 3 OF CHAR; e: Coco.Errors; ok: BOOLEAN;
+		ddt: ARRAY CRF.pathLength OF CHAR; letter: ARRAY 2 OF CHAR; e: Coco.Errors; ok: BOOLEAN;
 BEGIN
-	srcName := ""; frameDir := ""; outDir := ""; module := ""; ddt := "";
+	srcName := ""; frameDir := ""; outDir := ""; module := ""; ddt := ""; letter := " ";
 	i := 1;
 	WHILE i < Args.argc DO
 		Args.Get(i, arg);
@@ -49,14 +52,24 @@ BEGIN
 		ELSIF arg = "-o" THEN
 			INC(i); IF i >= Args.argc THEN Fail("-o needs a directory", "") END;
 			Args.Get(i, outDir)
+		ELSIF arg = "-trace" THEN
+			INC(i); IF i >= Args.argc THEN Fail("-trace needs letters", "") END;
+			Args.Get(i, arg); j := 0;
+			WHILE arg[j] # 0X DO
+				CASE CAP(arg[j]) OF
+				"0" .. "9", "A", "F", "G", "I", "J", "P", "S", "X": letter[0] := arg[j]; Tab.Append(ddt, letter)
+				ELSE Fail("unknown trace letter in -trace ", arg)
+				END;
+				INC(j)
+			END
 		ELSIF arg = "-module" THEN
 			INC(i); IF i >= Args.argc THEN Fail("-module needs a prefix", "") END;
 			Args.Get(i, module)
 		ELSIF (arg[0] = "-") & (arg[1] # 0X) THEN
 			j := 1;
 			WHILE arg[j] # 0X DO
-				IF CAP(arg[j]) = "X" THEN Tab.Append(ddt, "7")
-				ELSIF CAP(arg[j]) = "S" THEN Tab.Append(ddt, "1")
+				IF CAP(arg[j]) = "X" THEN Tab.Append(ddt, "X")
+				ELSIF CAP(arg[j]) = "S" THEN Tab.Append(ddt, "F")
 				ELSE Fail("unknown option ", arg)
 				END;
 				INC(j)

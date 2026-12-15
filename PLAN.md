@@ -494,7 +494,7 @@ Where it differs from C#:
   reported by `Coco.ATG`'s `Sym`, and `StrToGraph` gives an eps graph
   for `""`.
 - Traces go to `Oberon.Log`, as V2.2's do, not to `trace.txt` (D4.6
-  decides).
+  decides; D7.6 gives them a file).
 - The cross reference list is sorted by ordinal comparison, as Java's
   is. C#'s sorts by the current culture.
 - Left for later phases:
@@ -631,9 +631,10 @@ of grammars in one process. Decided (2026-12-14):
   (`Tab.SetDDT`); `errors` NIL gives `Coco.NewErrors(srcName)`, which
   reports to `Oberon.Log`. `next/CocoMain.Mod` reads the command line,
   V2.2's until D7.6 (`-x` is `$7`, `-s` `$1`), and sets the exit status.
+  D7.6 adds `-trace`.
 - **Traces** go to `tab.trace`, a text that `Tab.New` sets to
   `Oberon.Log`; DFA's states trace and ParserGen's statistics use it
-  too. D7.6 points it at `trace.txt`. `Tab.BeginLine` takes the text
+  too. D7.6 gives it a file of its own. `Tab.BeginLine` takes the text
   it is to start a line in.
 - **CRF's globals** are Tab's fields, as in C#: `srcName`, `srcDir`,
   `frameDir`, `outDir`, and the modules kept until all are made.
@@ -1056,11 +1057,33 @@ which name the generated modules `<prefix>Scanner` and
 
 #### Phase D7.6: Trace output
 
-Open. `-trace letters` and the `$` switches write to `trace.txt` in the
-output directory (`tab.trace`, D4.6), which is deleted if it ends up empty. The output
+Done (2026-12-14). `-trace letters` and the `$` switches write to a
+trace file in the output directory (`tab.trace`, D4.6). The output
 covers the automaton, first and follow sets, the graph, ANY and SYNC
-sets, statistics, the symbol table and the cross-reference. This
-replaces `-x` and `-s`.
+sets, statistics, the symbol table and the cross-reference. Decided:
+
+- **The file** is `GrammarTrace.txt`, named after the grammar
+  (`CalcTrace.txt`), or `prefixTrace.txt` with `-module` or `$module`
+  (D7.5), so that grammars that share an output directory do not
+  overwrite each other's; `trace.txt` if a grammar breaks off before
+  its name. C# writes `trace.txt` beside the grammar. `tab.trace` is
+  a text of its own, and `Tab.WriteTrace` writes it after the parse,
+  errors or not, and says "trace output is in path" on standard
+  output, as C# does.
+- **No traces, no file**: an empty trace is not written, and a trace
+  file from an earlier run is left alone.
+- **`-trace letters`** takes the letters and digits of `$` (A F G I J P
+  S X, 0 to 9); any other letter is a usage error (status 2), where C#
+  ignores it. `-x` and `-s` stay, as `-trace X` and `-trace F`.
+- **Tests**: the loop over the checked grammars prints each trace file
+  after the messages, so the expected files keep their traces; the
+  progress line is no longer cut by them. `expected-trace-run.txt`
+  checks the names, a run without traces, `-x -s` and a bad letter.
+  `tests/expected-trace-cs.txt` is C#'s `trace.txt` for
+  `tests/trace.ATG` with `-trace AP` (its comment made `/* */`), and
+  `tests/expected-trace-cs.diff` the only differences allowed from
+  ours, those D4.3 decided: the line of SYNC, ANY, `[` and `{` nodes,
+  which C# leaves 0, and the order of the cross reference list.
 
 #### Phase D7.7: Not carried over
 

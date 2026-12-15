@@ -3,7 +3,11 @@ tests/options.ATG
 tests/options.ATG:10:1: (pos 353) warning: $checkEOF takes true or false
 tests/options.ATG:11:1: (pos 369) warning: unknown option $colour
 tests/options.ATG:12:1: (pos 381) warning: unknown trace switch Z
- checking
+ checking +parser +scanner generated
+trace output is in build/out/FooTrace.txt
+0 errors detected
+status 0
+-- FooTrace.txt
 
 Cross reference list:
 --------------------
@@ -13,7 +17,6 @@ Cross reference list:
   Opt           -14
 
 
- +parser +scanner generated
 Symbol Table:
 ------------
 
@@ -27,5 +30,3 @@ Symbol Table:
 Literal Tokens:
 --------------
 
-0 errors detected
-status 0

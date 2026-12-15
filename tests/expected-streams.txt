@@ -26,7 +26,7 @@ tests/syntax.ATG:3:13: (pos 34) invalid SimSet
 -- no grammar, standard output
 -- no grammar, standard error
 coco: no grammar given
-usage: coco [-x] [-s] [-frames dir] [-o dir] [-module prefix] grammar.ATG
+usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG
 -- -h, standard output
-usage: coco [-x] [-s] [-frames dir] [-o dir] [-module prefix] grammar.ATG
+usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] grammar.ATG
 -- -h, standard error

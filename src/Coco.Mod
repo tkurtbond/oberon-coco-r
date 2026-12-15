@@ -10,9 +10,10 @@
    Tab, DFA and ParserGen for the grammar, parses it, which checks it
    and makes the modules, and writes them if there were no errors. Coco
    keeps no state between calls, so a program may compile any number of
-   grammars. The progress line and the traces go to Oberon.Log, which
-   is standard output; C#'s traces go to trace.txt (D7.6). Errors and
-   warnings go to standard error (D6.3). *)
+   grammars. The progress line goes to Oberon.Log, which is standard
+   output, and the traces to GrammarTrace.txt in the output directory
+   (Tab.WriteTrace, PLAN.md D7.6). Errors and warnings go to standard
+   error (D6.3). *)
 MODULE Coco;
 
 IMPORT Oberon, Texts, Err, CocoS, CocoP, Tab, DFA, ParserGen, CRF;
@@ -103,6 +104,7 @@ BEGIN
 	p.dfa := DFA.New(p.tab, e);
 	p.pgen := ParserGen.New(p.tab, p.dfa, src, e);
 	p.Parse;
+	p.tab.WriteTrace;  (* PLAN.md D7.6 *)
 	IF e.count = 0 THEN p.tab.WriteOutputs END;  (* the parser and the scanner *)
 	RETURN e.count = 0
 END Compile;

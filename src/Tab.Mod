@@ -17,8 +17,9 @@
      errors.SemErr(msg) gives no position. Their messages lose C#'s
      indentation, and the resolver warnings their "Warning: ", as
      errors.Warning marks every warning.
-   - The traces ($ switches) go to the text trace, Oberon.Log unless
-     the caller gives another; C# writes them to trace.txt (D7.6).
+   - The traces ($ switches) go to the text trace, which WriteTrace
+     writes to GrammarTrace.txt in outDir; C# writes them to trace.txt
+     beside the grammar (PLAN.md D7.6).
    - Tab also keeps the generated modules until they are all made, and
      writes them only then (WriteOutputs), so that a run that fails
      writes none of them (PLAN.md B2, D4.6).
@@ -1692,6 +1693,35 @@ BEGIN
 	END
 END ModuleNames;
 
+(* the name of the trace file: prefixTrace.txt with -module or
+   $module=prefix, else the grammar's name followed by Trace.txt, or
+   trace.txt if the grammar has none yet (PLAN.md D7.6) *)
+PROCEDURE (tab: Tab) TraceName* (VAR name: ARRAY OF CHAR);
+BEGIN
+	IF tab.moduleName # "" THEN COPY(tab.moduleName, name); Append(name, "Trace.txt")
+	ELSIF tab.gramSy # NIL THEN COPY(tab.gramSy.name^, name); Append(name, "Trace.txt")
+	ELSE COPY("trace.txt", name)
+	END
+END TraceName;
+
+(* write the traces, if there are any, to TraceName in outDir, and say
+   so on Oberon.Log; an error if it cannot be written (PLAN.md D7.6) *)
+PROCEDURE (tab: Tab) WriteTrace*;
+	VAR name: ARRAY CRF.pathLength OF CHAR; ok: BOOLEAN;
+		path, msg: ARRAY 2 * CRF.pathLength OF CHAR;
+BEGIN
+	IF tab.trace.len > 0 THEN
+		tab.TraceName(name); CRF.Join(tab.outDir, name, path);
+		CRF.Store(tab.trace, path, ok);
+		IF ok THEN
+			BeginLine(tab.w, Oberon.Log);
+			Texts.WriteString(tab.w, "trace output is in "); Texts.WriteString(tab.w, path);
+			Texts.WriteLn(tab.w); Texts.Append(Oberon.Log, tab.w.buf)
+		ELSE msg := "cannot write "; Append(msg, path); tab.errors.Error(0, 0, -1, msg)
+		END
+	END
+END WriteTrace;
+
 (* keep t, to be written as the module name in outDir by WriteOutputs *)
 PROCEDURE (tab: Tab) StoreOutput* (t: Texts.Text; name: ARRAY OF CHAR);
 	VAR o: Output;
@@ -1722,7 +1752,7 @@ END WriteOutputs;
 PROCEDURE New* (errors: CocoS.Errors): Tab;
 	VAR tab: Tab; i: INTEGER;
 BEGIN
-	NEW(tab); tab.errors := errors; tab.trace := Oberon.Log;
+	NEW(tab); tab.errors := errors; NEW(tab.trace); Texts.Open(tab.trace, "");
 	tab.srcName := ""; tab.srcDir := ""; tab.frameDir := ""; tab.outDir := "";
 	tab.outputs := NIL; tab.lastOutput := NIL;
 	tab.ignored := CharSet.New();
