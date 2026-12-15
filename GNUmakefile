@@ -136,6 +136,15 @@ test: $(COCO) test-target
 	   done) 2>&1 \
 	    | diff tests/expected-$$g.txt - || exit 1; \
 	done
+	# Coco/R's test suite, translated to pococo's notation (PLAN.md E9.1,
+	# tests/testsuite/README.md): messages and traces, as above
+	for f in tests/testsuite/*.ATG; do \
+	  ($(COCO) -frames frames -o $(OUT) $$f; echo "status $$?"; \
+	   for t in $(OUT)/*Trace.txt; do \
+	     if [ -e $$t ]; then echo "-- `basename $$t`"; cat $$t; rm -f $$t; fi; \
+	   done) 2>&1 \
+	    | diff tests/testsuite/expected-`basename $$f .ATG`.txt - || exit 1; \
+	done
 	# errors and warnings on standard error, the rest on standard output
 	( echo "-- ll1, standard output"; \
 	  $(COCO) -frames frames -o $(OUT) tests/ll1.ATG 2>/dev/null; \

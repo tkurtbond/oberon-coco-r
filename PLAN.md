@@ -561,8 +561,10 @@ Where it differs from C# and V2.2:
   later of the two tokens. As in C#, it can come twice for one pair.
 - Because DFA does not go through the parser's `SemErr`, which drops
   an error that comes too soon after another, "tokens kw2 and kw
-  cannot be distinguished" is not dropped after "token string declared
-  twice" as it is in C#.
+  cannot be distinguished" was not dropped after "token string declared
+  twice" as it is in C#. E9 changed this: a string declared twice is
+  no longer matched against the automaton, so it gives only "token
+  string declared twice".
 - `MakeDeterministic` forgets the melted states of an earlier run,
   whose sets hold state numbers that `DeleteRedundantStates` has
   since changed.
@@ -706,7 +708,10 @@ gives the errors and warnings. Decided:
 - **One name per literal**: `Sym` makes a literal's name the escaped
   form of its characters in double quotes (`Tab.Escape` of
   `Tab.Unescape`), so `"a"`, `'a'` and `"\u0061"` are the same token.
-  C# keeps the grammar's spelling, so for it they are three.
+  C# keeps the grammar's spelling, so for it they are three. E9 kept
+  this, and documented it (reference manual §3.6), but the traces and
+  messages now show a literal as the grammar first spells it, as C#
+  does; the generated modules still use the escaped name.
 - **Characters above `0FFX`** (`\u0100` and up) may be in a character
   set (CharSet holds `0` to `0FFFFH`; the scanner's automaton stops at
   `0FFX`), but a literal with one is "character value too large",
@@ -1618,21 +1623,79 @@ is now 14).
 
 ### Enhancement E9: pococo's output against C#'s
 
-Open. Check what pococo decides against what Coco/R for C# decides
+Done. Check what pococo decides against what Coco/R for C# decides
 on the same grammars: its messages and LL(1) warnings, the `-trace`
 output (FIRST and FOLLOW sets, the DFA's states), token numbers and
-the parser's structure. Decided (2026-12-14), in two phases:
+the parser's structure. Decided (2026-12-14), in two phases.
+
+pococo decides as C# does. Apart from positions, every difference is
+one PLAN.md already records, or one of these, which E9 decided:
+
+- **A string declared twice** (`kw = "if". kw2 = "if".`) gives only
+  "token string declared twice": `TokenDecl` no longer calls
+  `MatchLiteral` for it, which also gave "tokens kw2 and kw cannot be
+  distinguished" (D4.4). C# does not report that one, because its
+  `SemErr` drops it as too close to the first.
+- **One name per literal** stays (D5.1), and is now in the reference
+  manual (§3.6, §8.3.2, §8.4.31, §9.1.2). C# keeps each spelling apart,
+  so where `"\x0069f"` follows `if_ = "if"` it silently makes a second
+  terminal for the same text, and its scanner has two `case "if":`
+  labels, which do not compile (`tests/chars.ATG`).
+- **A literal is shown as the grammar first spells it** in the traces
+  and in Coco's messages, as in C#: `Tab.SymbolDesc` and
+  `Tab.LiteralDesc` have `text`, which `Coco.ATG`'s `Spelling` makes
+  from the token (a character in double quotes, lowered under
+  `IGNORECASE`). The generated modules still use `name`, the escaped
+  form.
+- **"empty token not allowed"** is reported at every `""`, also in a
+  production when `TOKENS` declared `empty = ""` (`Coco.ATG`'s
+  `Literal` checks it); C# reports it only at the declaration. Kept.
+
+The comparison scripts are in `tools/` (`tools/README.md`), and need
+`dotnet` and C# Coco/R built from its sources.
 
 #### Phase E9.1: Coco/R's test suite
 
-Open. Download `Doc/TestSuite.zip`, run pococo on its grammars, and
-explain or fix each difference from C#'s expected output.
+Done. `Doc/TestSuite.zip`'s 23 grammars, translated to pococo's
+notation (`/* */` and `//` comments made `(* *)`, and in `TestSem` a
+`using` line and a `'` in an action dropped), are in `tests/testsuite`,
+with pococo's messages and traces as the expected output that `make
+test` checks (`tests/testsuite/README.md`). Against C# 2014's output
+the messages differ only in `TestTokens1`, where pococo takes
+`B2 = '\u0007'` and `C2 = "\b"` as the literals B1 and C1 and reports
+"token string declared twice". Against the zip's expected output, from
+C# 2007, also `TestReached`, where 2007 counted "B cannot be reached"
+as an error and 2014 and pococo give a warning. The traces differ
+only in what D4.3 and D8 record: the lines of `SYNC`, `ANY`, `[` and
+`{` nodes, the order of the literals and the cross reference, escapes,
+1114111 for 65535, and semantic-action offsets, which the suite's CR
+LF line ends shift.
 
 #### Phase E9.2: Our own grammars
 
-Open. Build C# Coco/R here (mono or dotnet), run it and pococo on the
-grammars in `tests/` and `examples/`, and explain or fix each
-difference.
+Done. C# Coco/R (the 2014 sources, banner "Apr 19, 2011"), built with
+`dotnet`, and pococo ran on every grammar in `tests/`, `examples/` and
+`src/` (`tools/compare-cs.sh`). The examples and `Coco.ATG` give the
+same messages and traces. In `tests/` the differences are pococo's
+own:
+
+- its messages for what C# does not check: section order (D5.2b),
+  options and trace switches (D5.4), `$input` (D8.1), `GLOBAL` and
+  `FIELDS` given twice and reserved names (D3.5), surrogates and
+  characters above U+FFFF (D8), text after `END X.`;
+- its messages for strings, actions, attributes, resolvers and
+  comments that do not end (D5.3, D6.1), where C# reports the
+  syntax error that follows;
+- C#'s recovery, where `CHR` (which C# lacks) and a character above
+  U+FFFF stop it from reading part of a grammar;
+- the literal display, the duplicate string, and C#'s second `if`
+  terminal, above;
+- in `tests/latin1.ATG`'s traces, the columns after a name with `é`:
+  the traces hold names in UTF-8, and pococo pads them by bytes,
+  where C# pads by characters.
+
+"Tokens X and Y cannot be distinguished" comes twice for each pair in
+`tests/errors.ATG` from C# as from pococo (D4.4).
 
 ### Enhancement E10: A C grammar
 

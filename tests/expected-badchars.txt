@@ -13,10 +13,9 @@ tests/badchars.ATG:13:8: (pos 254) character value too large
 tests/badchars.ATG:14:8: (pos 271) warning: use "..." for a string
 tests/badchars.ATG:15:8: (pos 285) empty token not allowed
 tests/badchars.ATG:16:8: (pos 296) empty token not allowed
-tests/badchars.ATG:16:3: (pos 291) tokens t5 and t4 cannot be distinguished
 tests/badchars.ATG:17:8: (pos 307) invalid TokenFactor
 tests/badchars.ATG:17:3: (pos 302) token might be empty
 tests/badchars.ATG:19:29: (pos 353) warning: use "..." for a string
 tests/badchars.ATG:19:36: (pos 360) bad escape sequence in string or character
-14 errors detected
+13 errors detected
 status 1

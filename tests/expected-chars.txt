@@ -49,8 +49,8 @@ Symbol Table:
   7 "x"            t    false                26 litToken
   8 "y"            t    false                26 litToken
   9 "\"q"          t    false                26 litToken
- 10 "\'\""         t    false                26 litToken
- 11 "\'\u0001"     t    false                26 litToken
+ 10 "'\""          t    false                26 litToken
+ 11 "'\u0001"      t    false                26 litToken
  12 "\\b"          t    false                26 litToken
  13 ???            t    false                 0 fixedToken
  14 option         pr   false                22 classToken

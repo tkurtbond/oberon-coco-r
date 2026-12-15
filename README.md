@@ -131,7 +131,10 @@ the output of those that have an `expected-*.txt`.
   written by hand first (D3.1), used by `make test`.
 - `tests/`: grammars, the messages and traces pococo gives for them,
   `messages.txt`, and test programs for the scanners and parsers it
-  generates, its sets, and its use as a library.
+  generates, its sets, and its use as a library. `tests/testsuite/`
+  is Coco/R's own test suite, in pococo's notation (PLAN.md E9).
+- `tools/`: scripts that run pococo and Coco/R for C# on the same
+  grammars and compare them (PLAN.md E9); they need `dotnet`.
 - `docs/reference-manual.md`: the Reference Manual (PLAN.md D9.4).
 - `docs/user-manual.md`: the User Manual (PLAN.md D9.5).
 - `COPYING`: the GNU General Public License, version 2 (see below).

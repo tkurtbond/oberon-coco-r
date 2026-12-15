@@ -29,7 +29,9 @@
      always in the form Escape gives it (Coco.ATG's Literal), so that
      "a", 'a' and "\u0061" are one literal, where C# keeps the
      grammar's spelling; StrToGraph and DFA.MatchLiteral unescape it
-     (LiteralValue). SetOption waits for D5.4.
+     (LiteralValue). The traces and Coco's messages show a symbol's
+     text, which for a literal is the grammar's first spelling of it,
+     as C# shows it (PLAN.md E9). SetOption waits for D5.4.
    - An empty string gives an eps graph, where C#'s gives one with no
      left end. *)
 MODULE Tab;
@@ -82,6 +84,8 @@ TYPE
 		n*: INTEGER;  (* number, in the order of the symbols' kind *)
 		typ*: INTEGER;  (* t, nt or pr *)
 		name*: String;
+		text*: String;  (* as the traces and messages show it: the name, or
+		                   a literal as the grammar first spells it *)
 		graph*: Node;  (* nt: the production's graph *)
 		tokenKind*: INTEGER;  (* t: fixedToken, classToken, ... *)
 		deletable*: BOOLEAN;  (* nt: it can derive the empty string *)
@@ -154,6 +158,7 @@ TYPE
 	Literal = POINTER TO LiteralDesc;
 	LiteralDesc = RECORD
 		name: String;  (* the literal, in double quotes *)
+		text: String;  (* the literal as the grammar spells it *)
 		sym: Symbol;
 		next: Literal
 	END;
@@ -420,12 +425,12 @@ BEGIN
 	FOR i := 0 TO tab.terminals.count - 1 DO
 		sym := tab.terminals.elem[i];
 		IF s.Get(sym.n) THEN
-			len := Length(sym.name^);
+			len := Length(sym.text^);
 			IF col + len >= 80 THEN
 				Texts.WriteLn(tab.w);
 				col := 1; WHILE col < indent DO Texts.Write(tab.w, " "); INC(col) END
 			END;
-			Texts.WriteString(tab.w, sym.name^); Texts.Write(tab.w, " ");
+			Texts.WriteString(tab.w, sym.text^); Texts.Write(tab.w, " ");
 			INC(col, len + 1)
 		END
 	END;
@@ -550,7 +555,8 @@ END CodePoints;
 PROCEDURE (tab: Tab) NewSym* (typ: INTEGER; name: ARRAY OF CHAR; line: LONGINT): Symbol;
 	VAR sym: Symbol;
 BEGIN
-	NEW(sym); sym.typ := typ; sym.name := CocoS.NewString(name); sym.line := line;
+	NEW(sym); sym.typ := typ; sym.name := CocoS.NewString(name); sym.text := sym.name;
+	sym.line := line;
 	CASE typ OF
 	| t: sym.n := tab.terminals.count; tab.terminals.Add(sym)
 	| pr: tab.pragmas.Add(sym)  (* numbered by RenumberPragmas *)
@@ -580,14 +586,16 @@ BEGIN
 	IF l = NIL THEN RETURN NIL ELSE RETURN l.sym END
 END FindLiteral;
 
-(* record that the literal s is the token sym (C# tab.literals[s] = sym) *)
-PROCEDURE (tab: Tab) NewLiteral* (s: ARRAY OF CHAR; sym: Symbol);
+(* record that the literal s, which the grammar spells text, is the
+   token sym (C# tab.literals[s] = sym) *)
+PROCEDURE (tab: Tab) NewLiteral* (s, text: ARRAY OF CHAR; sym: Symbol);
 	VAR l: Literal;
 BEGIN
 	l := tab.literals; WHILE (l # NIL) & (l.name^ # s) DO l := l.next END;
 	IF l # NIL THEN l.sym := sym
 	ELSE
-		NEW(l); l.name := CocoS.NewString(s); l.sym := sym; l.next := NIL;
+		NEW(l); l.name := CocoS.NewString(s); l.text := CocoS.NewString(text);
+		l.sym := sym; l.next := NIL;
 		IF tab.literals = NIL THEN tab.literals := l ELSE tab.lastLiteral.next := l END;
 		tab.lastLiteral := l
 	END
@@ -635,7 +643,7 @@ END WriteTokenConsts;
 PROCEDURE (tab: Tab) PrintSym (sym: Symbol);
 BEGIN
 	Texts.WriteInt(tab.w, sym.n, 3); Texts.Write(tab.w, " ");
-	WriteName(tab.w, sym.name^, 12); Spaces(tab.w, 2); Texts.Write(tab.w, " ");
+	WriteName(tab.w, sym.text^, 12); Spaces(tab.w, 2); Texts.Write(tab.w, " ");
 	WriteTyp(tab.w, sym.typ);
 	IF sym.attrPos = NIL THEN Texts.WriteString(tab.w, " false ") ELSE Texts.WriteString(tab.w, " true  ") END;
 	IF sym.typ = nt THEN
@@ -669,7 +677,7 @@ BEGIN
 	l := tab.literals;
 	WHILE l # NIL DO
 		Texts.Write(tab.w, "_"); Texts.WriteString(tab.w, l.sym.name^); Texts.WriteString(tab.w, " = ");
-		Texts.WriteString(tab.w, l.name^); Texts.Write(tab.w, "."); Texts.WriteLn(tab.w);
+		Texts.WriteString(tab.w, l.text^); Texts.Write(tab.w, "."); Texts.WriteLn(tab.w);
 		l := l.next
 	END;
 	Texts.WriteLn(tab.w); Flush(tab)
@@ -845,7 +853,7 @@ BEGIN
 	FOR i := 0 TO tab.nodes.count - 1 DO
 		p := tab.nodes.elem[i];
 		Texts.WriteInt(tab.w, p.n, 4); Texts.Write(tab.w, " "); WriteTyp(tab.w, p.typ); Texts.Write(tab.w, " ");
-		IF p.sym # NIL THEN WriteName(tab.w, p.sym.name^, 12); Texts.Write(tab.w, " ")
+		IF p.sym # NIL THEN WriteName(tab.w, p.sym.text^, 12); Texts.Write(tab.w, " ")
 		ELSIF p.typ = clas THEN
 			c := tab.classes.Get(p.val); WriteName(tab.w, c.name^, 12); Texts.Write(tab.w, " ")
 		ELSE Spaces(tab.w, 13)
@@ -1294,7 +1302,7 @@ PROCEDURE (tab: Tab) LL1Error (cond: INTEGER; sym: Symbol; at: Node);
 	VAR s: ARRAY 256 OF CHAR;
 BEGIN
 	s := "LL1 warning in "; Append(s, tab.curSy.name^); Append(s, ": ");
-	IF sym # NIL THEN Append(s, sym.name^); Append(s, " is ") END;
+	IF sym # NIL THEN Append(s, sym.text^); Append(s, " is ") END;
 	CASE cond OF
 	| 1: Append(s, "start of several alternatives")
 	| 2: Append(s, "start & successor of deletable structure")
@@ -1549,7 +1557,7 @@ PROCEDURE (tab: Tab) XRef*;
 			IF sym.typ = nt THEN ntEntries[sym.n] := e ELSE tEntries[sym.n] := e END;
 			(* into list, by name *)
 			prev := NIL; q := list;
-			WHILE (q # NIL) & (q.sym.name^ < sym.name^) DO prev := q; q := q.next END;
+			WHILE (q # NIL) & (q.sym.text^ < sym.text^) DO prev := q; q := q.next END;
 			e.next := q;
 			IF prev = NIL THEN list := e ELSE prev.next := e END
 		END;
@@ -1573,7 +1581,7 @@ BEGIN
 	Texts.WriteString(tab.w, "--------------------"); Texts.WriteLn(tab.w); Texts.WriteLn(tab.w);
 	e := list;
 	WHILE e # NIL DO
-		Spaces(tab.w, 2); WriteName(tab.w, e.sym.name^, 12);
+		Spaces(tab.w, 2); WriteName(tab.w, e.sym.text^, 12);
 		col := 14;
 		FOR i := 0 TO e.n - 1 DO
 			IF col + 5 > 80 THEN

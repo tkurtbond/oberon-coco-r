@@ -415,7 +415,9 @@ the scanner reads ahead, then goes back.
   **literal** with a name. A literal may instead be written in a
   production, unnamed: `"while"`. Each string is one token, however
   it is written and wherever: a literal declared with a name may be
-  used by name or as its string.
+  used by name or as its string, and `"a"`, `'a'` and `"\x0061"` are
+  one token. The traces and messages show a literal as the grammar
+  first spells it.
 - A literal that matches another token's structure, as `"while"`
   matches `ident`, is recognized as that token and then checked
   against the literals, as keywords are.
@@ -1300,19 +1302,21 @@ another token's structure (§3.6), as long as that token has no
 
 ```
 TOKENS
-  kw  = "if".
-  kw2 = "if".
+  ab = "x" "y".
+PRODUCTIONS
+  X = "xy".
 ```
 
-gives `tokens kw2 and kw cannot be distinguished` (with a lowercase
-`t`), as well as `token string declared twice` (§8.4). A literal's
-text is exactly the text of a token whose spelling is fixed, or of
-one with a `CONTEXT`: a production that uses `"xy"` where `ab = "x"
-"y".` is declared gives `tokens "xy" and ab cannot be distinguished`.
-The same comes when a literal used in a production runs into a
-`CONTEXT`: in the grammar above, `"ab"` gives `tokens "ab" and ident
-cannot be distinguished`. Use the token's name, or declare the text
-once.
+gives `tokens "xy" and ab cannot be distinguished` (with a lowercase
+`t`). A literal's text is exactly the text of a token whose spelling
+is fixed, as `ab`'s is, so the scanner cannot tell them apart. The
+same comes when a literal used in a production runs into a `CONTEXT`:
+in the grammar of §8.3.1, `"ab"` gives
+`tokens "ab" and ident cannot be distinguished`.
+Use the token's name, or declare the text once. A literal is named
+in the message as the grammar first spells it (§3.6). Two literal
+tokens with the same text give `token string declared twice` (§8.4)
+instead.
 
 #### 8.3.3 contents of {...} must not be deletable
 
@@ -1517,8 +1521,11 @@ and cannot also have a structure. Give it a name: `lit = letter.`
 
 #### 8.4.31 token string declared twice
 
-`kw = "if". kw2 = "if".` gives `token string declared twice`. One
-text can be only one token. Remove one, and use the other's name.
+`kw = "if". kw2 = "if".` gives `token string declared twice`, and
+no other message: the second is not compared with the other tokens
+(§8.3.2). One text can be only one token, however it is spelled:
+`kw2 = "\x0069f".` is the same literal as `kw`. Remove one, and use
+the other's name.
 
 #### 8.4.32 semantic action not allowed here
 

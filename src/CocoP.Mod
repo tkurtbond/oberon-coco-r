@@ -180,6 +180,8 @@ VAR
   w: Texts.Writer;
   genScanner: BOOLEAN;
   tokenString: CocoS.String;  (* the literal a token is declared as, NIL, or noString *)
+  tokenText: CocoS.String;  (* tokenString as the grammar spells it *)
+  spelling: CocoS.String;  (* the last literal Sym read, as the grammar spells it *)
   noString: CocoS.String;  (* the token is not a single literal *)
   section: INTEGER;  (* the last section in C#'s order given so far (Section) *)
 
@@ -271,6 +273,26 @@ BEGIN
   IF len = 0 THEN SemErr("empty token not allowed") END;  (* Tab.cs's, in StrToGraph *)
   RETURN Tab.Escape(val, len)
 END Literal;
+
+(* the string or char token t as the grammar spells it, which the
+   traces and messages show (PLAN.md E9): a char's quotes become double
+   quotes, and A .. Z are lowered if the grammar ignores case, as C#'s
+   Sym does *)
+PROCEDURE Spelling(char: BOOLEAN): CocoS.String;
+  VAR s: CocoS.String; n: LONGINT;
+BEGIN
+  s := CocoS.NewString(t.val^);
+  n := 0; WHILE s[n] # 0X DO INC(n) END;
+  IF char & (n >= 2) THEN s[0] := 22X; s[n - 1] := 22X END;
+  IF p.dfa.ignoreCase THEN
+    n := 0;
+    WHILE s[n] # 0X DO
+      IF (s[n] >= "A") & (s[n] <= "Z") THEN s[n] := CHR(ORD(s[n]) + 32) END;
+      INC(n)
+    END
+  END;
+  RETURN s
+END Spelling;
 
 (* section n begins: 1 CHARACTERS, 2 TOKENS, 3 PRAGMAS, 4 COMMENTS,
    5 IGNORE, C#'s order. One out of that order, or a second CHARACTERS,
@@ -774,6 +796,7 @@ END NodeAt;
     IF sym # NIL THEN SemErr("name declared twice")
     ELSE
       sym := p.tab.NewSym(typ, name^, t.line); SymAt(sym, t);
+      IF kind = str THEN sym.text := spelling END;
       sym.tokenKind := Tab.fixedToken
     END;
     tokenString := NIL ;
@@ -788,10 +811,13 @@ END NodeAt;
         p.dfa.ConvertToStates(g.l, sym)
       ELSE  (* TokenExpr is a single string *)
         IF p.tab.FindLiteral(tokenString^) # NIL THEN
+          (* not matched again, which would report the
+             two tokens as indistinct too (PLAN.md E9) *)
           SemErr("token string declared twice")
-        END;
-        p.tab.NewLiteral(tokenString^, sym);
-        p.dfa.MatchLiteral(tokenString^, sym)
+        ELSE
+          p.tab.NewLiteral(tokenString^, tokenText^, sym);
+          p.dfa.MatchLiteral(tokenString^, sym)
+        END
       END ;
     ELSIF StartOf(17)  THEN
       IF kind = id THEN genScanner := FALSE
@@ -899,10 +925,10 @@ END NodeAt;
       kind := id; name := t.val ;
     ELSIF (la.kind = 2) THEN
       Get;
-      kind := str; name := Literal(FALSE) ;
+      kind := str; name := Literal(FALSE); spelling := Spelling(FALSE) ;
     ELSIF (la.kind = 3) THEN
       Get;
-      kind := str; name := Literal(TRUE) ;
+      kind := str; name := Literal(TRUE); spelling := Spelling(TRUE) ;
     ELSE SynErr(57)
     END ;
   END Sym;
@@ -964,6 +990,7 @@ END NodeAt;
           sym := p.tab.NewSym(Tab.nt, name^, 0)  (* forward nt *)
         ELSIF genScanner THEN
           sym := p.tab.NewSym(Tab.t, name^, t.line); SymAt(sym, t);
+          sym.text := spelling;
           p.dfa.MatchLiteral(sym.name^, sym)
         ELSE  (* undefined string in production *)
           SemErr("undefined string in production");
@@ -1097,7 +1124,7 @@ END NodeAt;
         g := p.tab.StrToGraph(name^);
         n := g.l;  (* every character is at the string *)
         WHILE n # NIL DO NodeAt(n, tok); n := n.next END;
-        IF tokenString = NIL THEN tokenString := name
+        IF tokenString = NIL THEN tokenString := name; tokenText := spelling
         ELSE tokenString := noString
         END
       END ;

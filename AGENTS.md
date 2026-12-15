@@ -124,7 +124,11 @@ make clean
   are to generate, written by hand (PLAN.md D3.1). `make test` builds
   and runs them. "grammar:" comments mark the parts made per grammar.
 - `tests/`: grammars Coco is run on, the output expected, and the test
-  programs above.
+  programs above. `tests/testsuite/` is C# Coco/R's test suite,
+  translated (PLAN.md E9.1); its `expected-*.txt` are pococo's output.
+- `tools/`: the scripts that compare pococo with C# Coco/R (PLAN.md
+  E9). `make test` does not use them. A change to what pococo reports
+  or traces can be checked against C# with `tools/compare-cs.sh`.
 - `examples/`: calc, context (a CONTEXT token), include (a parser
   run from an action) and taste (C#'s Taste, PLAN.md D9.1), with their
   input and output; and the User Manual's first, scanner, errors,

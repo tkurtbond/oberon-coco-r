@@ -218,8 +218,8 @@ END Append;
 PROCEDURE (dfa: DFA) Indistinct (a: ARRAY OF CHAR; x, y, sym: Tab.Symbol);
 	VAR msg: ARRAY 256 OF CHAR;
 BEGIN
-	COPY(a, msg); Append(msg, "okens "); Append(msg, x.name^); Append(msg, " and ");
-	Append(msg, y.name^); Append(msg, " cannot be distinguished");
+	COPY(a, msg); Append(msg, "okens "); Append(msg, x.text^); Append(msg, " and ");
+	Append(msg, y.text^); Append(msg, " cannot be distinguished");
 	dfa.SymErr(sym, msg)
 END Indistinct;
 
@@ -681,7 +681,7 @@ BEGIN
 		first := TRUE;
 		IF state.endOf = NIL THEN Spaces(dfa.w, 15)
 		ELSE
-			Texts.WriteString(dfa.w, "E("); Tab.WriteName(dfa.w, state.endOf.name^, 12);
+			Texts.WriteString(dfa.w, "E("); Tab.WriteName(dfa.w, state.endOf.text^, 12);
 			Texts.Write(dfa.w, ")")
 		END;
 		Texts.WriteInt(dfa.w, state.nr, 3); Texts.Write(dfa.w, ":");

@@ -40,7 +40,7 @@ expected-frames-installed.txt	frame file Parser.FRM not found in
 expected-frames-installed.txt	give the frame files' directory with -frames
 
 # the scanner generator (DFA)
-expected-dfa.txt	tokens kw2 and kw cannot be distinguished
+expected-dfa.txt	tokens "ab" and ident cannot be distinguished
 expected-dfa.txt	Tokens ident and ctx cannot be distinguished
 expected-dfa.txt	contents of {...} must not be deletable
 expected-badchars.txt	token might be empty
