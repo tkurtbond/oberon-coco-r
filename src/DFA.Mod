@@ -1051,14 +1051,14 @@ END Show;
    nothing, with an error, if there is no frame *)
 PROCEDURE (dfa: DFA) WriteScanner*;
 	VAR t: Texts.Text; com: Comment; i: INTEGER; state: State; set: CharSet.Set;
-		name: ARRAY CRF.pathLength OF CHAR;
+		name, parser: ARRAY CRF.pathLength OF CHAR;
 BEGIN
 	IF dfa.dirtyDFA THEN dfa.MakeDeterministic END;
 	dfa.fram := dfa.tab.OpenFrame("Scanner.FRM");
 	IF dfa.fram = NIL THEN RETURN END;
 	Texts.OpenWriter(dfa.out);
 	dfa.tab.CopyCopyright(dfa.out);  (* PLAN.md D7.4a *)
-	COPY(dfa.tab.gramSy.name^, name); Append(name, "S");
+	dfa.tab.ModuleNames(name, parser);  (* PLAN.md D7.5 *)
 
 	dfa.CopyFramePart("-->modulename"); dfa.PutS(name);
 	dfa.CopyFramePart("-->declarations");

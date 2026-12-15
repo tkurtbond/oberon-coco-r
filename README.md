@@ -26,7 +26,7 @@ make clean
 ## Using it
 
 ```
-coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
+coco [-x] [-s] [-frames dir] [-o dir] [-module prefix] grammar.ATG
 ```
 
 - `-x` prints a cross-reference list.
@@ -48,6 +48,11 @@ coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
   `XS.Mod.old` (`XP.Mod.old`) before writing the new one, as C# does.
 - `-o dir` writes the generated modules to `dir`. Default: the
   grammar's directory.
+- `-module prefix` names the generated modules `prefixScanner` and
+  `prefixParser`, in `prefixScanner.Mod` and `prefixParser.Mod`, in
+  place of the grammar's name with `S` and `P`, as the grammar's
+  `$module=prefix` does; it overrides that, with a warning. It is the
+  equivalent of C#'s `-namespace`. The prefix must be an identifier.
 
 Errors are reported as `file:line:col: (pos N) message`, where `N` is
 the byte offset in the file, from 0, as V2.2 reported positions, and
@@ -75,8 +80,9 @@ Options are pragmas `$name=value`:
   input ends after the start symbol; by default it reports "EOF
   expected" for text after it, as C#'s does. Coco itself reports text
   after a grammar's `END name.`.
-- `$module=prefix` is read, with a warning that it is not yet used
-  (PLAN.md D7.5).
+- `$module=prefix` names the generated modules `prefixScanner` and
+  `prefixParser` (C#'s `$namespace`); `-module` overrides it. The
+  prefix must be an identifier, or empty, for none.
 
 An unknown option, or a value `$checkEOF` does not take, gives a
 warning.

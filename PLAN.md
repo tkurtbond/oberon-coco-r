@@ -840,8 +840,9 @@ had them since D4.1). Decided:
   expects EOF after the start symbol unless `$checkEOF=false`. Coco's
   own parser checks this too, before it generates, so text after a
   grammar's `END name.` is an error and no modules are written.
-- **`$module=prefix`** is read into `Tab.moduleName`, with the warning
-  "$module is not yet used (PLAN.md D7.5)", until D7.5.
+- **`$module=prefix`** was read into `Tab.moduleName`, with the
+  warning "$module is not yet used (PLAN.md D7.5)", until D7.5 used
+  it.
 - **Warnings C# does not give**: an unknown option ("unknown option
   $colour"), a value `$checkEOF` does not take ("$checkEOF takes true
   or false"; C# takes anything but `true` as false), and the first
@@ -1030,12 +1031,28 @@ without `-->begin` or `-->pragmas` (`tests/expected-frames.txt`).
 
 #### Phase D7.5: Module names
 
-Open. The equivalent of C#'s `-namespace` and Java's `-package`: a
-`-module prefix` option and a `$module=` pragma, which name the
-generated modules `<prefix>Scanner` and `<prefix>Parser`. Without them,
-the modules are `<Grammar>S` and `<Grammar>P` as now. D5.4 reads
-`$module` into `Tab.moduleName`, with a warning that it is not yet
-used; D7.5 removes the warning.
+Done (2026-12-14). The equivalent of C#'s `-namespace` and Java's
+`-package`: a `-module prefix` option and a `$module=prefix` pragma,
+which name the generated modules `<prefix>Scanner` and
+`<prefix>Parser`. Without them, the modules are `<Grammar>S` and
+`<Grammar>P` as before.
+
+- `Tab.ModuleNames` gives both names, for DFA and ParserGen.
+  `Tab.moduleName` is now an array, "" for none, and
+  `Tab.moduleArg` says it came from the command line.
+- `-module` wins over `$module`, as C#'s `-namespace` does over
+  `$namespace`, but with the warning "-module overrides $module".
+- The prefix must be an identifier (`Tab.IsIdent`): `$module=a.b` is
+  the error "$module needs an identifier" at the pragma, and
+  `-module 9x` the error "-module needs an identifier: 9x", so no
+  modules are written. An empty prefix, `$module=`, is none.
+- `Coco.Compile` takes the prefix as a new parameter, `module`, after
+  `outDir`; CocoMain and TwiceTest pass it.
+- `make test` makes calc with `$module=Pre`, with `-module Calc` as
+  well, with `$module=` and with the two bad prefixes
+  (`tests/expected-module.txt`), checks the files each writes, and
+  builds and runs calc's main program against `PreScanner` and
+  `PreParser`, and `CalcScanner` and `CalcParser`.
 
 #### Phase D7.6: Trace output
 

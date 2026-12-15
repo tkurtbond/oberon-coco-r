@@ -39,6 +39,9 @@ make clean
     `tests/frames/Copyright.frame` copied first, the old modules kept
     as `.old`, and the errors of a frame without `-->begin` or a
     marker (`expected-frames.txt`);
+  - the module names: calc made with `$module=`, `-module`, both, an
+    empty prefix and bad ones (`expected-module.txt`), and its main
+    program built and run against the renamed modules;
   - `tests/ScanTest.Mod` on `states.txt`, with the scanner made from
     `states.ATG` (`expected-scan.txt`), and `tests/ParseTest.Mod` on
     `parse.txt`, with the parser made from `parser.ATG`

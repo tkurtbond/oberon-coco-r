@@ -128,6 +128,30 @@ test: $(COCO) test-target
 	  $(COCO) -frames $(BUILDDIR)/frames/$$d -o $(BUILDDIR)/frames/out examples/calc/Calc.ATG; echo "status $$?"; \
 	done 2>&1 | diff tests/expected-frames.txt -
 	test -z "`ls $(BUILDDIR)/frames/out`"
+	# module names (PLAN.md D7.5): $$module=prefix and -module prefix name
+	# the modules prefixScanner and prefixParser, and -module overrides
+	# $$module with a warning; an empty prefix is none; a prefix that is
+	# not an identifier is an error, and nothing is written
+	rm -rf $(BUILDDIR)/module
+	for d in pre arg none bad badarg; do mkdir -p $(BUILDDIR)/module/$$d; done
+	for d in pre arg badarg; do sed '1a $$module=Pre' examples/calc/Calc.ATG > $(BUILDDIR)/module/$$d/Calc.ATG; done
+	sed '1a $$module=' examples/calc/Calc.ATG > $(BUILDDIR)/module/none/Calc.ATG
+	sed '1a $$module=a.b' examples/calc/Calc.ATG > $(BUILDDIR)/module/bad/Calc.ATG
+	for d in pre arg none bad badarg; do \
+	  case $$d in arg) m="-module Calc";; badarg) m="-module 9x";; *) m="";; esac; \
+	  $(COCO) -frames frames $$m $(BUILDDIR)/module/$$d/Calc.ATG; echo "status $$?"; \
+	done 2>&1 | diff tests/expected-module.txt -
+	test "`ls $(BUILDDIR)/module/pre | tr '\n' ' '`" = "Calc.ATG PreParser.Mod PreScanner.Mod "
+	test "`ls $(BUILDDIR)/module/arg | tr '\n' ' '`" = "Calc.ATG CalcParser.Mod CalcScanner.Mod "
+	test "`ls $(BUILDDIR)/module/none | tr '\n' ' '`" = "Calc.ATG CalcP.Mod CalcS.Mod "
+	test "`ls $(BUILDDIR)/module/bad $(BUILDDIR)/module/badarg | grep -c Mod`" -eq 0
+	for x in pre:Pre arg:Calc; do \
+	  d=$${x%:*}; m=$${x#*:}; \
+	  sed "s/CalcS\([.,;]\)/$${m}Scanner\1/g; s/CalcP\([.,;]\)/$${m}Parser\1/g" examples/calc/CalcMain.Mod \
+	    > $(BUILDDIR)/module/$$d/CalcMain.Mod && \
+	  (cd $(BUILDDIR)/module/$$d && $(POC) -o calcmain CalcMain.Mod) && \
+	  $(BUILDDIR)/module/$$d/calcmain examples/calc/in.txt | diff examples/calc/expected.txt - || exit 1; \
+	done
 	# the examples
 	rm -rf $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
 	mkdir -p $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include

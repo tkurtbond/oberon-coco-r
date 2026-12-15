@@ -1,7 +1,8 @@
 (* Options and trace letters (PLAN.md D5.4): $S lists the symbol table;
    $checkEOF=false leaves out the parser's check for EOF, which the
-   GNUmakefile checks; $module is not yet used; a bad value, an unknown
-   option and an unknown trace letter give warnings. *)
+   GNUmakefile checks; $module=Foo names the modules FooScanner and
+   FooParser (D7.5); a bad value, an unknown option and an unknown
+   trace letter give warnings. *)
 COMPILER Opt
 $S
 $checkEOF=false

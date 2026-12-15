@@ -188,7 +188,8 @@ TYPE
 		ignored*: CharSet.Set;  (* the characters the scanner skips *)
 		ddt*: ARRAY 10 OF BOOLEAN;  (* trace switches, $0 to $9 *)
 		checkEOF*: BOOLEAN;  (* the parser expects EOF after the start symbol: $checkEOF *)
-		moduleName*: CocoS.String;  (* $module, NIL if not given; not yet used (PLAN.md D7.5) *)
+		moduleName*: ARRAY CRF.pathLength OF CHAR;  (* the modules' prefix, -module or $module; "" for none (PLAN.md D7.5) *)
+		moduleArg*: BOOLEAN;  (* moduleName came from -module, and $module does not change it *)
 		gramSy*: Symbol;  (* the start symbol *)
 		eofSy*: Symbol;
 		noSym*: Symbol;  (* stands for a symbol that is not one *)
@@ -326,6 +327,19 @@ BEGIN
 	WHILE (i < LEN(d) - 1) & (j < LEN(s)) & (s[j] # 0X) DO d[i] := s[j]; INC(i); INC(j) END;
 	IF i < LEN(d) THEN d[i] := 0X END
 END Append;
+
+(* s is an Oberon identifier: a letter, then letters and digits *)
+PROCEDURE IsIdent* (s: ARRAY OF CHAR): BOOLEAN;
+	VAR i: LONGINT;
+BEGIN
+	IF ~((CAP(s[0]) >= "A") & (CAP(s[0]) <= "Z")) THEN RETURN FALSE END;
+	i := 1;
+	WHILE (i < LEN(s)) & (s[i] # 0X) DO
+		IF ~((CAP(s[i]) >= "A") & (CAP(s[i]) <= "Z") OR (s[i] >= "0") & (s[i] <= "9")) THEN RETURN FALSE END;
+		INC(i)
+	END;
+	RETURN TRUE
+END IsIdent;
 
 PROCEDURE Length (s: ARRAY OF CHAR): LONGINT;
 	VAR i: LONGINT;
@@ -1664,6 +1678,20 @@ BEGIN
 	END
 END CopyCopyright;
 
+(* the names of the generated modules: prefixScanner and prefixParser
+   with -module or $module=prefix, else the grammar's name followed by
+   S and P (PLAN.md D7.5) *)
+PROCEDURE (tab: Tab) ModuleNames* (VAR scanner, parser: ARRAY OF CHAR);
+BEGIN
+	IF tab.moduleName # "" THEN
+		COPY(tab.moduleName, scanner); Append(scanner, "Scanner");
+		COPY(tab.moduleName, parser); Append(parser, "Parser")
+	ELSE
+		COPY(tab.gramSy.name^, scanner); Append(scanner, "S");
+		COPY(tab.gramSy.name^, parser); Append(parser, "P")
+	END
+END ModuleNames;
+
 (* keep t, to be written as the module name in outDir by WriteOutputs *)
 PROCEDURE (tab: Tab) StoreOutput* (t: Texts.Text; name: ARRAY OF CHAR);
 	VAR o: Output;
@@ -1704,7 +1732,7 @@ BEGIN
 	tab.literals := NIL; tab.lastLiteral := NIL; tab.dummyName := ORD("A");
 	Texts.OpenWriter(tab.w);
 	FOR i := 0 TO LEN(tab.ddt) - 1 DO tab.ddt[i] := FALSE END;
-	tab.checkEOF := TRUE; tab.moduleName := NIL;
+	tab.checkEOF := TRUE; tab.moduleName := ""; tab.moduleArg := FALSE;
 	tab.eofSy := tab.NewSym(t, "EOF", 0);
 	tab.dummyNode := tab.NewNode(eps, NIL, 0);
 	RETURN tab

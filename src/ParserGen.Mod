@@ -470,8 +470,7 @@ PROCEDURE (pgen: ParserGen) WriteParser*;
 BEGIN
 	pgen.errorNr := -1; pgen.curSy := NIL;
 	NEW(pgen.symSet, 16); pgen.symSet[0] := pgen.tab.allSyncSets; pgen.nSets := 1;
-	COPY(pgen.tab.gramSy.name^, parser); Append(parser, "P");
-	COPY(pgen.tab.gramSy.name^, scanner); Append(scanner, "S");
+	pgen.tab.ModuleNames(scanner, parser);  (* PLAN.md D7.5 *)
 
 	pgen.fram := pgen.tab.OpenFrame("Parser.FRM");
 	IF pgen.fram = NIL THEN RETURN END;

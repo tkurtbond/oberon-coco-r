@@ -69,15 +69,23 @@ END NewErrors;
    scanner made from the frames, looked for in frameDir ("" for none)
    and then the grammar's directory (PLAN.md D7.4b), into outDir (""
    for the grammar's directory), and report its errors and warnings to e
-   (NIL: NewErrors(srcName)), whose count it sets to 0 first. ddt holds
-   the trace switches, as -trace or the $ pragma gives them (Tab.SetDDT).
+   (NIL: NewErrors(srcName)), whose count it sets to 0 first. module,
+   if not "", names the modules moduleScanner and moduleParser and
+   overrides the grammar's $module (PLAN.md D7.5); it must be an
+   identifier. ddt holds the trace switches, as -trace or the $ pragma
+   gives them (Tab.SetDDT).
    TRUE if there were no errors, and the modules were written. *)
-PROCEDURE Compile* (srcName, frameDir, outDir, ddt: ARRAY OF CHAR; e: CocoP.Errors): BOOLEAN;
+PROCEDURE Compile* (srcName, frameDir, outDir, module, ddt: ARRAY OF CHAR; e: CocoP.Errors): BOOLEAN;
 	VAR src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; w: Texts.Writer;
-		msg: ARRAY 2 * CRF.pathLength OF CHAR;
+		msg: ARRAY 2 * CRF.pathLength OF CHAR; i: LONGINT;
 BEGIN
 	IF e = NIL THEN e := NewErrors(srcName) END;
 	e.count := 0;
+	i := 0; WHILE (i < LEN(module)) & (module[i] # 0X) DO INC(i) END;
+	IF (i > 0) & ((i >= CRF.pathLength) OR ~Tab.IsIdent(module)) THEN
+		msg := "-module needs an identifier: "; Tab.Append(msg, module); e.Error(0, 0, -1, msg);
+		RETURN FALSE
+	END;
 	src := CocoS.OpenFile(srcName);
 	IF src = NIL THEN
 		msg := "cannot read "; Tab.Append(msg, srcName); e.Error(0, 0, -1, msg);
@@ -89,6 +97,7 @@ BEGIN
 	p.tab := Tab.New(e);
 	COPY(srcName, p.tab.srcName); CRF.Dir(srcName, p.tab.srcDir);
 	COPY(frameDir, p.tab.frameDir);
+	IF i > 0 THEN COPY(module, p.tab.moduleName); p.tab.moduleArg := TRUE END;
 	IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;
 	p.tab.SetDDT(ddt);
 	p.dfa := DFA.New(p.tab, e);

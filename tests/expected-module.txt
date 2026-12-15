@@ -1,0 +1,29 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+build/module/pre/Calc.ATG checking
+build/module/pre/Calc.ATG:20:3: (pos 497) warning: Calc deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+build/module/arg/Calc.ATG
+build/module/arg/Calc.ATG:2:1: (pos 14) warning: -module overrides $module
+ checking
+build/module/arg/Calc.ATG:20:3: (pos 497) warning: Calc deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+build/module/none/Calc.ATG checking
+build/module/none/Calc.ATG:20:3: (pos 494) warning: Calc deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+build/module/bad/Calc.ATG
+build/module/bad/Calc.ATG:2:1: (pos 14) $module needs an identifier
+1 error detected
+status 1
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+-module needs an identifier: 9x
+1 error detected
+status 1
