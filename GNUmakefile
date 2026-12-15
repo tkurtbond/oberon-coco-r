@@ -4,7 +4,8 @@
 #   make test     check that pococo regenerates its own scanner and parser
 #                 (src/CocoS.Mod, src/CocoP.Mod from src/Coco.ATG)
 #                 unchanged; its messages and traces on the grammars in
-#                 tests/; the scanner and parser it generates for
+#                 tests/, and on bad command lines, and that each of its
+#                 messages is tested (tests/messages.txt); the scanner and parser it generates for
 #                 tests/states.ATG and tests/parser.ATG, and the
 #                 scanners that read UTF-8 (tests/uni.ATG); the sets
 #                 (tests/SetTest.Mod); several grammars in one process
@@ -78,7 +79,7 @@ GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 CHECKED = open-comment sections syntax errors noprod unreach circular \
 	underiv ll1 trace dfa states parser chars badchars decls order actions \
 	open-action open-attrs open-string options after-end \
-	resolvers open-resolver uni latin1 input
+	resolvers open-resolver uni latin1 input semantic noscanner nogram sync
 
 # The tests find no installed frames, unless a test says otherwise
 test: export POCOCO_FRAMES =
@@ -164,6 +165,21 @@ test: $(COCO) test-target
 	  $(COCO) -input wide tests/uni.ATG; echo "status $$?"; \
 	  $(COCO) -encoding utf16 tests/uni.ATG; echo "status $$?"; \
 	  grep -a caf $(OUT)/LatinP.Mod ) 2>&1 | diff tests/expected-input-flags.txt -
+	# the command line's errors, and a directory that cannot be written
+	# (PLAN.md D9.2, B4)
+	( for o in -frames -o -trace -module -input -encoding; do \
+	    $(COCO) $$o; echo "status $$?"; \
+	  done; \
+	  $(COCO) -z tests/nogram.ATG; echo "status $$?"; \
+	  $(COCO) tests/nogram.ATG tests/sync.ATG; echo "status $$?"; \
+	  $(COCO) -trace Q tests/nogram.ATG; echo "status $$?"; \
+	  $(COCO) -frames frames -o $(BUILDDIR)/no/such/dir examples/calc/Calc.ATG; \
+	  echo "status $$?" ) 2>&1 | diff tests/expected-cmdline.txt -
+	test ! -e $(BUILDDIR)/no
+	# each of pococo's messages is in the expected output of a test
+	grep -v '^#' tests/messages.txt | grep . | while IFS='	' read -r f m; do \
+	  grep -qF -- "$$m" tests/$$f || { echo "no \"$$m\" in tests/$$f"; exit 1; }; \
+	done
 	cd $(BUILDDIR) && ln -sf ../tests/SetTest.Mod . && $(POC) $(POCFLAGS) -o settest SetTest.Mod
 	$(BUILDDIR)/settest | diff tests/expected-sets.txt -
 	# several grammars in one process (PLAN.md D4.6)

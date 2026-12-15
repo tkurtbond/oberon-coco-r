@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/sync.ATG
+tests/sync.ATG:4:5: (pos 101) this symbol not expected in TokenDecl
+1 error detected
+status 1

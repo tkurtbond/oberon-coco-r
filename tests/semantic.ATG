@@ -1,0 +1,20 @@
+(* Semantic errors not in errors.ATG (PLAN.md D9.2): FIELDS given twice,
+   a surrogate in a scanner that reads UTF-8, a pragma in a production,
+   an action not ended before the next, and attributes on the grammar
+   symbol *)
+COMPILER Semantic
+$input=utf8
+FIELDS
+  n: INTEGER;
+FIELDS
+  m: INTEGER;
+CHARACTERS
+  letter = "abc".
+TOKENS
+  ident = letter {letter}.
+  odd = "x\uD800".
+PRAGMAS
+  prag = "$x".
+PRODUCTIONS
+  Semantic<x> = ident (. x := 1; (. x := 2 .) "$x".
+END Semantic.

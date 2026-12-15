@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/nogram.ATG
+tests/nogram.ATG:5:5: (pos 101) missing production for grammar name
+1 error detected
+status 1

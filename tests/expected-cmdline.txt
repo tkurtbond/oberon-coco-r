@@ -1,0 +1,35 @@
+pococo: -frames needs a directory
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: -o needs a directory
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: -trace needs letters
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: -module needs a prefix
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: -input needs bytes, utf8 or detect
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: -encoding needs latin1 or utf8
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: unknown option -z
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: more than one grammar: tests/sync.ATG
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+pococo: unknown trace letter in -trace Q
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+status 2
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/calc/Calc.ATG checking
+examples/calc/Calc.ATG:19:3: (pos 485) warning: Calc deletable
+ +parser +scanner generated
+cannot write build/no/such/dir/CalcP.Mod
+cannot write build/no/such/dir/CalcS.Mod
+2 errors detected
+status 1

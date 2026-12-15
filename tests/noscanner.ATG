@@ -1,0 +1,8 @@
+(* A token declared without a structure means no scanner is generated,
+   so a string a production uses must be declared (PLAN.md D9.2) *)
+COMPILER NoScanner
+TOKENS
+  ident
+PRODUCTIONS
+  NoScanner = ident "x".
+END NoScanner.

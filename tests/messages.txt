@@ -1,0 +1,101 @@
+# Every error and warning pococo gives, each with a file of tests/
+# whose expected output holds it (PLAN.md D9.2): make test checks that
+# the file has the message. A new message goes here with its test.
+# Lines are "file<TAB>text"; the text is the message, or enough of it
+# to find it, without its position.
+
+# the command line (CocoMain, Coco)
+expected-cmdline.txt	pococo: -frames needs a directory
+expected-cmdline.txt	pococo: -o needs a directory
+expected-cmdline.txt	pococo: -trace needs letters
+expected-trace-run.txt	unknown trace letter in -trace
+expected-cmdline.txt	-module needs a prefix
+expected-cmdline.txt	-input needs bytes, utf8 or detect
+expected-input-flags.txt	-input takes bytes, utf8 or detect:
+expected-cmdline.txt	-encoding needs latin1 or utf8
+expected-input-flags.txt	-encoding takes latin1 or utf8:
+expected-cmdline.txt	pococo: unknown option
+expected-cmdline.txt	more than one grammar
+expected-streams.txt	no grammar given
+expected-module.txt	-module needs an identifier:
+expected-twice.txt	cannot read
+expected-cmdline.txt	cannot write
+
+# the grammar analysis (Tab)
+expected-chars.txt	warning: Chars deletable
+expected-circular.txt	A --> B
+expected-ll1.txt	LL1 warning in
+expected-ll1.txt	start of several alternatives
+expected-ll1.txt	start & successor of deletable structure
+expected-ll1.txt	an ANY node that matches no symbol
+expected-ll1.txt	contents of [...] or {...} must not be deletable
+expected-resolvers.txt	Resolver will never be evaluated
+expected-resolvers.txt	Misplaced resolver: no LL(1) conflict.
+expected-resolvers.txt	Misplaced resolver: no alternative.
+expected-noprod.txt	No production for
+expected-unreach.txt	cannot be reached
+expected-underiv.txt	cannot be derived to terminals
+expected-frames.txt	incomplete or corrupt frame file
+expected-frames-installed.txt	frame file Parser.FRM not found in
+expected-frames-installed.txt	give the frame files' directory with -frames
+
+# the scanner generator (DFA)
+expected-dfa.txt	tokens kw2 and kw cannot be distinguished
+expected-dfa.txt	Tokens ident and ctx cannot be distinguished
+expected-dfa.txt	contents of {...} must not be deletable
+expected-badchars.txt	token might be empty
+expected-dfa.txt	character set contains more than 1 character
+expected-dfa.txt	comment delimiters may not be structured
+expected-dfa.txt	comment delimiters must be 1 or 2 characters long
+
+# the grammar's notation and declarations (Coco.ATG)
+expected-open-comment.txt	comment not closed
+expected-badchars.txt	bad escape sequence in string or character
+expected-badchars.txt	unacceptable character value
+expected-badchars.txt	use "..." for a string
+expected-badchars.txt	character value too large
+expected-badchars.txt	literal tokens must not contain blanks
+expected-semantic.txt	a surrogate is not a character
+expected-badchars.txt	empty token not allowed
+expected-order.txt	should come before
+expected-order.txt	should be given once
+expected-options.txt	unknown trace switch
+expected-options.txt	$checkEOF takes true or false
+expected-module.txt	-module overrides $module
+expected-module.txt	$module needs an identifier
+expected-input.txt	$input must come before
+expected-input-flags.txt	-input overrides $input
+expected-input.txt	$input takes bytes, utf8 or detect
+expected-options.txt	unknown option $
+expected-sections.txt	GLOBAL given twice
+expected-semantic.txt	FIELDS given twice
+expected-sections.txt	name reserved by the generated parser
+expected-errors.txt	name declared twice
+expected-errors.txt	this symbol kind not allowed on left side of production
+expected-errors.txt	attribute mismatch between declaration and use of this symbol
+expected-errors.txt	name does not match grammar name
+expected-nogram.txt	missing production for grammar name
+expected-semantic.txt	grammar symbol must not have attributes
+expected-order.txt	IGNORE CASE must come before
+expected-order.txt	use IGNORECASE
+expected-errors.txt	character set must not be empty
+expected-errors.txt	undefined name
+expected-errors.txt	a literal must not be declared with a structure
+expected-dfa.txt	token string declared twice
+expected-errors.txt	semantic action not allowed here
+expected-actions.txt	bad string in attributes
+expected-noscanner.txt	undefined string in production
+expected-semantic.txt	this symbol kind is not allowed in a production
+expected-errors.txt	only terminals may be weak
+expected-errors.txt	a literal must not have attributes
+expected-open-resolver.txt	bad string in resolver
+expected-actions.txt	bad string in semantic action
+expected-semantic.txt	missing end of previous semantic action
+expected-open-attrs.txt	attributes not closed
+expected-open-resolver.txt	resolver not closed
+expected-open-action.txt	semantic action not closed
+expected-after-end.txt	EOF expected
+
+# Coco's own parser: syntax errors made by ParserGen
+expected-badchars.txt	invalid TokenFactor
+expected-sync.txt	this symbol not expected in

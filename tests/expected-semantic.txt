@@ -1,0 +1,9 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/semantic.ATG
+tests/semantic.ATG:9:1: (pos 279) FIELDS given twice
+tests/semantic.ATG:15:9: (pos 371) a surrogate is not a character
+tests/semantic.ATG:19:34: (pos 450) missing end of previous semantic action
+tests/semantic.ATG:19:47: (pos 463) this symbol kind is not allowed in a production
+tests/semantic.ATG:20:5: (pos 473) grammar symbol must not have attributes
+5 errors detected
+status 1

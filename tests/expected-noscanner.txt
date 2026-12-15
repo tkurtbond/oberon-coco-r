@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/noscanner.ATG
+tests/noscanner.ATG:7:21: (pos 205) undefined string in production
+1 error detected
+status 1

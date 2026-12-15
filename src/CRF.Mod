@@ -13,7 +13,7 @@ MODULE CRF;  (* plain text files for Coco/R built with poc *)
    may use Open to read its source. Coco's Tab finds the frames and
    writes the generated modules with them (PLAN.md D4.6). *)
 
-IMPORT Files, Texts;
+IMPORT Files, Texts, Platform;
 
 CONST
 	CR = 0DX; LF = 0AX;
@@ -75,8 +75,14 @@ END Open;
    ok is FALSE if the file cannot be made. *)
 PROCEDURE Store* (t: Texts.Text; name: ARRAY OF CHAR; VAR ok: BOOLEAN);
 	VAR f: Files.File; r: Files.Rider; tr: Texts.Reader; ch, last: CHAR;
+		h: Platform.FileHandle;
 BEGIN
-	f := Files.New(name); ok := f # NIL;
+	(* poc's Files.New makes nothing on disk, and stops the program if the
+	   file cannot be made when first written to: make name here first,
+	   so that ok tells whether it can be (PLAN.md B4) *)
+	ok := Platform.New(name, h) = 0;
+	IF ok THEN ok := Platform.Close(h) = 0 END;
+	IF ok THEN f := Files.New(name); ok := f # NIL END;
 	IF ok THEN
 		Files.Set(r, f, 0); last := CR;
 		Texts.OpenReader(tr, t, 0); Texts.Read(tr, ch);

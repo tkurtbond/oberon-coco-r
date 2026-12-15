@@ -1,0 +1,5 @@
+(* No production for the grammar's name (PLAN.md D9.2) *)
+COMPILER NoGram
+PRODUCTIONS
+  A = "a".
+END NoGram.

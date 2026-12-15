@@ -35,8 +35,15 @@ make clean
     letters of `options.ATG`, and text after the grammar,
     `after-end.ATG`, and resolvers, `resolvers.ATG` and
     `open-resolver.ATG`, and Unicode input, `uni.ATG`, `latin1.ATG` and
-    `input.ATG`; and which messages go to standard output and which to
-    standard error (`expected-streams.txt`);
+    `input.ATG`, and the errors no other test gave (PLAN.md D9.2),
+    `semantic.ATG`, `noscanner.ATG`, `nogram.ATG` and `sync.ATG`; and
+    which messages go to standard output and which to standard error
+    (`expected-streams.txt`);
+  - the command line's errors, and an output directory that cannot be
+    written (`expected-cmdline.txt`);
+  - that each of pococo's errors and warnings is in the expected file
+    `tests/messages.txt` names for it: a new message goes there, with
+    a test that gives it;
   - the frames: looked for in `-frames`, then beside the grammar,
     `tests/frames/Copyright.frame` copied first, the old modules kept
     as `.old`, and the errors of a frame without `-->begin` or a

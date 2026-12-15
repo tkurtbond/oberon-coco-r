@@ -1,0 +1,7 @@
+(* A symbol Coco's parser does not expect at a SYNC point (PLAN.md D9.2) *)
+COMPILER Sync
+TOKENS
+  a ( = "a".
+PRODUCTIONS
+  Sync = a.
+END Sync.

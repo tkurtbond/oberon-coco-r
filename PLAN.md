@@ -1274,8 +1274,32 @@ C#'s LL1 warning for the dangling else.
 
 #### Phase D9.2: Error tests
 
-Open. A `tests/` directory of bad grammars, each with the messages it
-should produce, covering every Coco error and warning.
+Done. Each of pococo's errors and warnings is in the expected output of
+a test in `tests/`, and `tests/messages.txt` lists them: each line gives a
+message, or enough of it to find, and the expected file that holds it.
+`make test` checks that each file has its message, so that list is
+where a new message goes, with its test, and what D9.4 documents.
+
+Most messages were tested already, by the grammars of D3 to D8. D9.2
+adds the rest:
+
+- `semantic.ATG`: FIELDS given twice, a surrogate in a literal of a
+  scanner that reads UTF-8, a pragma's string in a production, `(.`
+  inside an action, and attributes on the grammar symbol;
+- `noscanner.ATG`: an undeclared string in a production when a token
+  without a structure means no scanner is generated;
+- `nogram.ATG`: no production for the grammar's name;
+- `sync.ATG`: a symbol Coco's parser does not expect at a SYNC point
+  ("this symbol not expected in TokenDecl");
+- `expected-cmdline.txt`: each option given without its value, an
+  unknown option, two grammars, an unknown trace letter, and an output
+  directory that does not exist ("cannot write", B4).
+
+A pragma used by its name in a production is not reported as one: as
+in C#, `FindSym` looks only at terminals and nonterminals, so the name
+is taken for a nonterminal with no production. The generated parser's
+`"syntax error"`, for an error number with no message, cannot happen
+in Coco's own parser and has no test.
 
 #### Phase D9.3: Documentation
 
@@ -1427,3 +1451,14 @@ to the end of the number but left `len` (`nextLen`) counting the
 same. As C# subtracts the appendix (`tlen -= apx`), CRA's code for a
 final context state now emits `DEC(nextLen, apx)`. Found while testing
 D3.2; `examples/context` tests it.
+
+### Bug B4: pococo stops when it cannot write a module
+
+Fixed. With `-o` naming a directory that does not exist, pococo
+stopped with status 99 and poc's runtime message "-- file not
+created", instead of reporting "cannot write" for each module as
+Tab's `WriteOutputs` and `WriteTrace` mean to. poc's `Files.New` makes
+nothing on disk, and returns a file even when none can be made; the
+runtime halts when the file is first written to. `CRF.Store` now makes
+the file first with `Platform.New`, and gives `ok = FALSE` if it
+cannot. Found by D9.2; `expected-cmdline.txt` tests it.
