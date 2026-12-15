@@ -959,13 +959,19 @@ classes and the DFA use the range sets of D4.2a; a token's `val` holds
 the UTF-8 bytes. Without a byte order mark, input is read as Latin-1
 bytes. V2.2's mapping of everything above `7FX` to a blank ends.
 
-Still to decide:
-- Whether the reading is chosen when the scanner is generated, by an
-  option (`$utf8=true`, D5.4) or a command-line flag, so that a
-  grammar can still have a byte scanner, smaller and as now, rather
-  than each scanner choosing by the byte order mark as C#'s does.
-- IGNORECASE lowers only `A .. Z` until then (D5.2); a scanner that
-  reads code points can lower every letter, as C#'s `char.ToLower`.
+Decided (2026-12-14): the reading is chosen when the scanner is
+generated, with three settings:
+- **bytes**, the default: the scanner as it is now, reading Latin-1
+  bytes, smaller, and the same for existing grammars;
+- **UTF-8**: the scanner reads UTF-8 and gives code points;
+- **detect**: the scanner chooses when it runs, UTF-8 if the input
+  starts with a byte order mark and bytes otherwise, as C#'s does.
+
+How the setting is given (an option such as `$utf8=...` after D5.4, a
+command-line flag, or both) is still to decide. IGNORECASE follows the
+setting: a byte scanner lowers only `A .. Z` (D5.2); one that reads
+code points can lower every letter, as C#'s `char.ToLower` does. The
+parser is the same whichever setting is used.
 
 ### Development D9: Examples, tests and documentation
 
