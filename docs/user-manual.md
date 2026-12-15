@@ -1,6 +1,6 @@
-# pococo User Manual
+# poCoco/R User Manual
 
-pococo is Coco/R, the compiler generator by Hanspeter Mössenböck, in
+poCoco/R is Coco/R, the compiler generator by Hanspeter Mössenböck, in
 Oberon-2, built with poc, the Peaseblossom Oberon-2 compiler, and
 generating Oberon-2 for poc. This manual shows how to use it, by
 examples, from a first grammar to a small compiler. The
@@ -10,7 +10,7 @@ chapter here points to its sections, written "RM §3.14".
 ## Contents
 
 - [1. Introduction](#1-introduction)
-  - [1.1 What pococo does](#11-what-pococo-does)
+  - [1.1 What poCoco/R does](#11-what-pococor-does)
   - [1.2 What you need](#12-what-you-need)
   - [1.3 The examples](#13-the-examples)
 - [2. A first grammar](#2-a-first-grammar)
@@ -18,7 +18,7 @@ chapter here points to its sections, written "RM §3.14".
   - [2.2 Generating the scanner and parser](#22-generating-the-scanner-and-parser)
   - [2.3 A main module](#23-a-main-module)
   - [2.4 Compiling and running](#24-compiling-and-running)
-  - [2.5 What pococo checks](#25-what-pococo-checks)
+  - [2.5 What poCoco/R checks](#25-what-pococor-checks)
 - [3. The scanner on its own](#3-the-scanner-on-its-own)
 - [4. Attributes and actions: a calculator](#4-attributes-and-actions-a-calculator)
   - [4.1 The grammar](#41-the-grammar)
@@ -68,12 +68,12 @@ chapter here points to its sections, written "RM §3.14".
 
 ## 1. Introduction
 
-### 1.1 What pococo does
+### 1.1 What poCoco/R does
 
 You describe a language in an attributed grammar, a file `X.ATG`: its
 characters, its tokens, and its syntax, as productions in extended
 BNF, with Oberon code in them that says what to do with what is
-recognized. pococo reads it and writes two Oberon modules: `XS`, a
+recognized. poCoco/R reads it and writes two Oberon modules: `XS`, a
 scanner, which splits the input into tokens, and `XP`, a parser, which
 checks that the tokens follow the syntax, runs your code, and reports
 errors. A main module of yours opens the input, makes a scanner and a
@@ -82,10 +82,10 @@ parser, and calls `Parse`.
 ### 1.2 What you need
 
 - poc, the Peaseblossom Oberon-2 compiler.
-- pococo: `make` in its sources builds `build/pococo`, and `make
+- poCoco/R: `make` in its sources builds `build/pococo`, and `make
   install` installs it in `~/.local`, with its frames, the templates
-  it makes the modules from. An installed pococo finds its frames by
-  itself; a pococo run from the sources is given them with `-frames
+  it makes the modules from. An installed `pococo` finds its frames by
+  itself; a `pococo` run from the sources is given them with `-frames
   frames` (RM [§2.4](reference-manual.md#24-frame-files)).
 - For scanners that read UTF-8 (RM
   [§3.18](reference-manual.md#318-unicode-what-the-grammar-and-the-scanner-read)),
@@ -188,7 +188,7 @@ List.ATG checking +parser +scanner generated
 0 errors detected
 ```
 
-pococo checks the grammar, and writes `ListS.Mod`, the scanner, and
+poCoco/R checks the grammar, and writes `ListS.Mod`, the scanner, and
 `ListP.Mod`, the parser, beside it. `-o dir` writes them elsewhere
 (RM [§2.2](reference-manual.md#22-options)).
 
@@ -250,9 +250,9 @@ chapter 6 shows how to help it do. The messages and what each means
 are in RM [§8](reference-manual.md#8-messages); a syntax error's in
 RM [§5.4](reference-manual.md#54-syntax-errors).
 
-### 2.5 What pococo checks
+### 2.5 What poCoco/R checks
 
-pococo checks that the grammar is complete (each name used is defined,
+poCoco/R checks that the grammar is complete (each name used is defined,
 each production can be reached and can end) and that it is LL(1): that
 the parser can always choose what to do by looking at the next token
 alone. What it finds goes to standard error, as errors, which stop it
@@ -297,7 +297,7 @@ END Lex.
 - The literals, `"+"` to `")"`, need only be used in a production to
   become tokens.
 
-pococo warns `Lex deletable`: the start symbol can match nothing, so
+poCoco/R warns `Lex deletable`: the start symbol can match nothing, so
 an empty input is a correct one. That is what is meant here.
 
 <!-- file: examples/scanner/LexMain.Mod -->
@@ -527,7 +527,7 @@ positions and `GetString` work as with a file (RM
 
 ### 4.6 Mistakes in the actions
 
-pococo does not compile the actions; poc does, in `CalcP.Mod`, and
+poCoco/R does not compile the actions; poc does, in `CalcP.Mod`, and
 names its lines. To have poc's messages name the grammar's lines,
 generate the parser with `-lines`, which marks the grammar's code in
 it with comments, and pass the messages through `pococo -map`:
@@ -548,7 +548,7 @@ Calc.ATG:30:83: error: undeclared identifier: w
 3 error(s) in imported module CalcP
 ```
 
-Run it in the directory where pococo and poc ran, as it opens the
+Run it in the directory where `pococo` and poc ran, as it opens the
 files the messages name (RM
 [§2.7](reference-manual.md#27-the-compilers-messages-about-the-grammars-code--lines-and--map)).
 
@@ -751,9 +751,9 @@ can start `Stat`.
 
 ### 7.1 The conflict
 
-pococo's parsers choose between alternatives by the next token alone.
+poCoco/R's parsers choose between alternatives by the next token alone.
 When two alternatives can start with the same token, the grammar is
-not LL(1), and pococo warns. This grammar has statements of three
+not LL(1), and poCoco/R warns. This grammar has statements of three
 kinds:
 
 - `type T;` declares `T` as the name of a type;
@@ -763,7 +763,7 @@ kinds:
 
 A label and an assignment both start with a name, and a conversion
 and an expression in parentheses both start with `(`. Without help,
-pococo says:
+poCoco/R says:
 
 ```
 Res.ATG:46:5: (pos 1363) warning: LL1 warning in Stat: ident is start of several alternatives
@@ -855,7 +855,7 @@ assign to y
   convert to Real
 ```
 
-`(z)` is an expression in parentheses, as `z` is no type. pococo
+`(z)` is an expression in parentheses, as `z` is no type. poCoco/R
 checks resolvers too: one where there is no conflict, or after the
 alternative it competes with, gives a warning (RM
 [§8.2.5](reference-manual.md#82-the-grammar-analysis)).
@@ -1114,7 +1114,7 @@ Taste                    (. VAR name: TasteS.String; .)
                             IF p.gen.full THEN SemErr("program too long") END .).
 ```
 
-pococo warns that Taste's grammar is not LL(1), at its `if`
+poCoco/R warns that Taste's grammar is not LL(1), at its `if`
 statement's `else`: in `if (a) if (b) x = 1; else x = 2;` the `else`
 could belong to either `if`. The parser gives it to the nearest, as
 most languages do, so the warning is expected.
@@ -1147,7 +1147,7 @@ oberon2 [-strict] file ...
 ```
 
 It parses, and does not check types; section 12.4 says what that
-leaves out. It reads poc's own sources, and pococo's, without a
+leaves out. It reads poc's own sources, and poCoco/R's, without a
 message, and `make test` checks both.
 
 ### 12.1 One grammar, two languages
@@ -1294,7 +1294,7 @@ names, `Own.Mod`; errors of syntax, `Bad.Mod`; and errors it gets
 past, `Recover.Mod` (§12.6). `make test` runs
 each with and without `-strict`, and checks the output against
 `expected.txt`, which agrees with `poc -strict`. It then parses
-pococo's sources and, if it finds them, poc's, in `../Peaseblossom/src`
+poCoco/R's sources and, if it finds them, poc's, in `../Peaseblossom/src`
 or the directory `make test POCSRC=dir` names, which must give no
 message.
 
@@ -1457,7 +1457,7 @@ and so on for `SumUp` and `Main`, and then `0 errors detected`, as the
 Java does; `make test` checks the whole of it. `bad.TAS` has names
 declared twice and names not declared, and gives the Java's messages
 and tree; `syntax.TAS` has syntax errors and a number too large,
-where the Java stops with an exception, and pococo's prints what it
+where the Java stops with an exception, and poCoco/R's prints what it
 could parse, leaving out the parts the errors left out. Unlike the
 Java, `ast` ends with status 1 when it finds errors.
 
@@ -1991,11 +1991,11 @@ for members, each with an error.
 - Every part of the notation, and the options in the grammar, such as
   `$module` and `$input`: RM
   [§3](reference-manual.md#3-the-grammar-notation).
-- pococo's command line, its frames and its traces, which show the
+- poCoco/R's command line, its frames and its traces, which show the
   automaton, the first and follow sets and more: RM
   [§2](reference-manual.md#2-running-pococo).
-- Every message pococo gives, what it means and how to fix it: RM
+- Every message poCoco/R gives, what it means and how to fix it: RM
   [§8](reference-manual.md#8-messages).
 - Writing frames of your own: RM [§6](reference-manual.md#6-frames).
-- pococo as a library, `Coco.Compile`: RM
-  [§7](reference-manual.md#7-pococo-as-a-library-cococompile).
+- poCoco/R as a library, `Coco.Compile`: RM
+  [§7](reference-manual.md#7-pococor-as-a-library-cococompile).

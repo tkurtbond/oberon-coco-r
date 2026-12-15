@@ -1,10 +1,10 @@
-# Comparing pococo with Coco/R for C#
+# Comparing poCoco/R with Coco/R for C#
 
-These scripts redo PLAN.md E9: run pococo and Coco/R for C# on the same
+These scripts redo PLAN.md E9: run `pococo` and Coco/R for C# on the same
 grammars, and show where their messages and traces differ. They are
-not needed to build or test pococo.
+not needed to build or test poCoco/R.
 
-You need a built pococo (`make`), Python 3, and `dotnet` with C#
+You need a built `pococo` (`make`), Python 3, and `dotnet` with C#
 Coco/R built from its sources (from
 <https://ssw.jku.at/Research/Projects/Coco/>). To build it, put
 `Coco.csproj` from here in a directory with C#'s `Coco.cs`, `DFA.cs`,
@@ -28,7 +28,7 @@ directory, one directory for each grammar, with `poc/`, `cs/`,
 accounted for in PLAN.md E9.
 
 - `compare-cs.sh`: the comparison.
-- `comments-to-cs.py in out`: pococo's nested `(* *)` comments become
+- `comments-to-cs.py in out`: poCoco/R's nested `(* *)` comments become
   `/* */`, which C# reads.
 - `chr-to-cs.py file`: `CHR(n)` in the character sets becomes
   `'\uXXXX'`, as C# has no `CHR`. Run it after `comments-to-cs.py`.

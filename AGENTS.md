@@ -45,7 +45,7 @@ make clean
     (`expected-streams.txt`);
   - the command line's errors, and an output directory that cannot be
     written (`expected-cmdline.txt`);
-  - that each of pococo's errors and warnings is in the expected file
+  - that each of poCoco/R's errors and warnings is in the expected file
     `tests/messages.txt` names for it: a new message goes there, with
     a test that gives it; and that each is in
     `docs/reference-manual.md`, so a new message is explained there
@@ -58,7 +58,7 @@ make clean
     and the message naming every directory searched
     (`expected-frames-installed.txt`);
   - the man page: `mandoc -T lint -W warning` finds nothing, and its
-    SYNOPSIS is pococo's usage line;
+    SYNOPSIS is `pococo`'s usage line;
   - the trace files (`expected-trace-run.txt`), named after the grammar
     or the `-module` prefix, and `tests/trace.ATG`'s traces, which may
     differ from C#'s (`expected-trace-cs.txt`, made by C#'s Coco) only
@@ -125,9 +125,9 @@ make clean
   and runs them. "grammar:" comments mark the parts made per grammar.
 - `tests/`: grammars Coco is run on, the output expected, and the test
   programs above. `tests/testsuite/` is C# Coco/R's test suite,
-  translated (PLAN.md E9.1); its `expected-*.txt` are pococo's output.
-- `tools/`: the scripts that compare pococo with C# Coco/R (PLAN.md
-  E9). `make test` does not use them. A change to what pococo reports
+  translated (PLAN.md E9.1); its `expected-*.txt` are poCoco/R's output.
+- `tools/`: the scripts that compare poCoco/R with C# Coco/R (PLAN.md
+  E9). `make test` does not use them. A change to what poCoco/R reports
   or traces can be checked against C# with `tools/compare-cs.sh`.
 - `examples/`: calc, context (a CONTEXT token), include (a parser
   run from an action) and taste (C#'s Taste, PLAN.md D9.1), with their
@@ -156,16 +156,16 @@ make clean
   `src/*.Mod.old`, which git ignores),
   rebuild, run `make test`, and commit them together. A change made
   only by hand in CocoS.Mod or CocoP.Mod fails `make test`.
-- **A feature Coco.ATG is to use must be in pococo first**: add it to
+- **A feature Coco.ATG is to use must be in poCoco/R first**: add it to
   Tab, DFA, ParserGen or the frames, build, regenerate; only then use
-  it in Coco.ATG, build, and regenerate again. Keep a working pococo
+  it in Coco.ATG, build, and regenerate again. Keep a working `pococo`
   (`build/pococo`, or one built from the last commit) at hand while doing
   so.
 - **CRF.Store makes the file with `Platform.New` before writing it**
   (PLAN.md B4): poc's `Files.New` makes nothing on disk, and halts the
   program with status 99 when a file cannot be made, so a module that
   cannot be written would never be reported as "cannot write".
-- **docs/reference-manual.md documents pococo completely** (the
+- **docs/reference-manual.md documents poCoco/R completely** (the
   notation, the command line, the generated modules, the frames,
   `Coco.Compile`, every message, the differences from C# and V2.2); a
   change to any of those goes there, and in `man/pococo.1` if it is
@@ -173,6 +173,12 @@ make clean
   and `###` headings, and its cross references are `§n.n`: keep them
   in step when a section is added or moved. README.md gives only a
   short overview pointing to its sections.
+- **Names**: the project is poCoco/R, its command is `pococo`, and its
+  directory, repository and tarballs are `pococo-r`. In the docs,
+  prose about the project or the tool as a whole says poCoco/R; the
+  command, where it is typed, run or installed, is `` `pococo` `` in
+  code font. Identifiers (`POCOCO_FRAMES`, `PococoConfig`) and quoted
+  messages (`pococo: unknown option`) keep their spelling.
 - **Line ends: the grammar is read as bytes, frames as Oberon texts.**
   Coco reads the grammar with `CocoS.OpenFile` into a `CocoS.Buffer`;
   the scanners (`EOL = 0AX`) make a lone CR an LF and give CR LF as CR
@@ -186,7 +192,7 @@ make clean
   and ParserGen report through the `CocoS.Errors` they are given.
   `ParserGen.src` is the grammar's `Buffer`, which the actions are
   copied from.
-- **Do not pipe pococo into `head`.** SIGPIPE kills it, and poc's Texts
+- **Do not pipe `pococo` into `head`.** SIGPIPE kills it, and poc's Texts
   runtime leaves its `.tmp.N.PID` files behind in the current
   directory. Write the output to a file in `/usr/local/sw/tmp` instead.
 - **Generated parsers nest the grammar's declarations and productions
@@ -210,10 +216,10 @@ make clean
   `$POCOCO_FRAMES` if set (empty: none), else
   `PococoConfig.framesDir`, a module make writes into `build/` with
   `$(PREFIX)/share/pococo/frames`. `make test` sets `POCOCO_FRAMES`
-  empty, so an installed pococo's frames cannot hide a missing one.
+  empty, so an installed poCoco/R's frames cannot hide a missing one.
 - `Oberon.Log` echoes to standard output; `Oberon.Par` and selections
   do not apply. `HALT(n)` exits with status n.
-- **pococo builds under both of poc's size models** (PLAN.md E4):
+- **poCoco/R builds under both of poc's size models** (PLAN.md E4):
   `make` and `make test` use the default, `-O2` (INTEGER 16 bits,
   LONGINT 32, as on the Oberon system); `make test-oc` runs every test
   under `-OC` (32 and 64) in a copy of the tree in `build-oc/tree`, so

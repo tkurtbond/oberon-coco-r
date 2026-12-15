@@ -1697,6 +1697,13 @@ own:
 "Tokens X and Y cannot be distinguished" comes twice for each pair in
 `tests/errors.ATG` from C# as from pococo (D4.4).
 
+Repeated after E18-E21 (2026-12-15): on the repository's grammars,
+C#'s comparison with the new build gives the same messages and traces
+as its comparison with v1.0, so E18-E21 changed nothing C# can see.
+On 200 random grammars with nested alternatives, options, iterations,
+`ANY`, `SYNC` and `WEAK` (69 with LL(1) warnings, 3 with errors), the
+messages and traces match C#'s exactly.
+
 ### Enhancement E10: A C grammar
 
 Done. Port Coco/R's C grammar, `C/C.atg` (in
@@ -2090,6 +2097,18 @@ are followed by the same iteration node, whose first set takes in all
 - **Timings**: 2,000 alternatives, 1.34 seconds before and 0.12 after;
   4,000, 8.6 seconds before and 0.33 after. 4,000 tokens with no
   productions to speak of take under half a second in either build.
+
+### Enhancement E22: Consistent names in the docs
+
+Done. The project is poCoco/R, its command is `pococo`, and its
+directory, repository and tarballs are `pococo-r`. The README, both
+manuals, the man page, `tools/README.md` and `AGENTS.md` now say so
+consistently: poCoco/R in prose about the project or the tool as a
+whole, `pococo` in code font for the command where it is typed, run
+or installed. Identifiers (`POCOCO_FRAMES`, `PococoConfig`) and quoted
+messages (`pococo: unknown option`) keep their spelling. `AGENTS.md`
+has the rule under "Names". The program's banner and the comments in
+the sources are unchanged, and so is this plan, which is a record.
 
 ## Bug Fixes
 

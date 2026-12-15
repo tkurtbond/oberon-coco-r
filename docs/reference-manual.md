@@ -1,6 +1,6 @@
-# pococo Reference Manual
+# poCoco/R Reference Manual
 
-pococo is Coco/R, the compiler generator by Hanspeter Mössenböck, in
+poCoco/R is Coco/R, the compiler generator by Hanspeter Mössenböck, in
 Oberon-2, built with poc, the Peaseblossom Oberon-2 compiler, and
 generating Oberon-2 for poc. This manual documents it completely: the
 command line, the grammar notation, the scanner and parser it
@@ -12,10 +12,10 @@ by examples.
 ## Contents
 
 - [1. Introduction](#1-introduction)
-  - [1.1 What pococo does](#11-what-pococo-does)
+  - [1.1 What poCoco/R does](#11-what-pococor-does)
   - [1.2 Conventions](#12-conventions)
   - [1.3 Background and historical reading](#13-background-and-historical-reading)
-- [2. Running pococo](#2-running-pococo)
+- [2. Running `pococo`](#2-running-pococo)
   - [2.1 Synopsis](#21-synopsis)
   - [2.2 Options](#22-options)
   - [2.3 Files read and written](#23-files-read-and-written)
@@ -61,7 +61,7 @@ by examples.
   - [6.1 Frame files](#61-frame-files)
   - [6.2 Scanner.FRM's markers](#62-scannerfrms-markers)
   - [6.3 Parser.FRM's markers](#63-parserfrms-markers)
-- [7. pococo as a library: Coco.Compile](#7-pococo-as-a-library-cococompile)
+- [7. poCoco/R as a library: Coco.Compile](#7-pococor-as-a-library-cococompile)
 - [8. Messages](#8-messages)
   - [8.1 The command line](#81-the-command-line)
   - [8.2 The grammar analysis](#82-the-grammar-analysis)
@@ -74,13 +74,13 @@ by examples.
 
 ## 1. Introduction
 
-### 1.1 What pococo does
+### 1.1 What poCoco/R does
 
-pococo reads an attributed grammar, a file conventionally named
+poCoco/R reads an attributed grammar, a file conventionally named
 `X.ATG`, that describes a language: its characters, its tokens, and
 its syntax as productions in extended BNF, with Oberon code
 (attributes and semantic actions) that says what to do with what is
-recognized. From it pococo generates two Oberon-2 modules:
+recognized. From it poCoco/R generates two Oberon-2 modules:
 
 - the scanner, `XS` in `XS.Mod`, which reads the input and splits it
   into tokens, using a deterministic finite automaton;
@@ -90,7 +90,7 @@ recognized. From it pococo generates two Oberon-2 modules:
 
 `X` is the name after `COMPILER` in the grammar; `$module` and
 `-module` choose other names (§2.2). The grammar must be LL(1), or be
-made so with resolvers (§3.15); pococo checks it and reports what is
+made so with resolvers (§3.15); poCoco/R checks it and reports what is
 wrong (§8).
 
 ### 1.2 Conventions
@@ -98,11 +98,11 @@ wrong (§8).
 - In the notation's own syntax (§3.20), `{x}` means zero or more `x`,
   `[x]` an optional `x`, `|` separates alternatives, and literals are
   quoted.
-- A message is shown as pococo writes it. `file:line:col: (pos N)` is
+- A message is shown as poCoco/R writes it. `file:line:col: (pos N)` is
   its position: the line and column from 1, and `N`, the byte offset
   in the file, from 0.
-- "C#" means Coco/R for C#, the version pococo follows; "V2.2" means
-  Coco/R V2.2, the ETH Oberon version pococo began as.
+- "C#" means Coco/R for C#, the version poCoco/R follows; "V2.2" means
+  Coco/R V2.2, the ETH Oberon version poCoco/R began as.
 - PLAN.md, in the sources, records every decision and its reason; its
   IDs (D4.3, E6, ...) are cited where they help.
 
@@ -110,12 +110,12 @@ wrong (§8).
 
 - Coco/R for C#'s User Manual, `UserManual.pdf`, on Coco/R's home page
   <https://ssw.jku.at/Research/Projects/Coco/>, describes the notation
-  pococo follows, for C#. Its theory of LL(1) grammars, error recovery
+  poCoco/R follows, for C#. Its theory of LL(1) grammars, error recovery
   and resolvers holds here too; §9 says what differs.
 - `oberon-text/Coco.Tool`, in the sources, in Oberon V4 Text format,
   is V2.2's guide to its notation, written for the Oberon system.
 
-## 2. Running pococo
+## 2. Running `pococo`
 
 ### 2.1 Synopsis
 
@@ -125,7 +125,7 @@ pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
 pococo -map
 ```
 
-pococo reads one grammar, checks it, and, if it has no errors, writes
+poCoco/R reads one grammar, checks it, and, if it has no errors, writes
 the scanner and the parser. It writes the banner
 
 ```
@@ -158,7 +158,7 @@ code `-lines` marked to the grammar (§2.7).
 - `-input bytes|utf8|detect` says what the generated scanner reads
   (§3.18). It overrides the grammar's `$input`, with the warning
   `-input overrides $input`.
-- `-encoding latin1|utf8` says how pococo reads the grammar. Without
+- `-encoding latin1|utf8` says how poCoco/R reads the grammar. Without
   it, a grammar that starts with a UTF-8 byte order mark is read as
   UTF-8, and any other as Latin-1, as C#'s Coco reads one.
 - `-trace letters` switches on traces (§2.5). The letters are `A`,
@@ -167,7 +167,7 @@ code `-lines` marked to the grammar (§2.7).
 - `-x` is `-trace X`, the cross reference, and `-s` is `-trace F`, the
   first and follow sets. Such letters may be combined in one argument:
   `-xs`.
-- `-lines` marks the grammar's code that pococo copies into the
+- `-lines` marks the grammar's code that poCoco/R copies into the
   parser with where it came from in the grammar, for `-map` (§2.7).
 - `-map`, given nothing else, reads a compiler's messages on standard
   input and writes them to standard output, mapped to the grammar
@@ -185,11 +185,11 @@ to standard error, and exits with status 2 (§8.1).
 - The scanner `XS.Mod` and the parser `XP.Mod` (or `prefixScanner.Mod`
   and `prefixParser.Mod`), in the output directory. A module already
   there is first renamed to `XS.Mod.old` (`XP.Mod.old`), replacing an
-  older `.old`. pococo writes the modules only at the end, and only if
+  older `.old`. poCoco/R writes the modules only at the end, and only if
   there were no errors, so a failed run leaves the old ones as they
   were.
 - A grammar whose tokens have no structure (a `TOKENS` entry with no
-  `=`, §3.6) gets no scanner: pococo writes only the parser, and the
+  `=`, §3.6) gets no scanner: poCoco/R writes only the parser, and the
   scanner module, with the interface of §4, is the user's to write.
 - The trace file (§2.5).
 
@@ -197,7 +197,7 @@ to standard error, and exits with status 2 (§8.1).
 
 The generated modules are copied from the frames, `Scanner.FRM` and
 `Parser.FRM`, with the grammar's parts put in at the frames' markers
-(§6). pococo comes with them, in `frames/` in the sources, and `make
+(§6). poCoco/R comes with them, in `frames/` in the sources, and `make
 install` installs them in `share/pococo/frames` under its `PREFIX`.
 
 Each frame file is looked for on its own, in this order, and the first
@@ -206,7 +206,7 @@ found is used:
 1. the `-frames` directory, if given;
 2. the grammar's directory;
 3. the installed frames: the directory `$POCOCO_FRAMES` names, if that
-   is set (set but empty: none), else the one pococo was built with.
+   is set (set but empty: none), else the one poCoco/R was built with.
 
 A frame found in none of them is an error, which names every directory
 looked in (§8.2.10).
@@ -217,11 +217,11 @@ generated code's license, say.
 
 ### 2.5 Traces
 
-Traces show what pococo computed from the grammar. They are switched
+Traces show what poCoco/R computed from the grammar. They are switched
 on with `-trace`, `-x` or `-s`, or in the grammar with a `$` pragma
 (§3.17.4), and written to a trace file in the output directory, named
 after the grammar, `XTrace.txt`, or `prefixTrace.txt` with `-module`
-(or `trace.txt` if the grammar breaks off before its name). pococo
+(or `trace.txt` if the grammar breaks off before its name). poCoco/R
 then says `trace output is in path` on standard output. A run with no
 traces writes no trace file, and leaves one from an earlier run alone.
 
@@ -271,7 +271,7 @@ declarations, `GLOBAL` and `FIELDS` sections, attributes, actions and
 resolvers. poc's messages about that code name the parser's lines.
 `-lines` marks each piece of it with the place in the grammar it came
 from, in comments: `(*@grammar:line:col*)` before it, with the
-grammar's name as pococo was given it, and `(*@*)` after it, as in
+grammar's name as poCoco/R was given it, and `(*@*)` after it, as in
 
 ```oberon
       (*@Calc.ATG:21:30*)Out.Int(v, 0); Out.Ln; INC(p.results) (*@*);
@@ -283,7 +283,7 @@ the grammar in its stead. On the piece's first line, the column counts
 from the grammar's; on the lines after, the blanks that start the line
 in the grammar stand in for the parser's indent. Any other message is
 written as it came. It opens the files as the messages and comments
-name them, so it is run in the directory where poc and pococo were.
+name them, so it is run in the directory where poc and `pococo` were.
 For the calculator of `examples/calc` with three mistakes in its
 actions,
 
@@ -405,7 +405,7 @@ FIELDS
 ```
 
 `GLOBAL` and `FIELDS` may come in either order, each at most once.
-None of these is checked by pococo: the Oberon compiler checks them in
+None of these is checked by poCoco/R: the Oberon compiler checks them in
 the generated parser.
 
 ### 3.4 IGNORECASE
@@ -478,7 +478,7 @@ the scanner reads ahead, then goes back.
   as some token can go, then goes back to the end of the longest one
   it saw.
 - `name` alone, with no `=`, declares a token that the user's own
-  scanner recognizes: pococo then generates no scanner, and every
+  scanner recognizes: poCoco/R then generates no scanner, and every
   literal a production uses must be declared (§2.3).
 - A token must not be able to be empty, and two tokens must not match
   the same text (§8.3).
@@ -552,7 +552,7 @@ such as `VAR w: LONGINT;`. An expression is built from:
 - resolvers, `IF ( ... )` (§3.15).
 
 Each nonterminal has one production, which becomes a procedure of the
-parser (§5.3). The productions may come in any order; pococo declares
+parser (§5.3). The productions may come in any order; poCoco/R declares
 the procedures forward so they can call each other.
 
 ### 3.11 Attributes
@@ -603,7 +603,7 @@ is reported (§8.2.4).
 ### 3.14 Error recovery: SYNC and WEAK
 
 On a syntax error, the parser reports it and then must get back in
-step with the input. pococo's parsers do this as C#'s do:
+step with the input. poCoco/R's parsers do this as C#'s do:
 
 - **`SYNC`** marks a synchronization point, a place where the parser,
   if the next token cannot come there, reports an error and skips
@@ -650,15 +650,15 @@ END IsAssignment;
 ```
 
 Parentheses in the condition nest, and strings in it may hold `)`.
-pococo warns of a resolver where there is no conflict, one placed
+poCoco/R warns of a resolver where there is no conflict, one placed
 after the alternative it competes with, and one not at the start of
 an alternative (§8.2.5).
 
 ### 3.16 LL(1) and the grammar checks
 
-pococo's parser decides each step by the next token alone, so at every
+poCoco/R's parser decides each step by the next token alone, so at every
 choice, between alternatives, or whether to enter an option or
-iteration, the tokens that can start each way must differ. pococo
+iteration, the tokens that can start each way must differ. poCoco/R
 checks this and the rest of the grammar after reading it:
 
 - every nonterminal has a production, and the start symbol reaches it;
@@ -710,7 +710,7 @@ take, gives a warning too (§8.4).
 
 ### 3.18 Unicode: what the grammar and the scanner read
 
-pococo itself reads a grammar as Latin-1 bytes, or as UTF-8 if it
+poCoco/R itself reads a grammar as Latin-1 bytes, or as UTF-8 if it
 starts with a byte order mark or `-encoding utf8` is given. Character
 sets hold characters up to U+10FFFF either way.
 
@@ -731,7 +731,7 @@ gives its interface.
 
 ### 3.19 V2.2's notation
 
-pococo still reads grammars written for Coco/R V2.2:
+poCoco/R still reads grammars written for Coco/R V2.2:
 
 - `CHR(n)` is a character, and may begin or end a range: `CHR(0) ..
   CHR(31)`.
@@ -749,7 +749,7 @@ modules are not V2.2's (§9.2).
 
 ### 3.20 The grammar of grammars
 
-pococo's notation, in itself; `src/Coco.ATG` is its full form.
+poCoco/R's notation, in itself; `src/Coco.ATG` is its full form.
 
 ```
 Coco        = "COMPILER" ident
@@ -804,7 +804,7 @@ tabs and line ends ignored.
 
 For a grammar `X`, the scanner is the module `XS` (or
 `prefixScanner`), in `XS.Mod`. It imports `Files`, `Err` and `In`
-(and pounicode's modules, §4.5), and needs no module of pococo's.
+(and pounicode's modules, §4.5), and needs no module of poCoco/R's.
 
 ### 4.2 Constants and types
 
@@ -981,7 +981,7 @@ PROCEDURE (p: Parser) Parse*;
 - `Parse` parses the input, from the start symbol. Afterwards
   `p.errors.count` is the number of errors, and the `FIELDS` hold
   what the actions put there.
-- `Errors.SynErr` reports syntax error `n` with the message pococo
+- `Errors.SynErr` reports syntax error `n` with the message poCoco/R
   made for it; `SemErr` reports a semantic error. Both call `Error`,
   so an extension of `Errors` that overrides `Error` and `Warning`
   sees every message. Give the parser one by setting `p.errors` and
@@ -1015,7 +1015,7 @@ overlap. After the start symbol, `Parse` checks for `EOF` unless
 
 ### 5.4 Syntax errors
 
-Each syntax error has a message pococo makes from the grammar, in one
+Each syntax error has a message poCoco/R makes from the grammar, in one
 of three forms:
 
 - `X expected`: the token `X` was expected; a literal is shown in
@@ -1059,20 +1059,20 @@ included file, say (`examples/include/`). Different grammars' modules differ in 
 ### 6.1 Frame files
 
 `Scanner.FRM` and `Parser.FRM` are the text of the generated modules,
-with markers, `-->name`, where pococo puts the grammar's parts.
-pococo copies a frame from the line after its `-->begin` marker; the
+with markers, `-->name`, where poCoco/R puts the grammar's parts.
+poCoco/R copies a frame from the line after its `-->begin` marker; the
 text before it, such as the frame's own license, is not copied. If a
 `Copyright.frame` is found (§2.4), it is copied first. A frame of
 one's own, in the `-frames` directory or beside the grammar, takes the
 place of the installed one: it must have every marker, in the order
-below, or pococo reports `incomplete or corrupt frame file` (§8.2.9).
+below, or poCoco/R reports `incomplete or corrupt frame file` (§8.2.9).
 A marker's text runs to the next marker; a marker may stand at the
-start of a line or after text on it, and what pococo writes there
+start of a line or after text on it, and what poCoco/R writes there
 replaces it.
 
 ### 6.2 Scanner.FRM's markers
 
-| Marker | What pococo writes there |
+| Marker | What poCoco/R writes there |
 |--------|--------------------------|
 | `-->begin` | nothing: the frame is copied from the next line |
 | `-->modulename` | the scanner module's name |
@@ -1098,7 +1098,7 @@ replaces it.
 
 ### 6.3 Parser.FRM's markers
 
-| Marker | What pococo writes there |
+| Marker | What poCoco/R writes there |
 |--------|--------------------------|
 | `-->begin` | nothing: the frame is copied from the next line |
 | `-->modulename` | the parser module's name |
@@ -1120,9 +1120,9 @@ replaces it.
 A frame's own names must not end in `Sym`, or a token could clash with
 them.
 
-## 7. pococo as a library: Coco.Compile
+## 7. poCoco/R as a library: Coco.Compile
 
-The module `Coco` is pococo as a library. It keeps no state between
+The module `Coco` is poCoco/R as a library. It keeps no state between
 calls, so a program can compile any number of grammars in one process.
 
 ```oberon
@@ -1146,13 +1146,13 @@ does what the command line does once it has read its arguments:
 - `input`: `bytes`, `utf8` or `detect`, or `""`, as `-input`;
 - `encoding`: `latin1` or `utf8`, or `""`, as `-encoding`;
 - `e`: where messages are reported; its `count` is set to 0 first.
-  NIL reports to standard error, as pococo does.
+  NIL reports to standard error, as `pococo` does.
 
 It returns TRUE if there were no errors and the modules were written.
 `CompileLines` is `Compile` with `lines`, which is `-lines` (§2.7);
 `Compile` is `CompileLines` with `lines` FALSE.
 It writes the progress line to standard output and the trace file as
-pococo does, but not the summary line.
+`pococo` does, but not the summary line.
 
 The module also exports
 
@@ -1165,12 +1165,12 @@ PROCEDURE EndLogLine*;
 `Coco.Errors` reports to standard error, as `srcName:line:col: (pos
 N) msg`, or the message alone for line 0. `EndLogLine` ends the
 progress line on standard output if it is not at the start of one.
-`CocoMain`, pococo's command line, and `tests/TwiceTest.Mod` use
+`CocoMain`, the `pococo` command, and `tests/TwiceTest.Mod` use
 them.
 
 ## 8. Messages
 
-Every error and warning pococo gives, in the groups of
+Every error and warning poCoco/R gives, in the groups of
 `tests/messages.txt`: the command line, the grammar analysis, the
 scanner generator, the notation and declarations, and Coco's own
 parser's syntax errors. Each entry gives the message, an example that
@@ -1216,7 +1216,7 @@ other than `x` and `s`. Fix the option.
 #### 8.1.5 more than one grammar
 
 `pococo A.ATG B.ATG` gives `pococo: more than one grammar: B.ATG`.
-pococo reads one grammar a run; run it once for each.
+`pococo` reads one grammar a run; run it once for each.
 
 #### 8.1.6 no grammar given
 
@@ -1237,7 +1237,7 @@ not exist or cannot be read. Check its name.
 
 `pococo -o no/such/dir Calc.ATG` gives `cannot write
 no/such/dir/CalcP.Mod` and `cannot write no/such/dir/CalcS.Mod`. The
-output directory does not exist or cannot be written. pococo does not
+output directory does not exist or cannot be written. poCoco/R does not
 make directories: make it, or choose another.
 
 #### 8.1.10 -map takes nothing else
@@ -1257,7 +1257,7 @@ Chars = { letter } .
 gives `warning: Chars deletable`, at `Chars`'s production. A
 deletable nonterminal can derive the empty sequence. That is often
 intended, but it makes LL(1) conflicts likely where it is used, so
-pococo says so. Nothing need be done if it is meant; otherwise make
+poCoco/R says so. Nothing need be done if it is meant; otherwise make
 the production require at least one token, and put the option where
 it is used.
 
@@ -1364,7 +1364,7 @@ of the directories looked in (§2.4), which the message names. A frame
 error is reported after the progress line's `+parser`, with no
 position. Give its directory with
 `-frames` (the last part of the message is there only without
-`-frames`), set `POCOCO_FRAMES`, or install pococo with `make
+`-frames`), set `POCOCO_FRAMES`, or install poCoco/R with `make
 install`.
 
 ### 8.3 The scanner generator
@@ -1461,7 +1461,7 @@ or several. Write one character.
 #### 8.4.4 warning: use "..." for a string
 
 `f = 'ab'.` gives `warning: use "..." for a string`. V2.2 allowed a
-string in single quotes; pococo reads it as `"ab"`. Write `"ab"`.
+string in single quotes; poCoco/R reads it as `"ab"`. Write `"ab"`.
 
 #### 8.4.5 character value too large
 
@@ -1491,7 +1491,7 @@ a character. Remove it.
 
 A V2.2 grammar with its sections out of order gives, for example,
 `warning: CHARACTERS should come before TOKENS` or `warning: PRAGMAS
-should be given once`. pococo reads them anyway (§3.19). Put the
+should be given once`. poCoco/R reads them anyway (§3.19). Put the
 sections in the order of §3.2, each once.
 
 #### 8.4.10 warning: unknown trace switch Z
@@ -1532,7 +1532,7 @@ wins.
 
 #### 8.4.17 warning: unknown option $name
 
-`$colour=red` gives `warning: unknown option $colour`. pococo knows
+`$colour=red` gives `warning: unknown option $colour`. poCoco/R knows
 `$checkEOF`, `$module` and `$input` (§3.17). Fix the name.
 
 #### 8.4.18 GLOBAL given twice / FIELDS given twice
@@ -1704,7 +1704,7 @@ the first; fix the first and run again.
 
 ### 9.1 From Coco/R for C#
 
-pococo follows Coco/R for C#; this is where it differs, and why
+poCoco/R follows Coco/R for C#; this is where it differs, and why
 (PLAN.md D3 to D8, E6).
 
 #### 9.1.1 The generated code
@@ -1726,7 +1726,7 @@ pococo follows Coco/R for C#; this is where it differs, and why
 - **Errors are reported by extending `Errors`** and overriding `Error`
   and `Warning`; C# formats them with `errMsgFormat`, but Oberon has
   no format strings.
-- **No exceptions**: what C# throws, pococo's scanner returns as NIL,
+- **No exceptions**: what C# throws, poCoco/R's scanner returns as NIL,
   as `OpenFile` does for a file it cannot read.
 - **The buffer holds the whole input in memory**, which is simpler,
   and `0X` in it is an ordinary character.
@@ -1787,7 +1787,7 @@ pococo follows Coco/R for C#; this is where it differs, and why
   `Compile`.
 - **`-lines` writes comments, not `#line` directives**, which Oberon
   does not have: C# and C++ write `#line` so that the compiler's
-  messages about an action name the grammar's line. pococo marks the
+  messages about an action name the grammar's line. poCoco/R marks the
   grammar's code with comments, and `pococo -map` maps poc's messages
   to the grammar (§2.7).
 
@@ -1802,10 +1802,10 @@ pococo follows Coco/R for C#; this is where it differs, and why
 
 ### 9.2 From Coco/R V2.2
 
-pococo began as V2.2's sources, and since PLAN.md D4 has C#'s design:
+poCoco/R began as V2.2's sources, and since PLAN.md D4 has C#'s design:
 
 - **No fixed limits**: V2.2 had at most 300 symbols, 1500 graph nodes,
-  and so on, in module globals; pococo is limited by memory only,
+  and so on, in module globals; poCoco/R is limited by memory only,
   built under either of poc's size models (PLAN.md B7). The scanner
   and parser it generates keep token kinds, scanner states and error
   numbers in `INTEGER`s, so a grammar with more than 32767 of any of
@@ -1825,8 +1825,8 @@ pococo began as V2.2's sources, and since PLAN.md D4 has C#'s design:
   read (§3.19).
 - **Messages give line, column and byte position**, where V2.2 gave
   the position only.
-- **Unicode**: V2.2 read bytes; pococo reads UTF-8 grammars and can
+- **Unicode**: V2.2 read bytes; poCoco/R reads UTF-8 grammars and can
   generate scanners that read UTF-8.
-- **License**: pococo is derived from Coco/R for C#, and is under the
+- **License**: poCoco/R is derived from Coco/R for C#, and is under the
   GPL with Coco/R's exceptions, so the code it generates is not
   covered by the GPL (see README.md).

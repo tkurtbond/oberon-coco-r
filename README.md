@@ -1,32 +1,34 @@
-# pococo: Coco/R for poc
+# poCoco/R: Coco/R for poc
 
 Coco/R, the compiler generator by Hanspeter Mössenböck, in Oberon-2,
 built with poc, the Peaseblossom Oberon-2 compiler
 (`~/Repos/Oberon/Peaseblossom`), and generating Oberon-2 for poc. The
-program is `pococo`. It began as a port of Coco/R V2.2, the Oberon
+project is poCoco/R; its command is `pococo`, and its sources are in
+the directory `pococo-r` (the repository and the release tarballs are
+named so too). It began as a port of Coco/R V2.2, the Oberon
 version from ETH; since PLAN.md D4 it has the design of Coco/R for C#,
 ported to Oberon, and V2.2 survives in the history (see "History"
 below).
 
-pococo takes an attributed grammar (`.ATG`) and generates a scanner
+poCoco/R takes an attributed grammar (`.ATG`) and generates a scanner
 and a recursive descent parser for it, as Oberon modules: for a
 grammar named `X`, `XS.Mod` (the scanner) and `XP.Mod` (the parser).
 
-`docs/reference-manual.md`, the Reference Manual, documents pococo
+`docs/reference-manual.md`, the Reference Manual, documents poCoco/R
 completely: the command line, the grammar notation, the scanner and
 parser it generates, the frames, its use as a library, every message
 it gives with what it means and how to fix it, and how it differs
 from Coco/R for C# and from Coco/R V2.2. `man pococo` describes the
 command line. `docs/user-manual.md`, the User Manual, shows how to
-use pococo by examples, from a first grammar to the Taste compiler;
+use poCoco/R by examples, from a first grammar to the Taste compiler;
 start there.
 
-For background and history: pococo's notation is that of Coco/R for
+For background and history: poCoco/R's notation is that of Coco/R for
 C#, whose User Manual (`UserManual.pdf`, on Coco/R's home page,
 <https://ssw.jku.at/Research/Projects/Coco/>) explains it at length,
 with the ideas behind it; and `oberon-text/Coco.Tool` describes Coco/R
-V2.2, the Oberon version pococo began as. The Reference Manual says
-where pococo differs from both (§9).
+V2.2, the Oberon version poCoco/R began as. The Reference Manual says
+where poCoco/R differs from both (§9).
 
 ## Building
 
@@ -44,13 +46,13 @@ make clean
 `share/man/man1/pococo.1`, `share/pococo/frames/`), and `DESTDIR` is
 put before it, for packaging; `make uninstall` takes them away.
 
-`POC=/path/to/poc make` uses another poc. pococo and the scanners it
+`POC=/path/to/poc make` uses another poc. poCoco/R and the scanners it
 generates to read UTF-8 use pounicode (`~/Repos/Oberon/pounicode`),
 the Unicode library for poc, installed in `~/.local/lib/poc`;
 `POCLIBDIR=dir make` looks for it in `dir`. A program built with such
 a scanner is compiled with `poc -library-path ~/.local/lib/poc`.
 
-## Using pococo
+## Using poCoco/R
 
 ```
 pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
@@ -73,7 +75,7 @@ traces and the exit status. Errors and warnings are reported as
   modules with no module state and no runtime module; their `Errors`
   is extended to report errors another way. §5.5 shows a main program.
 - **The frames** (§6) are the templates they are made from.
-- **`Coco.Compile`** (§7) is pococo as a library: any number of
+- **`Coco.Compile`** (§7) is poCoco/R as a library: any number of
   grammars in one process.
 - **The differences** from Coco/R for C#, and what of it is not
   carried over, are in §9.1, and those from V2.2 in §9.2; PLAN.md gives
@@ -113,7 +115,7 @@ traces and the exit status. Errors and warnings are reported as
 - `examples/oberon2/`: a parser for poc's Oberon-2 (E7), `oberon2
   [-strict] file ...`; with `-strict` it reports each of poc's
   extensions with `poc -strict`'s message. `make test` also has it
-  read pococo's sources and poc's (`POCSRC`, default
+  read poCoco/R's sources and poc's (`POCSRC`, default
   `../Peaseblossom/src`). `SYNC`s let it go on after a syntax error
   and find the errors after it (E15).
 - `examples/first/`, `scanner/`, `errors/`, `recovery/`,
@@ -132,9 +134,9 @@ the output of those that have an `expected-*.txt`.
 - `oberon-text/`: its files decoded, in Oberon V4 Text format, as they
   came.
 - `src/`: the sources. `Coco.ATG` is the grammar of grammars, and
-  `CocoS.Mod` and `CocoP.Mod` the scanner and parser pococo generates
-  from it, committed so that pococo can be built (see "Changing
-  pococo" below). `Tab`, `DFA` and `ParserGen` are the symbol table
+  `CocoS.Mod` and `CocoP.Mod` the scanner and parser poCoco/R generates
+  from it, committed so that poCoco/R can be built (see "Changing
+  poCoco/R" below). `Tab`, `DFA` and `ParserGen` are the symbol table
   and checks, the scanner generator, and the parser generator; `Coco`
   is Coco/R as a library (`Coco.Compile`), and `CocoMain` its command
   line. `BitSet` and `CharSet` are sets; `CRF` reads and writes plain
@@ -146,30 +148,30 @@ the output of those that have an `expected-*.txt`.
 - `man/pococo.1`: the man page, in mdoc.
 - `target/calc/`: the scanner and parser that D3's frames generate,
   written by hand first (D3.1), used by `make test`.
-- `tests/`: grammars, the messages and traces pococo gives for them,
+- `tests/`: grammars, the messages and traces poCoco/R gives for them,
   `messages.txt`, and test programs for the scanners and parsers it
   generates, its sets, and its use as a library. `tests/testsuite/`
-  is Coco/R's own test suite, in pococo's notation (PLAN.md E9).
-- `tools/`: scripts that run pococo and Coco/R for C# on the same
+  is Coco/R's own test suite, in poCoco/R's notation (PLAN.md E9).
+- `tools/`: scripts that run `pococo` and Coco/R for C# on the same
   grammars and compare them (PLAN.md E9); they need `dotnet`.
 - `docs/reference-manual.md`: the Reference Manual (PLAN.md D9.4).
 - `docs/user-manual.md`: the User Manual (PLAN.md D9.5).
 - `COPYING`: the GNU General Public License, version 2 (see below).
 - `PLAN.md`: what was done and what is left.
 
-## Changing pococo
+## Changing poCoco/R
 
 `src/CocoS.Mod` and `src/CocoP.Mod` are generated from `src/Coco.ATG`,
-and `make test` checks that pococo generates them again byte for byte.
+and `make test` checks that poCoco/R generates them again byte for byte.
 After a change to `Coco.ATG` or to the frames, regenerate them with
-the pococo just built, and commit them with the change:
+the `pococo` just built, and commit them with the change:
 
 ```sh
 make && build/pococo -frames frames -o src src/Coco.ATG && make && make test
 ```
 
 Coco.ATG can use a new feature of the notation, or of the frames,
-only once pococo has it: first add the feature, build, and regenerate;
+only once poCoco/R has it: first add the feature, build, and regenerate;
 then use it in Coco.ATG, build, and regenerate again.
 
 ## History
@@ -198,7 +200,7 @@ Coco/R V2.2's ETH sources (`Coco.Cod`, `oberon-text/`, and `src/` in
 the first commit and at the tag `v2.2-poc`) came with no license
 statement.
 
-pococo, in `src/`, is derived from Coco/R for C#, Copyright (c)
+poCoco/R, in `src/`, is derived from Coco/R for C#, Copyright (c)
 1990, 2004 Hanspeter Mössenböck, University of Linz, extended by M.
 Löberbauer and A. Wöß, with improvements by Pat Terry. Like it, it is
 free software: you can redistribute it and/or modify it under the
@@ -218,10 +220,10 @@ It carries Coco/R's two exceptions, in their words:
 > than Coco/R itself) does not fall under the GNU General Public
 > License.
 
-So the scanners and parsers pococo generates for your grammars are
-not covered by the GPL, nor is the code pococo copies into them from
+So the scanners and parsers poCoco/R generates for your grammars are
+not covered by the GPL, nor is the code poCoco/R copies into them from
 the frames, `frames/Parser.FRM` and `frames/Scanner.FRM`. The frames
 themselves are GPL, with the exceptions: each says so in a comment
-before its `-->begin`, which pococo does not copy. pococo's own
+before its `-->begin`, which poCoco/R does not copy. poCoco/R's own
 generated modules, `src/CocoS.Mod` and `src/CocoP.Mod`, are part of
 Coco/R and GPL: `src/Copyright.frame` puts the notice at their top.
