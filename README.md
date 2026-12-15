@@ -94,6 +94,11 @@ traces and the exit status. Errors and warnings are reported as
   prog.TAS` parses a Taste program into an abstract syntax tree and
   prints it. The tree is a module of its own, `AST`, built with output
   attributes.
+- `examples/c/`: Coco/R's ANSI C 89 grammar (E10), `c [-d] file ...`:
+  its resolvers ask whether a name is a type's, so the actions keep a
+  table of the names in scope, entering those `typedef` declares; with
+  `-d` it prints them. C.atg's resolvers that made its parser loop for
+  ever are fixed.
 - `examples/oberon2/`: a parser for poc's Oberon-2 (E7), `oberon2
   [-strict] file ...`; with `-strict` it reports each of poc's
   extensions with `poc -strict`'s message. `make test` also has it

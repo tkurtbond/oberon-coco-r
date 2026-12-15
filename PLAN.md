@@ -1699,13 +1699,60 @@ own:
 
 ### Enhancement E10: A C grammar
 
-Open. Port Coco/R's C grammar, `C/C.atg` (in
+Done. Port Coco/R's C grammar, `C/C.atg` (in
 `/usr/local/sw/src/coco-r/examples`), as an example. Its resolvers
 tell a declaration from an expression by whether a name is a type,
 but it has no actions that record the names `typedef` declares, so
 they cannot work as they stand: add those actions, with a table of
 the type names in scope. Decided (2026-12-14), when E8 chose the AST
 example.
+
+Decided (2026-12-15):
+
+- **C.atg's bugs are fixed**, not kept. C# Coco/R's parser from
+  C.atg, built with its `SymTab.cs`, reports "ident expected" at the
+  first parameter of `int main(void)` and `int f(int a)`, and loops
+  for ever on most inputs, among them every syntax error tried. The
+  fixes (all but the last are listed at the top of `examples/c/C.ATG`):
+  - `IsType0` took a prototype's parameters for an old style
+    identifier list unless the first was a `typedef` name;
+    `IsIdentList` asks whether the first is an identifier that is not
+    a type's.
+  - `DeclSpecifierList`'s and `SpecifierQualifierList`'s loops,
+    which have only a resolver, went on while `!IsDeclarator()`, TRUE
+    at `,`, `)`, `{` and any other token that cannot start a
+    declarator, so the body took nothing and reported errors for
+    ever. `IsSpecifier` is TRUE only at a specifier.
+  - `Continued` was TRUE at any token but a `,` before `}`, so an
+    initializer list looped at its `}`; it now needs the `,`.
+  - `IsAbstractDecl` took a parameter's name for an abstract
+    declarator when it was a type's; a name is abstract only as a
+    type's name right after `(` (`int f(int (T))`).
+  - `float` was missing from the sets of type keywords.
+  - The resolvers call `ResetPeek` before they peek.
+- **After a type specifier a name is the declarator**, even a type's
+  (`int T;`), as C has it.
+- **C's scopes**: blocks, a `for`'s, and parameter lists open
+  scopes; a function's body sees its parameters, old style ones too;
+  ordinary names and enumerators are entered, `typedef`'s as types';
+  struct and union members and tags are not.
+- **`c [-d] file ...`** reports errors and a status (1 for errors, 2
+  for a file it cannot read or a bad command); `-d` prints each name
+  declared, `line:col type|name X`, indented two spaces a scope.
+- **Tests**: hand-written C 89 files in `examples/c`. `types.c`'s
+  names (`expected.txt`) and four files with a syntax error each, an
+  unreadable file and the usage message (`expected-errors.txt`); `make
+  test` and `make test-oc` check both.
+- **Error recovery stays C.atg's**: no `SYNC` or `WEAK`, so the
+  first error ends the parse. Every error input must end: `types.c`
+  with each of its 336 tokens deleted, and cut after each, gave 672
+  inputs, and the parser ended on each within 5 seconds, with status
+  0 or 1.
+- **Documentation**: User Manual chapter 14 ("Where next" is now 15)
+  and an entry in `README.md`.
+
+pococo gives `C.ATG` the one LL(1) warning C# gives `C.atg` (the
+dangling `else`).
 
 ### Enhancement E11: Indent by two spaces
 

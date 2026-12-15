@@ -1,0 +1,424 @@
+COMPILER C
+(* ANSI C 89 as specified in http://flash-gordon.me.uk/ansi.c.txt: Coco/R's
+   C/C.atg, ported (PLAN.md E10). Several resolvers ask whether a name is a
+   type's, so the parser keeps a table of the names in scope, and the
+   actions enter the names the declarations declare: those a typedef
+   declares as types, the others (variables, functions, parameters,
+   enumeration constants) as names that hide a type of the same name in
+   an outer scope. Struct and union members and tags are not entered;
+   they are names of their own kinds.
+
+   What differs from C.atg, whose resolvers are the C# ones:
+   - the actions and the table of names: C.atg has neither;
+   - IsSpecifier ends the loops of specifiers where C.atg's IsDeclarator
+     looped until a declarator, so that "f(int, char)", "(int)" and a
+     syntax error no longer make it loop for ever; after a type specifier
+     a type's name is the declarator, as in "typedef int T; f() { int T; }";
+   - IsIdentList (an identifier that is not a type's) tells an old style
+     parameter list from a prototype, where C.atg's IsType0 took
+     "f(int a)" for the old style;
+   - Continued is true only at a comma not followed by "}", where C.atg's
+     was true at any other token, and "{1, 2}" made it loop for ever;
+   - IsAbstractDecl takes a type's name for a declarator's but after "(";
+   - "float" starts a type, which it did not in C.atg's sets. *)
+IMPORT Out;
+
+  TYPE
+    Name = POINTER TO NameDesc;
+    NameDesc = RECORD text: CS.String; isType: BOOLEAN; next: Name END;
+    Scope = POINTER TO ScopeDesc;
+    ScopeDesc = RECORD names: Name; level: INTEGER; outer: Scope END;
+
+  VAR
+    scope: Scope;  (* the innermost scope; the file's is level 0 *)
+    params: Scope;  (* the last function declarator's parameters, which
+                       the function's body sees *)
+
+  PROCEDURE OpenScope;
+    VAR s: Scope;
+  BEGIN
+    NEW(s); s.names := NIL; s.outer := scope;
+    IF scope = NIL THEN s.level := 0 ELSE s.level := scope.level + 1 END;
+    scope := s
+  END OpenScope;
+
+  PROCEDURE CloseScope;
+  BEGIN scope := scope.outer
+  END CloseScope;
+
+  (* enter x's name in the innermost scope; with -d, print it *)
+  PROCEDURE Declare(x: CS.Token; isType: BOOLEAN);
+    VAR n: Name; i: INTEGER;
+  BEGIN
+    NEW(n); n.text := x.val; n.isType := isType;
+    n.next := scope.names; scope.names := n;
+    IF p.showNames THEN
+      FOR i := 1 TO scope.level DO Out.String("  ") END;
+      Out.Int(x.line, 0); Out.Char(":"); Out.Int(x.col, 0);
+      IF isType THEN Out.String(" type ") ELSE Out.String(" name ") END;
+      Out.String(x.val^); Out.Ln
+    END
+  END Declare;
+
+  (* x is a name that, in the innermost scope that has it, is a type's *)
+  PROCEDURE IsTypeName(x: CS.Token): BOOLEAN;
+    VAR s: Scope; n: Name;
+  BEGIN
+    IF x.kind = identSym THEN
+      s := scope;
+      WHILE s # NIL DO
+        n := s.names;
+        WHILE n # NIL DO
+          IF n.text^ = x.val^ THEN RETURN n.isType END;
+          n := n.next
+        END;
+        s := s.outer
+      END
+    END;
+    RETURN FALSE
+  END IsTypeName;
+
+  PROCEDURE StartOfTypeName(kind: INTEGER): BOOLEAN;
+  BEGIN
+    CASE kind OF
+      constSym, volatileSym, voidSym, charSym, shortSym, intSym, longSym,
+      floatSym, doubleSym, signedSym, unsignedSym, structSym, unionSym,
+      enumSym: RETURN TRUE
+    ELSE RETURN FALSE
+    END
+  END StartOfTypeName;
+
+  PROCEDURE IsStorageClass(kind: INTEGER): BOOLEAN;
+  BEGIN
+    CASE kind OF
+      typedefSym, externSym, staticSym, autoSym, registerSym: RETURN TRUE
+    ELSE RETURN FALSE
+    END
+  END IsStorageClass;
+
+  (* la continues a list of specifiers, with storage classes if storage;
+     a type's name does only if the list has no type specifier yet *)
+  PROCEDURE IsSpecifier(typed, storage: BOOLEAN): BOOLEAN;
+  BEGIN
+    RETURN StartOfTypeName(la.kind) OR storage & IsStorageClass(la.kind)
+      OR ~typed & IsTypeName(la)
+  END IsSpecifier;
+
+  (* "(" a type: a cast, or sizeof's operand *)
+  PROCEDURE IsType1(): BOOLEAN;
+    VAR x: CS.Token;
+  BEGIN
+    IF la.kind # lparSym THEN RETURN FALSE END;
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN StartOfTypeName(x.kind) OR IsTypeName(x)
+  END IsType1;
+
+  (* an old style parameter list: an identifier that is not a type's *)
+  PROCEDURE IsIdentList(): BOOLEAN;
+  BEGIN RETURN (la.kind = identSym) & ~IsTypeName(la)
+  END IsIdentList;
+
+  (* "," not followed by "}" *)
+  PROCEDURE Continued(): BOOLEAN;
+    VAR x: CS.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.kind = commaSym) & (x.kind # rbraceSym)
+  END Continued;
+
+  (* "," not followed by "..." *)
+  PROCEDURE Continued1(): BOOLEAN;
+    VAR x: CS.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.kind = commaSym) & (x.kind # ellipsisSym)
+  END Continued1;
+
+  (* ident ":", "case" or "default" *)
+  PROCEDURE IsLabel(): BOOLEAN;
+    VAR x: CS.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.kind = identSym) & (x.kind = colonSym)
+      OR (la.kind = caseSym) OR (la.kind = defaultSym)
+  END IsLabel;
+
+  (* a declaration in a block *)
+  PROCEDURE IsDecl(): BOOLEAN;
+  BEGIN
+    RETURN StartOfTypeName(la.kind) OR IsStorageClass(la.kind) OR IsTypeName(la)
+  END IsDecl;
+
+  (* after a parameter's specifiers, an abstract declarator: no name after
+     "*", "(", "const" and "volatile", or a type's name after "(" *)
+  PROCEDURE IsAbstractDecl(): BOOLEAN;
+    VAR x: CS.Token; afterLpar: BOOLEAN;
+  BEGIN
+    scanner.ResetPeek; x := la; afterLpar := FALSE;
+    WHILE (x.kind = starSym) OR (x.kind = lparSym) OR (x.kind = constSym)
+        OR (x.kind = volatileSym) DO
+      afterLpar := x.kind = lparSym; x := scanner.Peek()
+    END;
+    RETURN (x.kind # identSym) OR afterLpar & IsTypeName(x)
+  END IsAbstractDecl;
+
+FIELDS
+  showNames*: BOOLEAN;  (* print the names declared, as they are *)
+
+CHARACTERS
+  letter     = 'A'..'Z' + 'a'..'z' + '_'.
+  oct        = '0'..'7'.
+  digit      = '0'..'9'.
+  nzdigit    = '1'..'9'.
+  hex        = digit + 'a'..'f' + 'A'..'F'.
+  notQuote   = ANY - '"' - "\r\n".
+  notApo     = ANY - '\'' - "\r\n".
+  tab        = '\t'.
+  cr         = '\r'.
+  lf         = '\n'.
+  newLine    = cr + lf.
+  notNewLine = ANY - newLine .
+  ws         = " " + tab + '\u000b' + '\u000c'.
+
+TOKENS
+  ident    = letter {letter | digit}.
+  floatcon = ( '.' digit {digit} [('e'|'E')  ['+'|'-'] digit {digit}]
+             | digit {digit} '.' {digit} [('e'|'E')  ['+'|'-'] digit {digit}]
+             | digit {digit} ('e'|'E')  ['+'|'-'] digit {digit}
+             )
+             ['f'|'l'|'F'|'L'].
+  intcon   = ( nzdigit {digit}
+             | '0' {oct}
+             | ("0x"|"0X") hex {hex}
+             )
+             {'u'|'U'|'l'|'L'}.
+  string   = '"' {notQuote} '"'.        (* no check for valid escape sequences *)
+  charcon  = '\'' notApo {notApo} '\''. (* no check for valid escape sequences *)
+  (* tokens named for the resolvers *)
+  auto      = "auto".
+  case      = "case".
+  char      = "char".
+  const     = "const".
+  default   = "default".
+  double    = "double".
+  enum      = "enum".
+  extern    = "extern".
+  float     = "float".
+  int       = "int".
+  long      = "long".
+  register  = "register".
+  short     = "short".
+  signed    = "signed".
+  static    = "static".
+  struct    = "struct".
+  typedef   = "typedef".
+  union     = "union".
+  unsigned  = "unsigned".
+  void      = "void".
+  volatile  = "volatile".
+  comma     = ','.
+  semicolon = ';'.
+  colon     = ':'.
+  star      = '*'.
+  lpar      = '('.
+  rpar      = ')'.
+  lbrack    = '['.
+  rbrace    = '}'.
+  ellipsis  = "...".
+
+PRAGMAS
+  (* preprocessor commands (not handled here) *)
+  ppDefine  = '#' {ws} "define" {notNewLine} newLine.
+  ppUndef   = '#' {ws} "undef" {notNewLine} newLine.
+  ppIf      = '#' {ws} "if" {notNewLine} newLine.
+  ppElif    = '#' {ws} "elif" {notNewLine} newLine.
+  ppElse    = '#' {ws} "else" {notNewLine} newLine.
+  ppEndif   = '#' {ws} "endif" {notNewLine} newLine.
+  ppInclude = '#' {ws} "include" {notNewLine} newLine.
+
+COMMENTS FROM "/*" TO "*/"
+COMMENTS FROM "//" TO lf
+
+IGNORE tab + cr + lf
+
+PRODUCTIONS
+
+(*---------- Compilation unit ----------*)
+
+C =                               (. scope := NIL; params := NIL; OpenScope .)
+  ExternalDecl {ExternalDecl}.
+
+ExternalDecl                      (. VAR typedef: BOOLEAN; .)
+= DeclSpecifierList<typedef>
+  (                               (. params := NIL .)
+    Declarator<TRUE, typedef>
+    (                             (. (* a function's body sees its parameters *)
+                                     IF params = NIL THEN OpenScope ELSE scope := params END .)
+      {Decl} '{' {IF(IsDecl()) Decl | Stat} '}'   (. CloseScope .)
+    | ['=' Initializer] {',' InitDeclarator<typedef>} ';'
+    )
+  | ';'
+  ).
+
+(*---------- Declarations ----------*)
+
+Decl                              (. VAR typedef: BOOLEAN; .)
+= DeclSpecifierList<typedef>
+  [InitDeclarator<typedef> {',' InitDeclarator<typedef>}] ';'.
+
+InitDeclarator<typedef: BOOLEAN> = Declarator<TRUE, typedef> ['=' Initializer].
+
+DeclSpecifierList<VAR typedef: BOOLEAN> (. VAR typed: BOOLEAN; .)
+=                                 (. typedef := FALSE; typed := FALSE .)
+  DeclSpecifier<typedef, typed>
+  {IF(IsSpecifier(typed, TRUE)) DeclSpecifier<typedef, typed>}.
+
+DeclSpecifier<VAR typedef, typed: BOOLEAN> =
+    "typedef"                     (. typedef := TRUE .)
+  | "extern" | "static" | "auto" | "register" (* storage class specifier *)
+  | "const" | "volatile"                      (* TypeQualifier *)
+  | TypeSpecifier                 (. typed := TRUE .).
+
+TypeSpecifier =
+    "void" | "char" | "short" | "int" | "long" | "float" | "double" | "signed" | "unsigned"
+  | ident (* type name *)
+  | ("struct" | "union")
+    ( ident ['{' StructDecl {StructDecl} '}']
+    | '{' StructDecl {StructDecl} '}'
+    )
+  | "enum"
+    ( ident ['{' Enumerator {',' Enumerator} '}']
+    | '{' Enumerator {',' Enumerator} '}'
+    ).
+
+StructDecl = SpecifierQualifierList StructDeclarator {',' StructDeclarator} ';'.
+
+StructDeclarator = Declarator<FALSE, FALSE> [':' ConstExpr] | ':'  ConstExpr.
+
+Enumerator = ident                (. Declare(t, FALSE) .)
+  ['=' ConstExpr].
+
+SpecifierQualifierList            (. VAR typed: BOOLEAN; .)
+= ( TypeSpecifier                 (. typed := TRUE .)
+  | TypeQualifier                 (. typed := FALSE .)
+  )
+  { IF(IsSpecifier(typed, FALSE))
+    ( TypeSpecifier               (. typed := TRUE .)
+    | TypeQualifier
+    )
+  }.
+
+TypeQualifier = "const" | "volatile".
+
+(* declare: enter the name, a type's if isType; the parameters of the
+   function a name declares are left in params *)
+Declarator<declare, isType: BOOLEAN> (. VAR first: BOOLEAN; .)
+= [Pointer]
+  ( ident                         (. IF declare THEN Declare(t, isType) END; first := TRUE .)
+  | '(' Declarator<declare, isType> ')' (. first := FALSE .)
+  )
+  { '[' [ConstExpr] ']'           (. first := FALSE .)
+  | '('                           (. OpenScope .)
+    [IF(IsIdentList()) IdentList | ParamTypeList]
+    ')'                           (. IF first THEN params := scope END;
+                                     CloseScope; first := FALSE .)
+  }.
+
+Pointer = '*'  {TypeQualifier} {'*'  {TypeQualifier}}.
+
+ParamTypeList = ParamDecl {IF(Continued1()) ',' ParamDecl} [',' "..."].
+
+ParamDecl                         (. VAR typedef: BOOLEAN; .)
+= DeclSpecifierList<typedef>
+  [IF(IsAbstractDecl()) AbstractDeclarator | Declarator<TRUE, typedef>].
+
+IdentList = ident                 (. Declare(t, FALSE) .)
+  {',' ident                      (. Declare(t, FALSE) .)
+  }.
+
+TypeName = (* a better name would be Type *)
+  SpecifierQualifierList [AbstractDeclarator].
+
+AbstractDeclarator =
+  Pointer [DirectAbstractDeclarator]
+| DirectAbstractDeclarator.
+
+DirectAbstractDeclarator =
+  ( '(' [AbstractDeclarator | ParamTypeList] ')'
+  | '[' [ConstExpr] ']'
+  )
+  { '[' [ConstExpr] ']'
+  | '(' [ParamTypeList] ')'
+  }.
+
+Initializer =
+    AssignExpr
+  | '{'  Initializer {IF(Continued()) ',' Initializer} [','] '}'.
+
+(*---------- Expressions ----------*)
+
+Expr       = AssignExpr {','  AssignExpr}.
+AssignExpr = CondExpr [AssignOp AssignExpr]. (* relaxed *)
+CondExpr   = LogOrExpr ['?' Expr ':' CondExpr].
+LogOrExpr  = LogAndExpr {"||" LogAndExpr}.
+LogAndExpr = OrExpr {"&&" OrExpr}.
+OrExpr     = XorExpr {'|' XorExpr}.
+XorExpr    = AndExpr {'^' AndExpr}.
+AndExpr    = EqlExpr {'&' EqlExpr}.
+EqlExpr    = RelExpr {("==" | "!=") RelExpr}.
+RelExpr    = ShiftExpr {('<' | '>' | "<=" | ">=") ShiftExpr}.
+ShiftExpr  = AddExpr {("<<" | ">>") AddExpr}.
+AddExpr    = MultExpr {('+' | '-') MultExpr}.
+MultExpr   = CastExpr {('*' | '/' | '%') CastExpr}.
+CastExpr   = IF(IsType1()) '(' TypeName ')' CastExpr
+           | UnaryExpr.
+
+UnaryExpr =
+  {"++" | "--"}
+  ( PostfixExpr
+  | UnaryOp CastExpr
+  | "sizeof"  (IF(IsType1()) '(' TypeName ')' | UnaryExpr)
+  ).
+
+PostfixExpr =
+  Primary
+  { '[' Expr ']'
+  | '.'  ident
+  | "->" ident
+  | '(' [ArgExprList] ')'
+  | "++"
+  | "--"
+  }.
+
+Primary = ident | intcon | floatcon | charcon | string | '(' Expr ')'.
+
+ConstExpr = CondExpr.
+
+ArgExprList = AssignExpr {','  AssignExpr}.
+
+UnaryOp = '&' | '*' | '+' | '-' | '~' | '!'.
+
+AssignOp = '=' | "*=" | "/=" | "%=" | "+=" | "-=" | "<<=" | ">>=" | "&=" | "^=" | "|=".
+
+(*---------- Statements ----------*)
+
+Stat =
+    IF(IsLabel()) (ident | "case" ConstExpr | "default") ':' Stat
+  | Expr ';'
+  | '{'                           (. OpenScope .)
+    {IF(IsDecl()) Decl | Stat} '}' (. CloseScope .)
+  | "if" '(' Expr ')' Stat ["else" Stat]
+  | "switch" '(' Expr ')' Stat
+  | "while" '(' Expr ')' Stat
+  | "do" Stat "while" '(' Expr ')' ';'
+  | "for"                         (. OpenScope .)
+    '(' (IF(IsDecl()) Decl | [Expr] ';') [Expr] ';' [Expr] ')' Stat
+                                  (. CloseScope .)
+  | "goto" ident ';'
+  | "continue" ';'
+  | "break" ';'
+  | "return" [Expr] ';'
+  | ';'
+  .
+
+END C.

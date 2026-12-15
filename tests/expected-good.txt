@@ -47,6 +47,12 @@ examples/oberon2/Oberon2.ATG:284:3: (pos 11511) warning: Elements deletable
 0 errors detected
 status 0
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/c/C.ATG checking
+examples/c/C.ATG:410:28: (pos 13489) warning: LL1 warning in Stat: "else" is start & successor of deletable structure
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
 examples/first/List.ATG checking +parser +scanner generated
 0 errors detected
 status 0

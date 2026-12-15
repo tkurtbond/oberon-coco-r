@@ -94,7 +94,7 @@ uninstall:
 # or traces are checked (PLAN.md D4.3-D4.5)
 GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 	examples/include/Incl.ATG examples/taste/Taste.ATG \
-	examples/ast/Taste.ATG examples/oberon2/Oberon2.ATG \
+	examples/ast/Taste.ATG examples/oberon2/Oberon2.ATG examples/c/C.ATG \
 	$(foreach d,$(EXAMPLES),$(wildcard examples/$(d)/*.ATG))
 # The User Manual's examples (PLAN.md D9.5): each directory in examples/
 # has a grammar, a main module XMain.Mod, and inputs, each with the
@@ -362,6 +362,16 @@ test: $(COCO) test-target
 	for c in bad.TAS syntax.TAS nofile.TAS ""; do \
 	  $(BUILDDIR)/ast/ast $${c:+examples/ast/$$c} 2>&1; echo "status $$?"; \
 	done | diff examples/ast/expected-errors.txt -
+	# C, whose resolvers ask a table of the type names in scope (PLAN.md
+	# E10): the names declared, and its errors
+	rm -rf $(BUILDDIR)/c && mkdir -p $(BUILDDIR)/c
+	cp examples/c/C.ATG examples/c/CMain.Mod $(BUILDDIR)/c/
+	cd $(BUILDDIR)/c && ../pococo -frames ../../frames C.ATG > /dev/null
+	cd $(BUILDDIR)/c && $(POC) $(POCFLAGS) -o c CMain.Mod
+	$(BUILDDIR)/c/c -d examples/c/types.c | diff examples/c/expected.txt -
+	for c in types.c badparams.c badinit.c badcast.c badspec.c nofile.c ""; do \
+	  $(BUILDDIR)/c/c $${c:+examples/c/$$c} 2>&1; echo "status $$?"; \
+	done | diff examples/c/expected-errors.txt -
 	# the User Manual's examples
 	for d in $(EXAMPLES); do \
 	  rm -rf $(BUILDDIR)/ex-$$d && mkdir -p $(BUILDDIR)/ex-$$d && \

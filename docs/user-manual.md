@@ -49,7 +49,12 @@ chapter here points to its sections, written "RM §3.14".
   - [13.2 Building it with output attributes](#132-building-it-with-output-attributes)
   - [13.3 Errors from the tree's procedures](#133-errors-from-the-trees-procedures)
   - [13.4 Its output and its tests](#134-its-output-and-its-tests)
-- [14. Where next](#14-where-next)
+- [14. Resolvers that ask a symbol table: C](#14-resolvers-that-ask-a-symbol-table-c)
+  - [14.1 The table of names](#141-the-table-of-names)
+  - [14.2 Entering the names](#142-entering-the-names)
+  - [14.3 Resolvers that do not loop](#143-resolvers-that-do-not-loop)
+  - [14.4 Its output and its tests](#144-its-output-and-its-tests)
+- [15. Where next](#15-where-next)
 
 ## 1. Introduction
 
@@ -111,6 +116,7 @@ The examples, chapter by chapter:
 | 11 | `examples/taste` | Taste, a small compiler |
 | 12 | `examples/oberon2` | poc's Oberon-2, and a `-strict` mode |
 | 13 | `examples/ast` | Taste parsed into a syntax tree |
+| 14 | `examples/c` | C: resolvers that ask a symbol table |
 
 ## 2. A first grammar
 
@@ -1334,7 +1340,162 @@ where the Java stops with an exception, and pococo's prints what it
 could parse, leaving out the parts the errors left out. Unlike the
 Java, `ast` ends with status 1 when it finds errors.
 
-## 14. Where next
+## 14. Resolvers that ask a symbol table: C
+
+`examples/c` is Coco/R's grammar of ANSI C 89, `C/C.atg`, ported.
+C cannot be parsed by its tokens alone: `T * x;` declares `x` if `T`
+names a type and multiplies if it names a variable, and `(T) -1` is a
+cast or a subtraction in the same way. So the grammar's resolvers
+(chapter 7) ask whether a name is a type's, and the parser keeps a
+table of the names in scope for them to ask; the actions enter the
+names as the declarations declare them.
+
+`c [-d] file ...` parses each file. Preprocessor lines are pragmas,
+skipped, so a file whose macros matter must be preprocessed first.
+With `-d`, `c` prints each name it declares, a type's or not,
+indented by its scope's depth. It ends with status 1 when it finds
+errors, 2 when a file cannot be read.
+
+### 14.1 The table of names
+
+The table is in the grammar's declarations (chapter 11 put Taste's
+there too): a list of scopes, each a list of names, the innermost
+first. A name is a type's if `typedef` declared it, in the innermost
+scope that has the name at all, so that a variable hides a type of the
+same name:
+
+<!-- file: examples/c/C.ATG -->
+```oberon
+  (* x is a name that, in the innermost scope that has it, is a type's *)
+  PROCEDURE IsTypeName(x: CS.Token): BOOLEAN;
+    VAR s: Scope; n: Name;
+  BEGIN
+    IF x.kind = identSym THEN
+      s := scope;
+      WHILE s # NIL DO
+        n := s.names;
+        WHILE n # NIL DO
+          IF n.text^ = x.val^ THEN RETURN n.isType END;
+          n := n.next
+        END;
+        s := s.outer
+      END
+    END;
+    RETURN FALSE
+  END IsTypeName;
+```
+
+A block opens a scope, and so does a parameter list. A function's
+body sees its parameters: the declarator leaves them in `params`, and
+`ExternalDecl` makes them the body's scope. Struct and union members
+and tags are not entered, as C keeps them apart from the other names.
+
+### 14.2 Entering the names
+
+A declaration's specifiers say whether its declarators declare types:
+`DeclSpecifierList` gives that back in its output attribute `typedef`,
+and the declarators enter their names with it:
+
+<!-- file: examples/c/C.ATG -->
+```
+DeclSpecifierList<VAR typedef: BOOLEAN> (. VAR typed: BOOLEAN; .)
+=                                 (. typedef := FALSE; typed := FALSE .)
+  DeclSpecifier<typedef, typed>
+  {IF(IsSpecifier(typed, TRUE)) DeclSpecifier<typedef, typed>}.
+
+DeclSpecifier<VAR typedef, typed: BOOLEAN> =
+    "typedef"                     (. typedef := TRUE .)
+  | "extern" | "static" | "auto" | "register" (* storage class specifier *)
+  | "const" | "volatile"                      (* TypeQualifier *)
+  | TypeSpecifier                 (. typed := TRUE .).
+```
+
+`Declarator`'s input attributes say whether to enter the name at all
+(not for a member) and whether it is a type's:
+
+<!-- file: examples/c/C.ATG -->
+```
+Declarator<declare, isType: BOOLEAN> (. VAR first: BOOLEAN; .)
+= [Pointer]
+  ( ident                         (. IF declare THEN Declare(t, isType) END; first := TRUE .)
+  | '(' Declarator<declare, isType> ')' (. first := FALSE .)
+  )
+  { '[' [ConstExpr] ']'           (. first := FALSE .)
+  | '('                           (. OpenScope .)
+    [IF(IsIdentList()) IdentList | ParamTypeList]
+    ')'                           (. IF first THEN params := scope END;
+                                     CloseScope; first := FALSE .)
+  }.
+```
+
+The name is entered as soon as it is read, before its initializer, as
+C has it.
+
+### 14.3 Resolvers that do not loop
+
+The loop in `DeclSpecifierList` has a resolver and no other condition:
+Coco makes it `WHILE IsSpecifier(typed, TRUE) DO ... END`. Such a
+resolver must be TRUE only where the loop's body can take a token, or
+the parser calls the body, which reports an error and takes nothing,
+for ever. C.atg's resolver here was `!IsDeclarator()`, TRUE at `,`,
+`)` and `{`, so that `f(int, char)`, the cast `(int)` and many a
+syntax error made its parser loop; and its `Continued` did the same
+to `{1, 2}`. Here the loop goes on only at a specifier:
+
+<!-- file: examples/c/C.ATG -->
+```oberon
+  (* la continues a list of specifiers, with storage classes if storage;
+     a type's name does only if the list has no type specifier yet *)
+  PROCEDURE IsSpecifier(typed, storage: BOOLEAN): BOOLEAN;
+  BEGIN
+    RETURN StartOfTypeName(la.kind) OR storage & IsStorageClass(la.kind)
+      OR ~typed & IsTypeName(la)
+  END IsSpecifier;
+```
+
+`typed` is C's rule that, once the specifiers have a type, a name is
+the declarator, even a type's: in `typedef int T; f() { int T; }` the
+second `T` is a variable. The other differences from C.atg are listed
+at the top of `C.ATG`: an old style parameter list is told from a
+prototype by `IsIdentList` (C.atg took `f(int a)` for the old style),
+and `float` starts a type.
+
+### 14.4 Its output and its tests
+
+`types.c` has type names hidden and shown again; for the function
+`blocks`,
+
+<!-- file: examples/c/types.c -->
+```c
+void blocks(void)
+{
+  T * p;                        /* T is a type: p is declared */
+  {
+    int T;                      /* after "int", T is declared */
+    T * 2;                      /* T is a variable */
+  }
+  {
+    T T;                        /* the type T, then a variable T */
+    T = 1;
+  }
+```
+
+`c -d` prints
+
+<!-- file: examples/c/expected.txt -->
+```
+35:6 name blocks
+  37:7 name p
+    39:9 name T
+    43:7 name T
+```
+
+`make test` checks the whole of it, and the files `bad*.c`, each with a
+syntax error that made C.atg's parser loop for ever: `c` reports the
+error and ends. C.atg has no `SYNC` or `WEAK` (chapter 6), so the
+first error ends the parse.
+
+## 15. Where next
 
 - Every part of the notation, and the options in the grammar, such as
   `$module` and `$input`: RM

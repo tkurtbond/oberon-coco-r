@@ -1,0 +1,38 @@
+5:13 type T
+5:17 type PT
+6:51 type Node
+7:14 name red
+7:19 name green
+7:30 name blue
+8:3 name x
+9:4 name px
+10:22 name counts
+11:7 name handler
+12:12 name printf
+  12:31 name format
+14:8 name scale
+  14:20 name f
+  14:30 name d
+16:5 name add
+  16:11 name a
+  16:16 name b
+  18:5 name sum
+23:5 name old
+  23:9 name a
+  23:12 name b
+  24:7 name a
+  24:16 name b
+29:5 name hide
+  29:14 name T
+35:6 name blocks
+  37:7 name p
+    39:9 name T
+    43:7 name T
+50:5 name f
+51:5 name g
+  51:13 name T
+53:5 name statements
+  55:8 name n
+  56:7 name a
+  57:7 name i
+  57:10 name s

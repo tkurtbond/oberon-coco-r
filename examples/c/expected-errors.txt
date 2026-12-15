@@ -1,0 +1,13 @@
+status 0
+examples/c/badparams.c:3:11: (pos 80) rpar expected
+status 1
+examples/c/badinit.c:3:17: (pos 136) rbrace expected
+status 1
+examples/c/badcast.c:3:21: (pos 83) invalid CastExpr
+status 1
+examples/c/badspec.c:3:12: (pos 128) invalid ExternalDecl
+status 1
+cannot read examples/c/nofile.c
+status 2
+usage: c [-d] file ...
+status 2
