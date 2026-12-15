@@ -25,8 +25,8 @@ tests/syntax.ATG:3:13: (pos 34) invalid SimSet
 1 error detected
 -- no grammar, standard output
 -- no grammar, standard error
-coco: no grammar given
-usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+pococo: no grammar given
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 -- -h, standard output
-usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 -- -h, standard error

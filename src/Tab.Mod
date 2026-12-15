@@ -189,6 +189,7 @@ TYPE
 		srcName*: ARRAY CRF.pathLength OF CHAR;  (* the grammar's file *)
 		srcDir*: ARRAY CRF.pathLength OF CHAR;  (* its directory; "" for the current one *)
 		frameDir*: ARRAY CRF.pathLength OF CHAR;  (* where the frames are looked for first; "" for none *)
+		lastFrameDir*: ARRAY CRF.pathLength OF CHAR;  (* and last, the installed frames (PLAN.md D9.6); "" for none *)
 		outDir*: ARRAY CRF.pathLength OF CHAR;  (* where the generated modules go; "" likewise *)
 		semDeclPos*: Position;  (* the grammar's declarations, after COMPILER name *)
 		ignored*: CharSet.Set;  (* the characters the scanner skips *)
@@ -1616,14 +1617,16 @@ END SetDDT;
 (* ---------- Frames and generated modules ---------- *)
 
 (* path := where the file name is: in frameDir, if it is given, or else
-   in the grammar's directory, as C#'s Generator looks (PLAN.md D7.4b);
-   FALSE if it is in neither. The file is read into t. *)
+   in the grammar's directory, as C#'s Generator looks (PLAN.md D7.4b),
+   or else in lastFrameDir, if it is given (PLAN.md D9.6); FALSE if it
+   is in none. The file is read into t. *)
 PROCEDURE (tab: Tab) FindFrame (name: ARRAY OF CHAR; t: Texts.Text; VAR path: ARRAY OF CHAR): BOOLEAN;
 	VAR ok: BOOLEAN;
 BEGIN
 	ok := FALSE;
 	IF tab.frameDir # "" THEN CRF.Join(tab.frameDir, name, path); CRF.Open(t, path, ok) END;
 	IF ~ok THEN CRF.Join(tab.srcDir, name, path); CRF.Open(t, path, ok) END;
+	IF ~ok & (tab.lastFrameDir # "") THEN CRF.Join(tab.lastFrameDir, name, path); CRF.Open(t, path, ok) END;
 	RETURN ok
 END FindFrame;
 
@@ -1682,9 +1685,11 @@ BEGIN
 	IF ~tab.FindFrame(name, t, f.path) THEN
 		msg := "frame file "; Append(msg, name); Append(msg, " not found in ");
 		IF (tab.frameDir # "") & (tab.frameDir # tab.srcDir) THEN
-			Dot(tab.frameDir, msg); Append(msg, " or ")
+			Dot(tab.frameDir, msg);
+			IF tab.lastFrameDir # "" THEN Append(msg, ", ") ELSE Append(msg, " or ") END
 		END;
 		Dot(tab.srcDir, msg);
+		IF tab.lastFrameDir # "" THEN Append(msg, " or "); Append(msg, tab.lastFrameDir) END;
 		IF tab.frameDir = "" THEN Append(msg, "; give the frame files' directory with -frames") END;
 		tab.errors.Error(0, 0, -1, msg);
 		RETURN NIL
@@ -1782,7 +1787,7 @@ PROCEDURE New* (errors: CocoS.Errors): Tab;
 	VAR tab: Tab; i: INTEGER;
 BEGIN
 	NEW(tab); tab.errors := errors; NEW(tab.trace); Texts.Open(tab.trace, "");
-	tab.srcName := ""; tab.srcDir := ""; tab.frameDir := ""; tab.outDir := "";
+	tab.srcName := ""; tab.srcDir := ""; tab.frameDir := ""; tab.lastFrameDir := ""; tab.outDir := "";
 	tab.outputs := NIL; tab.lastOutput := NIL;
 	tab.ignored := CharSet.New();
 	tab.terminals := NewSymbolList(); tab.pragmas := NewSymbolList();

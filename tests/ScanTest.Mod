@@ -1,4 +1,4 @@
-(* ScanTest: runs the scanner that build/coco generates from
+(* ScanTest: runs the scanner that build/pococo generates from
    states.ATG on states.txt, and prints each token's kind, position and
    text (PLAN.md D4.4).
 

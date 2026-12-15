@@ -1,16 +1,21 @@
 # Build Coco/R with poc, the Peaseblossom Oberon compiler:
 #
-#   make          build build/coco
-#   make test     check that coco regenerates its own scanner and parser
+#   make          build build/pococo
+#   make test     check that pococo regenerates its own scanner and parser
 #                 (src/CocoS.Mod, src/CocoP.Mod from src/Coco.ATG)
 #                 unchanged; its messages and traces on the grammars in
 #                 tests/; the scanner and parser it generates for
 #                 tests/states.ATG and tests/parser.ATG, and the
 #                 scanners that read UTF-8 (tests/uni.ATG); the sets
 #                 (tests/SetTest.Mod); several grammars in one process
-#                 (tests/TwiceTest.Mod); that the examples in examples/
-#                 generate, compile and run; and that the hand-written
-#                 target in target/calc (PLAN.md D3.1) compiles and runs
+#                 (tests/TwiceTest.Mod); finding the installed frames;
+#                 the man page; that the examples in examples/,
+#                 Taste among them, generate, compile and run; and that
+#                 the hand-written target in target/calc (PLAN.md D3.1)
+#                 compiles and runs
+#   make install  install pococo, its man page and the frames under
+#                 PREFIX (default ~/.local), below DESTDIR if it is set
+#   make uninstall
 #   make clean
 #
 # poc writes its .sym, .ll and .o files beside the sources it compiles, so
@@ -18,37 +23,67 @@
 #
 # CocoS.Mod and CocoP.Mod are generated: after a change to Coco.ATG or
 # the frames, regenerate them with
-#   build/coco -frames frames -o src src/Coco.ATG
+#   build/pococo -frames frames -o src src/Coco.ATG
 
 POC ?= poc
-# pounicode (PLAN.md D8), for coco and the scanners that read UTF-8
+# pounicode (PLAN.md D8), for pococo and the scanners that read UTF-8
 POCLIBDIR ?= $(HOME)/.local/lib/poc
 POCFLAGS = -library-path $(POCLIBDIR)
 BUILDDIR = build
 MODULES = BitSet CharSet CRF Tab DFA ParserGen CocoS CocoP Coco CocoMain
 SOURCES = $(addprefix src/,$(addsuffix .Mod,$(MODULES)))
-COCO = $(BUILDDIR)/coco
+COCO = $(BUILDDIR)/pococo
 OUT = $(BUILDDIR)/out
 
-.PHONY: all test test-target clean
+# where make install puts things (PLAN.md D9.6); pococo looks for a frame
+# in FRAMESDIR last, unless $$POCOCO_FRAMES names another directory
+PREFIX ?= $(HOME)/.local
+BINDIR = $(PREFIX)/bin
+FRAMESDIR = $(PREFIX)/share/pococo/frames
+MAN1DIR = $(PREFIX)/share/man/man1
+CONFIG = $(BUILDDIR)/PococoConfig.Mod
+
+.PHONY: all test test-target install uninstall clean FORCE
 
 all: $(COCO)
 
-$(COCO): $(SOURCES)
+$(COCO): $(SOURCES) $(CONFIG)
 	mkdir -p $(BUILDDIR)
 	cd $(BUILDDIR) && for m in $(MODULES); do ln -sf ../src/$$m.Mod .; done
-	cd $(BUILDDIR) && $(POC) $(POCFLAGS) -o coco CocoMain.Mod
+	cd $(BUILDDIR) && $(POC) $(POCFLAGS) -o pococo CocoMain.Mod
+
+# PococoConfig.framesDir, the installed frames; rewritten only when
+# FRAMESDIR changes, so that pococo is rebuilt only then
+$(CONFIG): FORCE
+	mkdir -p $(BUILDDIR)
+	printf '(* Written by make: where make install puts the frames (PLAN.md D9.6). *)\nMODULE PococoConfig;\nCONST framesDir* = "%s";\nEND PococoConfig.\n' \
+	  '$(FRAMESDIR)' > $(CONFIG).new
+	if cmp -s $(CONFIG).new $(CONFIG); then rm -f $(CONFIG).new; else mv $(CONFIG).new $(CONFIG); fi
+
+install: $(COCO)
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(FRAMESDIR) $(DESTDIR)$(MAN1DIR)
+	install -m 755 $(COCO) $(DESTDIR)$(BINDIR)/pococo
+	install -m 644 frames/Parser.FRM frames/Scanner.FRM $(DESTDIR)$(FRAMESDIR)/
+	install -m 644 man/pococo.1 $(DESTDIR)$(MAN1DIR)/pococo.1
+
+uninstall:
+	rm -f $(DESTDIR)$(BINDIR)/pococo $(DESTDIR)$(MAN1DIR)/pococo.1
+	rm -f $(DESTDIR)$(FRAMESDIR)/Parser.FRM $(DESTDIR)$(FRAMESDIR)/Scanner.FRM
+	-rmdir $(DESTDIR)$(FRAMESDIR) $(DESTDIR)$(PREFIX)/share/pococo
 
 # The grammars that must read without errors, and those whose messages
 # or traces are checked (PLAN.md D4.3-D4.5)
 GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
-	examples/include/Incl.ATG
+	examples/include/Incl.ATG examples/taste/Taste.ATG
 CHECKED = open-comment sections syntax errors noprod unreach circular \
 	underiv ll1 trace dfa states parser chars badchars decls order actions \
 	open-action open-attrs open-string options after-end \
 	resolvers open-resolver uni latin1 input
 
-# The bootstrap: coco generates CocoS.Mod and CocoP.Mod again, byte for
+# The tests find no installed frames, unless a test says otherwise
+test: export POCOCO_FRAMES =
+
+# The bootstrap: pococo generates CocoS.Mod and CocoP.Mod again, byte for
 # byte, also from Coco.ATG with CR LF and with CR line ends (PLAN.md D3.2)
 test: $(COCO) test-target
 	rm -rf $(BUILDDIR)/boot && mkdir -p $(BUILDDIR)/boot
@@ -161,6 +196,27 @@ test: $(COCO) test-target
 	  $(COCO) -frames $(BUILDDIR)/frames/$$d -o $(BUILDDIR)/frames/out examples/calc/Calc.ATG; echo "status $$?"; \
 	done 2>&1 | diff tests/expected-frames.txt -
 	test -z "`ls $(BUILDDIR)/frames/out`"
+	# the installed frames (PLAN.md D9.6): make install, below DESTDIR;
+	# pococo finds the frames there last, through POCOCO_FRAMES, and
+	# names them when it does not
+	rm -rf $(BUILDDIR)/inst $(BUILDDIR)/frames/i && mkdir -p $(BUILDDIR)/frames/i
+	$(MAKE) -s install DESTDIR=$(CURDIR)/$(BUILDDIR)/inst > /dev/null
+	cp examples/calc/Calc.ATG $(BUILDDIR)/frames/i/
+	POCOCO_FRAMES=$(BUILDDIR)/inst$(FRAMESDIR) $(BUILDDIR)/inst$(BINDIR)/pococo $(BUILDDIR)/frames/i/Calc.ATG > /dev/null 2>&1
+	for m in CalcS CalcP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/frames/i/$$m.Mod || exit 1; done
+	(POCOCO_FRAMES=$(BUILDDIR)/nowhere $(COCO) -frames $(BUILDDIR)/frames/f -o $(BUILDDIR)/frames/out \
+	  examples/calc/Calc.ATG; echo "status $$?"; \
+	 POCOCO_FRAMES=$(BUILDDIR)/nowhere $(COCO) -o $(BUILDDIR)/frames/out $(BUILDDIR)/frames/i/Calc.ATG; \
+	 echo "status $$?") 2>&1 | diff tests/expected-frames-installed.txt -
+	cmp man/pococo.1 $(BUILDDIR)/inst$(MAN1DIR)/pococo.1
+	test -z "`ls $(BUILDDIR)/frames/out`"
+	# the man page (PLAN.md D9.6): mandoc finds nothing to warn of, and
+	# its SYNOPSIS is pococo's usage line
+	mandoc -T lint -W warning man/pococo.1
+	mandoc -T ascii -O width=1000 man/pococo.1 | col -bx \
+	  | awk '/^SYNOPSIS/ { f = 1; next } /^[A-Z]/ { f = 0 } f' \
+	  | tr -s ' \n' ' ' | sed 's/^ //; s/ $$//; $$a\' > $(BUILDDIR)/synopsis.txt
+	$(COCO) -h 2>&1 | sed -n 's/^usage: //p' | diff - $(BUILDDIR)/synopsis.txt
 	# trace files (PLAN.md D7.6): named after the grammar or the -module
 	# prefix, in the output directory; none for a run without traces,
 	# which leaves an old one alone; -x and -s as -trace X and -trace F;
@@ -206,10 +262,10 @@ test: $(COCO) test-target
 	  $(BUILDDIR)/module/$$d/calcmain examples/calc/in.txt | diff examples/calc/expected.txt - || exit 1; \
 	done
 	# the examples
-	rm -rf $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
-	mkdir -p $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
+	rm -rf $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include $(BUILDDIR)/taste
+	mkdir -p $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include $(BUILDDIR)/taste
 	cp examples/calc/Calc.ATG examples/calc/CalcMain.Mod $(BUILDDIR)/calc/
-	cd $(BUILDDIR)/calc && ../coco -frames ../../frames Calc.ATG > /dev/null
+	cd $(BUILDDIR)/calc && ../pococo -frames ../../frames Calc.ATG > /dev/null
 	cd $(BUILDDIR)/calc && $(POC) $(POCFLAGS) -o calcmain CalcMain.Mod
 	for f in in in-crlf in-cr; do \
 	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
@@ -222,16 +278,27 @@ test: $(COCO) test-target
 	cd $(BUILDDIR)/calc && $(POC) $(POCFLAGS) -o peektest PeekTest.Mod
 	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -
 	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
-	cd $(BUILDDIR)/context && ../coco -frames ../../frames Ctx.ATG > /dev/null
+	cd $(BUILDDIR)/context && ../pococo -frames ../../frames Ctx.ATG > /dev/null
 	cd $(BUILDDIR)/context && $(POC) $(POCFLAGS) -o ctxmain CtxMain.Mod
 	$(BUILDDIR)/context/ctxmain examples/context/in.txt | diff examples/context/expected.txt -
 	cp examples/include/Incl.ATG examples/include/InclMain.Mod $(BUILDDIR)/include/
-	cd $(BUILDDIR)/include && ../coco -frames ../../frames Incl.ATG > /dev/null
+	cd $(BUILDDIR)/include && ../pococo -frames ../../frames Incl.ATG > /dev/null
 	cd $(BUILDDIR)/include && $(POC) $(POCFLAGS) -o inclmain InclMain.Mod
 	for f in main bad loop; do \
 	  ($(BUILDDIR)/include/inclmain examples/include/$$f.txt 2>&1; echo "status $$?") \
 	    | diff examples/include/expected-$$f.txt - || exit 1; \
 	done
+	# Taste (PLAN.md D9.1): its program's input from a file, from
+	# standard input, and its errors
+	cp examples/taste/Taste.ATG examples/taste/TasteMain.Mod examples/taste/CodeGen.Mod $(BUILDDIR)/taste/
+	cd $(BUILDDIR)/taste && ../pococo -frames ../../frames Taste.ATG > /dev/null
+	cd $(BUILDDIR)/taste && $(POC) $(POCFLAGS) -o taste TasteMain.Mod
+	$(BUILDDIR)/taste/taste examples/taste/Test.TAS examples/taste/Taste.IN | diff examples/taste/expected.txt -
+	$(BUILDDIR)/taste/taste examples/taste/Test.TAS < examples/taste/Taste.IN | diff examples/taste/expected.txt -
+	for c in bad.TAS "div.TAS examples/taste/div.IN" "Test.TAS examples/taste/short.IN" \
+	    "Test.TAS examples/taste/nofile.IN" nofile.TAS; do \
+	  set -- $$c; $(BUILDDIR)/taste/taste examples/taste/$$1 $$2 2>&1; echo "status $$?"; \
+	done | diff examples/taste/expected-errors.txt -
 	@echo "all tests passed"
 
 # PLAN.md D3.1: the scanner and parser the new frames are to generate,

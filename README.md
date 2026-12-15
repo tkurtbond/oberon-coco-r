@@ -14,12 +14,18 @@ named `X`, `XS.Mod` (the scanner) and `XP.Mod` (the parser).
 ## Building
 
 ```sh
-make          # build build/coco
-make test     # coco regenerates its own scanner and parser unchanged,
+make          # build build/pococo
+make test     # pococo regenerates its own scanner and parser unchanged,
               # gives the messages and traces expected, and the
               # examples generate, compile and run
+make install  # install pococo, its man page and the frames in ~/.local
 make clean
 ```
+
+`make install PREFIX=dir` installs in `dir` instead (`bin/pococo`,
+`share/man/man1/pococo.1`, `share/pococo/frames/`), and `DESTDIR` is
+put before it, for packaging; `make uninstall` takes them away.
+`man pococo` then describes the command line.
 
 `POC=/path/to/poc make` uses another poc. Coco and the scanners it
 generates to read UTF-8 use pounicode (`~/Repos/Oberon/pounicode`),
@@ -30,8 +36,8 @@ a scanner is compiled with `poc -library-path ~/.local/lib/poc`.
 ## Using it
 
 ```
-coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
-     [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
+       [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 ```
 
 - `-trace letters` switches on traces, as C#'s does: the letters are
@@ -49,7 +55,10 @@ coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
   `Scanner.FRM` in `dir`, and then in the grammar's directory; without
   it, in the grammar's directory only. They are in `frames/`. Each
   file is looked for on its own, so one frame can be in `dir` and the
-  other beside the grammar.
+  other beside the grammar. A frame found in neither is looked for
+  last in the installed frames (`share/pococo/frames` under the
+  `PREFIX` pococo was built with), or in `$POCOCO_FRAMES` if it is set
+  (set but empty: nowhere).
 - If there is a `Copyright.frame`, looked for the same way, Coco
   copies it to the top of both modules: a comment naming your
   license, say.
@@ -214,7 +223,9 @@ FIELDS
 ```
 
 `examples/calc/` shows a complete program: a grammar using both, a
-main module, and the input it is tested on. `examples/include/` adds an
+main module, and the input it is tested on. `examples/taste/` is a
+larger one, C#'s Taste: a small language compiled to a stack machine
+and run. `examples/include/` adds an
 `include "file"` statement, whose action parses the file with a parser
 of its own.
 
@@ -243,8 +254,8 @@ purpose (PLAN.md D7.7):
 - `oberon-text/`: its files decoded, in Oberon V4 Text format, as they
   came.
 - `src/`: the sources. `Coco.ATG` is the grammar of grammars, and
-  `CocoS.Mod` and `CocoP.Mod` the scanner and parser coco generates
-  from it, committed so that coco can be built (see "Changing Coco"
+  `CocoS.Mod` and `CocoP.Mod` the scanner and parser pococo generates
+  from it, committed so that pococo can be built (see "Changing Coco"
   below). `Tab`, `DFA` and `ParserGen` are the symbol table and
   checks, the scanner generator, and the parser generator; `Coco` is
   Coco/R as a library (`Coco.Compile`), and `CocoMain` its command
@@ -258,6 +269,12 @@ purpose (PLAN.md D7.7):
 - `examples/include/`: the calculator with an `include` statement,
   which runs a second parser from an action (D3.7), used by
   `make test`.
+- `examples/taste/`: Taste, C#'s example compiler (D9.1): `taste
+  prog.TAS [input]` compiles a program, lists its code and runs it,
+  its `read` statements reading `input` or standard input. Its symbol
+  table is in the grammar's declarations, and its code generator,
+  `CodeGen`, is a module of its own. Used by `make test`.
+- `man/pococo.1`: the man page, in mdoc.
 - `target/calc/`: the scanner and parser that D3's frames generate,
   written by hand first (D3.1), used by `make test`.
 - `tests/`: grammars, the messages and traces Coco gives for them,
@@ -268,22 +285,22 @@ purpose (PLAN.md D7.7):
 
 `oberon-text/Coco.Tool` is the original's tool text, which describes
 how Coco was used within the Oberon system; it also explains the
-grammar notation, with examples; coco reads it, with the additions
+grammar notation, with examples; pococo reads it, with the additions
 under "Using it" (PLAN.md D5).
 
 ## Changing Coco
 
 `src/CocoS.Mod` and `src/CocoP.Mod` are generated from `src/Coco.ATG`,
-and `make test` checks that coco generates them again byte for byte.
+and `make test` checks that pococo generates them again byte for byte.
 After a change to `Coco.ATG` or to the frames, regenerate them with
-the coco just built, and commit them with the change:
+the pococo just built, and commit them with the change:
 
 ```sh
-make && build/coco -frames frames -o src src/Coco.ATG && make && make test
+make && build/pococo -frames frames -o src src/Coco.ATG && make && make test
 ```
 
 Coco.ATG can use a new feature of the notation, or of the frames,
-only once coco has it: first add the feature, build, and regenerate;
+only once pococo has it: first add the feature, build, and regenerate;
 then use it in Coco.ATG, build, and regenerate again.
 
 ## History

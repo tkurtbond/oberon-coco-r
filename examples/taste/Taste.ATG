@@ -1,0 +1,274 @@
+COMPILER Taste
+(* Taste: a small language, and its compiler to the stack machine of
+   CodeGen (PLAN.md D9.1), as in Coco/R for C#'s Taste example
+   (Taste.ATG and SymTab.cs).
+
+   Derived from Coco/R for C#, Copyright (c) 1990, 2004 Hanspeter
+   Moessenboeck, University of Linz, extended by M. Loeberbauer and
+   A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
+   Coco/R exceptions: see COPYING and README.md.
+
+   The symbol table is in the declarations after IMPORT, which the
+   parser nests in Parse, so that it reports with SemErr, and a parse
+   has a table of its own; C#'s SymbolTable is a class that reports
+   through the parser. The code generator is given to the parser in
+   the field gen, so that the main module can list and run the code
+   after the parse. *)
+IMPORT CodeGen;
+
+  CONST
+    (* types *)
+    undef = 0; integer = 1; boolean = 2;
+    (* object kinds *)
+    var = 0; proc = 1; scope = 2;
+    undeclared = " is undeclared";
+
+  TYPE
+    Obj = POINTER TO ObjDesc;  (* an object describing a declared name *)
+    ObjDesc = RECORD
+      name: TasteS.String;  (* the name of the object *)
+      type: INTEGER;  (* the type of the object (undef for proc) *)
+      next: Obj;  (* the next object in the same scope *)
+      kind: INTEGER;  (* var, proc or scope *)
+      adr: INTEGER;  (* its address in memory, or the start of the proc *)
+      level: INTEGER;  (* its nesting level: 0 global, 1 local *)
+      locals: Obj;  (* scopes: the objects declared in them *)
+      nextAdr: INTEGER  (* scopes: the next free address in them *)
+    END;
+
+  VAR
+    curLevel: INTEGER;  (* the nesting level of the current scope *)
+    undefObj: Obj;  (* the object of a name not declared *)
+    topScope: Obj;  (* the innermost scope *)
+
+  PROCEDURE InitSymTab;
+  BEGIN
+    topScope := NIL; curLevel := -1;
+    NEW(undefObj); undefObj.name := TasteS.NewString("undef");
+    undefObj.type := undef; undefObj.kind := var;
+    undefObj.adr := 0; undefObj.level := 0; undefObj.next := NIL
+  END InitSymTab;
+
+  (* Open a new scope, and make it the current one *)
+  PROCEDURE OpenScope;
+    VAR scop: Obj;
+  BEGIN
+    NEW(scop); scop.name := TasteS.NewString(""); scop.kind := scope;
+    scop.locals := NIL; scop.nextAdr := 0;
+    scop.next := topScope; topScope := scop;
+    INC(curLevel)
+  END OpenScope;
+
+  (* Close the current scope *)
+  PROCEDURE CloseScope;
+  BEGIN topScope := topScope.next; DEC(curLevel)
+  END CloseScope;
+
+  (* A new object in the current scope *)
+  PROCEDURE NewObj(name: TasteS.String; kind, type: INTEGER): Obj;
+    VAR p, last, obj: Obj;
+  BEGIN
+    NEW(obj); obj.name := name; obj.kind := kind; obj.type := type;
+    obj.level := curLevel;
+    p := topScope.locals; last := NIL;
+    WHILE p # NIL DO
+      IF p.name^ = name^ THEN SemErr("name declared twice") END;
+      last := p; p := p.next
+    END;
+    IF last = NIL THEN topScope.locals := obj ELSE last.next := obj END;
+    IF kind = var THEN obj.adr := topScope.nextAdr; INC(topScope.nextAdr) END;
+    RETURN obj
+  END NewObj;
+
+  (* The object of name, looked for in all open scopes *)
+  PROCEDURE Find(name: TasteS.String): Obj;
+    VAR obj, scope: Obj; msg: TasteS.String; i, j: INTEGER;
+  BEGIN
+    scope := topScope;
+    WHILE scope # NIL DO
+      obj := scope.locals;
+      WHILE obj # NIL DO
+        IF obj.name^ = name^ THEN RETURN obj END;
+        obj := obj.next
+      END;
+      scope := scope.next
+    END;
+    (* the message: name, then " is undeclared" *)
+    NEW(msg, LEN(name^) + LEN(undeclared));
+    i := 0; WHILE name[i] # 0X DO msg[i] := name[i]; INC(i) END;
+    j := 0; WHILE undeclared[j] # 0X DO msg[i] := undeclared[j]; INC(i); INC(j) END;
+    msg[i] := 0X;
+    SemErr(msg^);
+    RETURN undefObj
+  END Find;
+
+FIELDS
+  gen*: CodeGen.Generator;  (* the code generator, given by the caller *)
+
+CHARACTERS
+  letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".
+  digit = "0123456789".
+  cr  = '\r'.
+  lf  = '\n'.
+  tab = '\t'.
+
+TOKENS
+  ident  = letter {letter | digit}.
+  number = digit {digit}.
+
+COMMENTS FROM "/*" TO "*/" NESTED
+COMMENTS FROM "//" TO lf
+
+IGNORE cr + lf + tab
+
+PRODUCTIONS
+(*------------------------------------------------------------------------*)
+AddOp<VAR op: INTEGER>
+=                        (. op := CodeGen.add .)
+  ( "+"
+  | "-"                  (. op := CodeGen.sub .)
+  ).
+(*------------------------------------------------------------------------*)
+Expr<VAR type: INTEGER>  (. VAR type1, op: INTEGER; .)
+= SimExpr<type>
+  [ RelOp<op>
+    SimExpr<type1>       (. IF type # type1 THEN SemErr("incompatible types") END;
+                            p.gen.Emit(op); type := boolean .)
+  ].
+(*------------------------------------------------------------------------*)
+Factor<VAR type: INTEGER> (. VAR n, d: LONGINT; i: INTEGER; obj: Obj; name: TasteS.String; .)
+=                        (. type := undef .)
+  ( Ident<name>          (. obj := Find(name); type := obj.type;
+                            IF obj.kind = var THEN
+                              IF obj.level = 0 THEN p.gen.Emit2(CodeGen.loadg, obj.adr)
+                              ELSE p.gen.Emit2(CodeGen.load, obj.adr)
+                              END
+                            ELSE SemErr("variable expected")
+                            END .)
+  | number               (. (* any LONGINT: CONST's operand has 4 bytes *)
+                            n := 0; i := 0;
+                            WHILE (t.val[i] # 0X) & (n >= 0) DO
+                              d := ORD(t.val[i]) - ORD("0");
+                              IF n <= (MAX(LONGINT) - d) DIV 10 THEN n := 10 * n + d ELSE n := -1 END;
+                              INC(i)
+                            END;
+                            IF n < 0 THEN SemErr("number too large"); n := 0 END;
+                            p.gen.Emit4(CodeGen.const, n); type := integer .)
+  | "-"
+    Factor<type>         (. IF type # integer THEN
+                              SemErr("integer type expected"); type := integer
+                            END;
+                            p.gen.Emit(CodeGen.neg) .)
+  | "true"               (. p.gen.Emit4(CodeGen.const, 1); type := boolean .)
+  | "false"              (. p.gen.Emit4(CodeGen.const, 0); type := boolean .)
+  ).
+(*------------------------------------------------------------------------*)
+Ident<VAR name: TasteS.String>
+= ident                  (. name := t.val .).
+(*------------------------------------------------------------------------*)
+MulOp<VAR op: INTEGER>
+=                        (. op := CodeGen.mul .)
+  ( "*"
+  | "/"                  (. op := CodeGen.div .)
+  ).
+(*------------------------------------------------------------------------*)
+ProcDecl                 (. VAR name: TasteS.String; obj: Obj; adr: INTEGER; .)
+= "void"
+  Ident<name>            (. obj := NewObj(name, proc, undef); obj.adr := p.gen.pc;
+                            IF name^ = "Main" THEN p.gen.progStart := p.gen.pc END;
+                            OpenScope .)
+  "(" ")"
+  "{"                    (. p.gen.Emit2(CodeGen.enter, 0); adr := p.gen.pc - 2 .)
+  { VarDecl | Stat }
+  "}"                    (. p.gen.Emit(CodeGen.leave); p.gen.Emit(CodeGen.ret);
+                            p.gen.Patch(adr, topScope.nextAdr);
+                            CloseScope .).
+(*------------------------------------------------------------------------*)
+RelOp<VAR op: INTEGER>
+=                        (. op := CodeGen.equ .)
+  ( "=="
+  | "<"                  (. op := CodeGen.lss .)
+  | ">"                  (. op := CodeGen.gtr .)
+  ).
+(*------------------------------------------------------------------------*)
+SimExpr<VAR type: INTEGER> (. VAR type1, op: INTEGER; .)
+= Term<type>
+  { AddOp<op>
+    Term<type1>          (. IF (type # integer) OR (type1 # integer) THEN
+                              SemErr("integer type expected")
+                            END;
+                            p.gen.Emit(op) .)
+  }.
+(*------------------------------------------------------------------------*)
+Stat                     (. VAR type: INTEGER; name: TasteS.String; obj: Obj;
+                               adr, adr2, loopstart: INTEGER; .)
+= Ident<name>            (. obj := Find(name) .)
+  ( "="                  (. IF obj.kind # var THEN SemErr("cannot assign to procedure") END .)
+    Expr<type> ";"       (. IF type # obj.type THEN SemErr("incompatible types") END;
+                            IF obj.level = 0 THEN p.gen.Emit2(CodeGen.stog, obj.adr)
+                            ELSE p.gen.Emit2(CodeGen.sto, obj.adr)
+                            END .)
+  | "(" ")" ";"          (. IF obj.kind # proc THEN SemErr("object is not a procedure") END;
+                            p.gen.Emit2(CodeGen.call, obj.adr) .)
+  )
+
+| "if"
+  "(" Expr<type> ")"     (. IF type # boolean THEN SemErr("boolean type expected") END;
+                            p.gen.Emit2(CodeGen.fjmp, 0); adr := p.gen.pc - 2 .)
+  Stat
+  [ "else"               (. p.gen.Emit2(CodeGen.jmp, 0); adr2 := p.gen.pc - 2;
+                            p.gen.Patch(adr, p.gen.pc);
+                            adr := adr2 .)
+    Stat
+  ]                      (. p.gen.Patch(adr, p.gen.pc) .)
+
+| "while"                (. loopstart := p.gen.pc .)
+  "(" Expr<type> ")"     (. IF type # boolean THEN SemErr("boolean type expected") END;
+                            p.gen.Emit2(CodeGen.fjmp, 0); adr := p.gen.pc - 2 .)
+  Stat                   (. p.gen.Emit2(CodeGen.jmp, loopstart); p.gen.Patch(adr, p.gen.pc) .)
+
+| "read"
+  Ident<name> ";"        (. obj := Find(name);
+                            IF obj.type # integer THEN SemErr("integer type expected") END;
+                            p.gen.Emit(CodeGen.read);
+                            IF obj.level = 0 THEN p.gen.Emit2(CodeGen.stog, obj.adr)
+                            ELSE p.gen.Emit2(CodeGen.sto, obj.adr)
+                            END .)
+
+| "write"
+  Expr<type> ";"         (. IF type # integer THEN SemErr("integer type expected") END;
+                            p.gen.Emit(CodeGen.write) .)
+
+| "{" { Stat | VarDecl } "}" .
+(*------------------------------------------------------------------------*)
+Taste                    (. VAR name: TasteS.String; .)
+= "program"              (. InitSymTab .)
+  Ident<name>            (. OpenScope .)
+  "{"
+  { VarDecl | ProcDecl }
+  "}"                    (. CloseScope;
+                            IF p.gen.progStart = -1 THEN SemErr("main function never defined") END;
+                            IF p.gen.full THEN SemErr("program too long") END .).
+(*------------------------------------------------------------------------*)
+Term<VAR type: INTEGER>  (. VAR type1, op: INTEGER; .)
+= Factor<type>
+  { MulOp<op>
+    Factor<type1>        (. IF (type # integer) OR (type1 # integer) THEN
+                              SemErr("integer type expected")
+                            END;
+                            p.gen.Emit(op) .)
+  }.
+(*------------------------------------------------------------------------*)
+Type<VAR type: INTEGER>
+=                        (. type := undef .)
+ ( "int"                 (. type := integer .)
+ | "bool"                (. type := boolean .)
+ ).
+(*------------------------------------------------------------------------*)
+VarDecl                  (. VAR name: TasteS.String; type: INTEGER; obj: Obj; .)
+= Type<type>
+  Ident<name>            (. obj := NewObj(name, var, type) .)
+  { "," Ident<name>      (. obj := NewObj(name, var, type) .)
+  } ";".
+
+END Taste.

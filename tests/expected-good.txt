@@ -1,7 +1,7 @@
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 src/Coco.ATG checking
-src/Coco.ATG:526:1: (pos 23783) warning: Expression deletable
-src/Coco.ATG:534:1: (pos 24176) warning: Term deletable
+src/Coco.ATG:526:1: (pos 23785) warning: Expression deletable
+src/Coco.ATG:534:1: (pos 24178) warning: Term deletable
  +parser +scanner generated
 0 errors detected
 status 0
@@ -20,6 +20,12 @@ status 0
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 examples/include/Incl.ATG checking
 examples/include/Incl.ATG:37:3: (pos 1303) warning: Incl deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/taste/Taste.ATG checking
+examples/taste/Taste.ATG:219:3: (pos 8910) warning: LL1 warning in Stat: "else" is start & successor of deletable structure
  +parser +scanner generated
 0 errors detected
 status 0

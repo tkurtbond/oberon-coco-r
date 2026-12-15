@@ -17,10 +17,10 @@ Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/latin1.ATG checking +parser +scanner generated
 0 errors detected
 status 0
-coco: -input takes bytes, utf8 or detect: wide
-usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+pococo: -input takes bytes, utf8 or detect: wide
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 status 2
-coco: -encoding takes latin1 or utf8: utf16
-usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+pococo: -encoding takes latin1 or utf8: utf16
+usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 status 2
 VAR café: INTEGER; (* été *) xé

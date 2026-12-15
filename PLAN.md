@@ -1220,13 +1220,57 @@ utf8`; `tests/input.ATG` has the errors of `$input`, and
 
 ### Development D9: Examples, tests and documentation
 
-Open.
+Open: D9.1 and D9.6 are done.
+
+Decided (2026-12-14):
+- The program is `pococo`, not `coco`: the Oberon it generates is for
+  poc, and C#'s, Java's and C++'s programs are all called Coco. The
+  build output (`build/pococo`), the usage line, the `pococo:` before a
+  command-line error, the installed directories and the man page take
+  the name; the modules (`Coco`, `CocoMain`, `CocoS`, `CocoP`), the
+  grammar `Coco.ATG` and the repository keep Coco, the name of Coco/R
+  (D9.6).
+- `make install` installs the program, its man page and the frames;
+  the program looks for a frame in the installed frames directory last
+  (D9.6).
+- A man page, `man/pococo.1`, in mdoc; `make test` lints it with
+  mandoc and checks its SYNOPSIS against the usage line (D9.6).
+- Taste reads its program's input from a file given after the source,
+  or from standard input without one (D9.1).
+- Taste's symbol table is in the grammar's declarations, so it reports
+  with `SemErr` (D9.1).
 
 #### Phase D9.1: Taste
 
-Open. Port the C# Taste example (a small language and its compiler to a
+Done (2026-12-14). Port the C# Taste example (a small language and its compiler to a
 stack machine) to Oberon as `examples/taste`, and make it part of
-`make test`.
+`make test`. `taste prog.TAS [input]` compiles `prog.TAS`, lists the
+code, and runs it, its `read` statements reading `input`, or standard
+input without one (C# reads a file `Taste.IN`). The symbol table is
+in the grammar's declarations, those after IMPORT, which the parser
+nests in `Parse`, where `SemErr` can be called (GLOBAL's are at module
+level, where it cannot; in
+C#, `SymbolTable` reports through the parser, which an Oberon module
+could do only by importing the parser that imports it); the code
+generator is a module of its own, `CodeGen`, given to the parser in a
+FIELDS field, so the main module can list and run the code after
+the parse.
+
+Done: `examples/taste` has `Taste.ATG`, `CodeGen.Mod` and
+`TasteMain.Mod`, and C#'s `Test.TAS` and `Taste.IN`; `make test` runs
+it from a file and from standard input (`expected.txt`). Values are
+LONGINTs, as C#'s are ints. Where it differs: CONST's operand has 4
+bytes, not C#'s 2, so a number in the program can be any LONGINT
+(above, "number too large"; C# keeps its low 16 bits, so `40000` is
+-25536); the code after a CONST is 2 bytes further on, so the
+listing's addresses are not C#'s, but the opcodes and the program's
+output are, checked against C#'s Taste when this was done. The
+interpreter stops with a message, status 1, on a
+division by zero, a read with no number left (C#'s loops for ever),
+and a full stack. `expected-errors.txt` checks the compiler's
+messages (`bad.TAS`), these runtime errors and files that cannot be
+read. `Taste.ATG` is one of `make test`'s good grammars; it has
+C#'s LL1 warning for the dangling else.
 
 #### Phase D9.2: Error tests
 
@@ -1262,6 +1306,29 @@ own, without C#'s manual beside it:
 - `Coco.Compile`, the library interface;
 - the differences from Coco/R for C# and from V2.2, each with its
   reason (the "Decided" entries of D4 to D8).
+
+#### Phase D9.6: pococo: name, installing, man page
+
+Done (2026-12-14). The program is renamed `pococo` (see D9's decisions); its
+banner still says Coco/R. `make install` (`PREFIX ?= ~/.local`,
+`DESTDIR` honoured) installs `bin/pococo`, `share/man/man1/pococo.1`
+and the frames in `share/pococo/frames`. A frame not found in the
+`-frames` directory or the grammar's is looked for in the installed
+frames directory: `$POCOCO_FRAMES` if it is set, else
+`$(PREFIX)/share/pococo/frames`, which make writes into the module
+`PococoConfig` when it builds. `man/pococo.1`, in mdoc, documents the
+command line, the options and pragmas, the trace letters, the frames
+and the files Coco reads and writes, the messages and the exit
+status. `make test` runs `mandoc -T lint` on it, checks that its
+SYNOPSIS is the usage line, and finds a frame through
+`POCOCO_FRAMES`.
+
+Done: `make test` installs below `build/inst` with `DESTDIR`, runs the
+installed pococo with `POCOCO_FRAMES` naming the installed frames, and
+checks the message naming the directories searched when a frame is
+in none (`expected-frames-installed.txt`). It runs without the
+installed frames (`POCOCO_FRAMES` set but empty), so an installed
+pococo cannot hide a missing frame.
 
 #### Phase D9.5: User Manual
 

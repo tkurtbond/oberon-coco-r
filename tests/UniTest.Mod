@@ -1,4 +1,4 @@
-(* UniTest: runs the scanner that build/coco generates from
+(* UniTest: runs the scanner that build/pococo generates from
    uni.ATG on uni.txt, and prints each token's line, column, byte
    position, kind and text (PLAN.md D8).
 

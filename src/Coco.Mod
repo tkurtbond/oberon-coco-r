@@ -67,8 +67,9 @@ BEGIN
 END NewErrors;
 
 (* Compile the grammar in the file srcName: write the parser and the
-   scanner made from the frames, looked for in frameDir ("" for none)
-   and then the grammar's directory (PLAN.md D7.4b), into outDir (""
+   scanner made from the frames, looked for in frameDir ("" for none),
+   then the grammar's directory (PLAN.md D7.4b), and then lastFrameDir
+   ("" for none; the installed frames, PLAN.md D9.6), into outDir (""
    for the grammar's directory), and report its errors and warnings to e
    (NIL: NewErrors(srcName)), whose count it sets to 0 first. module,
    if not "", names the modules moduleScanner and moduleParser and
@@ -80,7 +81,7 @@ END NewErrors;
    read, latin1 or utf8; "" reads it as UTF-8 if it starts with a byte
    order mark and as Latin-1 otherwise (PLAN.md D8.4).
    TRUE if there were no errors, and the modules were written. *)
-PROCEDURE Compile* (srcName, frameDir, outDir, module, ddt, input, encoding: ARRAY OF CHAR;
+PROCEDURE Compile* (srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding: ARRAY OF CHAR;
 		e: CocoP.Errors): BOOLEAN;
 	VAR src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; w: Texts.Writer;
 		msg: ARRAY 2 * CRF.pathLength OF CHAR; i: LONGINT; in: INTEGER;
@@ -111,7 +112,7 @@ BEGIN
 	p.errors := e; s.errors := e;
 	p.tab := Tab.New(e);
 	COPY(srcName, p.tab.srcName); CRF.Dir(srcName, p.tab.srcDir);
-	COPY(frameDir, p.tab.frameDir);
+	COPY(frameDir, p.tab.frameDir); COPY(lastFrameDir, p.tab.lastFrameDir);
 	IF i > 0 THEN COPY(module, p.tab.moduleName); p.tab.moduleArg := TRUE END;
 	IF input # "" THEN p.tab.input := in; p.tab.inputArg := TRUE END;
 	IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;

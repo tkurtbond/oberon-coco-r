@@ -1,4 +1,4 @@
-(* CharsTest: runs the scanner that build/coco generates from
+(* CharsTest: runs the scanner that build/pococo generates from
    chars.ATG on chars.txt, and prints each token's kind, position and
    text (PLAN.md D5.1).
 

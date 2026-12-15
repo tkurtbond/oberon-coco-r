@@ -1,4 +1,4 @@
-(* DeclsTest: runs the scanner that build/coco generates from
+(* DeclsTest: runs the scanner that build/pococo generates from
    decls.ATG on decls.txt, and prints each token's kind, position and
    text (PLAN.md D5.2).
 

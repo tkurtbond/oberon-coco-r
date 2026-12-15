@@ -1,0 +1,278 @@
+.\" pococo.1: the manual page of pococo, Coco/R for poc (PLAN.md D9.6).
+.\"
+.\" Part of the Oberon port of Coco/R; GPL v2 or later, with the
+.\" Coco/R exceptions: see COPYING and README.md.
+.Dd December 14, 2026
+.Dt POCOCO 1
+.Os
+.Sh NAME
+.Nm pococo
+.Nd Coco/R compiler generator for poc Oberon-2
+.Sh SYNOPSIS
+.Nm
+.Op Fl x
+.Op Fl s
+.Op Fl trace Ar letters
+.Op Fl frames Ar dir
+.Op Fl o Ar dir
+.Op Fl module Ar prefix
+.Op Fl input Cm bytes Ns | Ns Cm utf8 Ns | Ns Cm detect
+.Op Fl encoding Cm latin1 Ns | Ns Cm utf8
+.Ar grammar.ATG
+.Sh DESCRIPTION
+.Nm
+is Coco/R, the compiler generator by Hanspeter M\(:ossenb\(:ock, for
+Oberon-2 compiled with
+.Xr poc 1 ,
+the Peaseblossom Oberon-2 compiler.
+It reads an attributed grammar and writes a recursive descent parser
+and a scanner for it, as Oberon modules.
+For a grammar named
+.Ar X
+.Pq Li COMPILER X
+they are
+.Pa XS.Mod ,
+the scanner, and
+.Pa XP.Mod ,
+the parser, or
+.Pa prefixScanner.Mod
+and
+.Pa prefixParser.Mod
+with
+.Fl module .
+.Pp
+The grammar notation is that of Coco/R for C#; the notation of Coco/R
+V2.2, the ETH Oberon version, is still read.
+The generated modules are copied from the frame files
+.Pa Scanner.FRM
+and
+.Pa Parser.FRM ,
+with the grammar's code put in at their markers.
+.Nm
+writes the modules only at the end, and only if the grammar had no
+errors.
+A module that is already there is first renamed with
+.Pa .old
+after its name.
+.Pp
+The options are:
+.Bl -tag -width Ds
+.It Fl x
+The same as
+.Fl trace Cm X :
+a cross reference of the symbols.
+.It Fl s
+The same as
+.Fl trace Cm F :
+the start symbols and followers of each nonterminal.
+The two can be written together:
+.Fl xs .
+.It Fl trace Ar letters
+Switches on the traces the letters name; see
+.Sx TRACES .
+A letter it does not know is a command-line error.
+.It Fl frames Ar dir
+Looks for the frame files in
+.Ar dir
+first; see
+.Sx FILES .
+.It Fl o Ar dir
+Writes the generated modules, and the trace file, to
+.Ar dir .
+The default is the grammar's directory.
+.It Fl module Ar prefix
+Names the generated modules
+.Ar prefix Ns Li Scanner
+and
+.Ar prefix Ns Li Parser ,
+as the pragma
+.Li $module= Ns Ar prefix
+does, which it overrides, with a warning.
+The prefix must be an identifier.
+.It Fl input Cm bytes Ns | Ns Cm utf8 Ns | Ns Cm detect
+Says what the generated scanner reads, as the pragma
+.Li $input
+does, which it overrides, with a warning; see
+.Sx PRAGMAS .
+.It Fl encoding Cm latin1 Ns | Ns Cm utf8
+Reads the grammar as Latin-1 or as UTF-8.
+Without it,
+.Nm
+reads a grammar as UTF-8 if it starts with a byte order mark, and as
+Latin-1 if not.
+.It Fl h
+Writes the usage to standard output.
+.El
+.Sh PRAGMAS
+A grammar sets options with pragmas
+.Li $ Ns Ar name Ns Li = Ns Ar value ,
+after
+.Li COMPILER Ar X :
+.Bl -tag -width Ds
+.It Li $checkEOF=false
+Leaves out the parser's check that the input ends after the start
+symbol.
+By default it reports
+.Dq EOF expected
+for text after it.
+.It Li $module= Ns Ar prefix
+Names the generated modules
+.Ar prefix Ns Li Scanner
+and
+.Ar prefix Ns Li Parser ;
+an empty prefix names them after the grammar.
+.It Li $input=bytes
+The scanner reads bytes, each a Latin-1 character.
+This is the default.
+.It Li $input=utf8
+The scanner reads UTF-8, each character a code point up to U+10FFFF,
+and skips a byte order mark at the start.
+A byte sequence that is not UTF-8 reads as U+FFFD.
+.It Li $input=detect
+The scanner reads UTF-8 if its input starts with a byte order mark,
+and bytes if not.
+.El
+.Pp
+.Li $input
+must come before CHARACTERS, TOKENS, PRAGMAS, COMMENTS and IGNORE.
+A scanner that reads UTF-8 imports the modules
+.Li Utf8
+and, with IGNORECASE,
+.Li Unicode
+of pounicode, the Unicode library for poc, so a program that uses it
+is compiled with
+.Ql poc -library-path ~/.local/lib/poc .
+An unknown option, or a value
+.Li $checkEOF
+does not take, gives a warning.
+.Pp
+The pragma
+.Li $ Ns Ar letters ,
+digits or C#'s letters, switches on traces, as
+.Fl trace
+does.
+.Sh TRACES
+The traces go to the trace file; see
+.Sx FILES .
+The letters, with V2.2's digits:
+.Bl -tag -width "0, A" -offset indent -compact
+.It Cm 0 , A
+the states of the scanner's automaton
+.It Cm 1 , F
+the first and follow sets of each nonterminal
+.It Cm 2 , G
+the syntax graph
+.It Cm 3 , I
+the computation of the first sets
+.It Cm 4 , J
+the ANY and SYNC sets
+.It Cm 6 , S
+the symbol table
+.It Cm 7 , X
+the cross reference
+.It Cm 8 , P
+statistics
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev POCOCO_FRAMES
+The installed frames directory, where a frame is looked for last.
+If it is set but empty, there is none.
+If it is not set, it is the directory
+.Ql make install
+put the frames in.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa Scanner.FRM , Pa Parser.FRM
+The frames.
+Each is looked for in the
+.Fl frames
+directory, then in the grammar's directory, and then in the installed
+frames directory.
+A frame starts after a line
+.Ql -->begin ;
+a frame without it, or without a marker
+.Nm
+puts code at, is an error.
+.It Pa Copyright.frame
+If there is one, looked for as the frames are, it is copied to the
+top of both modules: a comment naming their license, say.
+.It Pa ~/.local/share/pococo/frames
+The installed frames directory, by default.
+.It Ar X Ns Pa S.Mod , Ar X Ns Pa P.Mod
+The generated scanner and parser.
+.It Ar X Ns Pa S.Mod.old , Ar X Ns Pa P.Mod.old
+The modules of the run before.
+.It Ar X Ns Pa Trace.txt
+The traces, in the output directory, named after the grammar or the
+.Fl module
+prefix.
+A run with no traces writes none.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds -compact
+.It 0
+The modules were written.
+.It 1
+The grammar has errors, or a frame was not found or is incomplete.
+.It 2
+The command line is wrong.
+.It 99
+An output file could not be created.
+.El
+.Sh EXAMPLES
+Make the scanner and parser of
+.Pa Calc.ATG ,
+with the installed frames, and build its main module:
+.Bd -literal -offset indent
+pococo Calc.ATG
+poc -o calc CalcMain.Mod
+.Ed
+.Pp
+Make them with the repository's frames, into
+.Pa out ,
+named
+.Li ExprScanner
+and
+.Li ExprParser ,
+with the cross reference:
+.Bd -literal -offset indent
+pococo -frames frames -o out -module Expr -x Calc.ATG
+.Ed
+.Sh DIAGNOSTICS
+Errors are reported as
+.Bd -literal -offset indent
+file:line:col: (pos N) message
+.Ed
+.Pp
+and warnings as
+.Bd -literal -offset indent
+file:line:col: (pos N) warning: message
+.Ed
+.Pp
+where
+.Ar N
+is the byte offset in the grammar, from 0.
+They go to standard error, with the last line,
+.Dq Ar N No errors detected ;
+the banner and the progress line go to standard output.
+A wrong command line gives a message beginning
+.Dq pococo:
+and the usage on standard error.
+.Sh SEE ALSO
+.Xr poc 1
+.Pp
+.Pa README.md
+in the sources, which describes the notation, the generated
+modules and how they differ from those of Coco/R for C#.
+.Pp
+.Lk https://ssw.jku.at/Research/Projects/Coco/ "The Compiler Generator Coco/R" ,
+with its user manual.
+.Sh HISTORY
+Coco/R was written by Hanspeter M\(:ossenb\(:ock at ETH Z\(:urich, and
+later at the University of Linz, where Markus L\(:oberbauer and
+Albrecht W\(:o\(ss extended it, with improvements by Pat Terry.
+.Nm
+began as a port of Coco/R V2.2, the ETH Oberon version, to poc, and
+has since been given the design of Coco/R for C#.

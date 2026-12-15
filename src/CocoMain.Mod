@@ -5,8 +5,8 @@
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-     coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
-          [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
+     pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
+            [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 
    -trace letters switches on C#'s traces (Tab.SetDDT), which go to
    GrammarTrace.txt (or prefixTrace.txt) in the output directory
@@ -14,7 +14,9 @@
    -trace X, the cross reference, and -s -trace F, the first and follow
    sets, as V2.2's (src/Coco.Mod at the v2.2-poc tag). Each frame
    is looked for in the -frames directory, if given, then in the
-   grammar's (PLAN.md D7.4b), and the modules are written to the
+   grammar's (PLAN.md D7.4b), and then in the installed frames
+   directory, $POCOCO_FRAMES if it is set ("" for none) or else
+   PococoConfig.framesDir, which make writes (PLAN.md D9.6); the modules are written to the
    grammar's directory unless -o says otherwise; -module prefix names
    them prefixScanner and prefixParser, as the grammar's $module=prefix
    does, which it overrides (PLAN.md D7.5). -input says what the
@@ -27,22 +29,22 @@
    usage after them; -h writes the usage to standard output. *)
 MODULE CocoMain;
 
-IMPORT Args, Oberon, Texts, Err, Tab, Coco, CRF;
+IMPORT Args, Oberon, Texts, Err, Tab, Coco, CRF, PococoConfig;
 
 VAR
 	w: Texts.Writer;
 
-CONST usage = "usage: coco [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG";
+CONST usage = "usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG";
 
 PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
 BEGIN
-	Err.String("coco: "); Err.String(s1); Err.String(s2); Err.Ln;
+	Err.String("pococo: "); Err.String(s1); Err.String(s2); Err.Ln;
 	Err.String(usage); Err.Ln; HALT(2)
 END Fail;
 
 PROCEDURE Run;
 	VAR i, j, in: INTEGER; arg, srcName, frameDir, outDir, module: ARRAY CRF.pathLength OF CHAR;
-		ddt, input, encoding: ARRAY CRF.pathLength OF CHAR; letter: ARRAY 2 OF CHAR;
+		ddt, input, encoding, lastFrameDir: ARRAY CRF.pathLength OF CHAR; letter: ARRAY 2 OF CHAR;
 		e: Coco.Errors; ok: BOOLEAN;
 BEGIN
 	srcName := ""; frameDir := ""; outDir := ""; module := ""; ddt := ""; letter := " ";
@@ -96,8 +98,9 @@ BEGIN
 	IF srcName = "" THEN Fail("no grammar given", "") END;
 	Texts.WriteString(w, "Coco/R - Compiler-Compiler (Oberon, after the C# version)"); Texts.WriteLn(w);
 	Texts.Append(Oberon.Log, w.buf);
+	IF ~Args.getEnv("POCOCO_FRAMES", lastFrameDir) THEN COPY(PococoConfig.framesDir, lastFrameDir) END;
 	e := Coco.NewErrors(srcName);
-	ok := Coco.Compile(srcName, frameDir, outDir, module, ddt, input, encoding, e);
+	ok := Coco.Compile(srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding, e);
 	Coco.EndLogLine;
 	Err.Int(e.count, 0);
 	IF e.count = 1 THEN Err.String(" error detected") ELSE Err.String(" errors detected") END;

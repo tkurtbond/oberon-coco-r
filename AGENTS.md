@@ -12,8 +12,9 @@ B (bug fixes). Cite the ID in commit messages.
 ## Build / test
 
 ```sh
-make           # build/coco
+make           # build/pococo
 make test      # bootstrap check, tests/, examples/; ends "all tests passed"
+make install   # bin/pococo, the man page, the frames, under PREFIX (~/.local)
 make clean
 ```
 
@@ -21,7 +22,7 @@ make clean
   the `GNUmakefile` symlinks the sources into `build/` and runs poc
   there. A new module goes in `MODULES`.
 - `make test` is the specification. It checks:
-  - the bootstrap: `coco` run on `src/Coco.ATG` must regenerate
+  - the bootstrap: `pococo` run on `src/Coco.ATG` must regenerate
     `src/CocoS.Mod` and `src/CocoP.Mod` byte for byte, also from CR LF
     and CR copies of the grammar;
   - its messages and traces against `tests/expected-*.txt`: the
@@ -39,7 +40,12 @@ make clean
   - the frames: looked for in `-frames`, then beside the grammar,
     `tests/frames/Copyright.frame` copied first, the old modules kept
     as `.old`, and the errors of a frame without `-->begin` or a
-    marker (`expected-frames.txt`);
+    marker (`expected-frames.txt`); and, after `make install` below
+    `build/inst`, the installed frames found through `POCOCO_FRAMES`,
+    and the message naming every directory searched
+    (`expected-frames-installed.txt`);
+  - the man page: `mandoc -T lint -W warning` finds nothing, and its
+    SYNOPSIS is pococo's usage line;
   - the trace files (`expected-trace-run.txt`), named after the grammar
     or the `-module` prefix, and `tests/trace.ATG`'s traces, which may
     differ from C#'s (`expected-trace-cs.txt`, made by C#'s Coco) only
@@ -66,7 +72,10 @@ make clean
   - `tests/TwiceTest.Mod`, which compiles several grammars, some with
     errors, in one process (`expected-twice.txt`), and must write the
     same modules as separate runs and none for a run with errors;
-  - the examples, generated, compiled and run, and `target/calc`.
+  - the examples, generated, compiled and run, and `target/calc`;
+    Taste's listing and output (`examples/taste/expected.txt`; C#'s,
+    but for the addresses after a 4-byte CONST), from a file and from
+    standard input, and its errors (`expected-errors.txt`).
 
 ## Layout and what may change
 
@@ -97,22 +106,26 @@ make clean
   and runs them. "grammar:" comments mark the parts made per grammar.
 - `tests/`: grammars Coco is run on, the output expected, and the test
   programs above.
-- `examples/`: calc, context (a CONTEXT token) and include (a parser
-  run from an action), with their input and output.
+- `examples/`: calc, context (a CONTEXT token), include (a parser
+  run from an action) and taste (C#'s Taste, PLAN.md D9.1), with their
+  input and output.
+- `man/pococo.1`: the man page, in mdoc. Keep its SYNOPSIS and options
+  in step with `CocoMain`'s usage line; `make test` checks the
+  SYNOPSIS, and the sections must stay in mdoc's order.
 
 ## Things to know
 
 - **CocoS.Mod and CocoP.Mod are generated** from `Coco.ATG` with
   `frames/Scanner.FRM`, `frames/Parser.FRM` and `src/Copyright.frame`.
   Change the grammar or the frames, then regenerate them
-  (`build/coco -frames frames -o src src/Coco.ATG`; it leaves
+  (`build/pococo -frames frames -o src src/Coco.ATG`; it leaves
   `src/*.Mod.old`, which git ignores),
   rebuild, run `make test`, and commit them together. A change made
   only by hand in CocoS.Mod or CocoP.Mod fails `make test`.
-- **A feature Coco.ATG is to use must be in coco first**: add it to
+- **A feature Coco.ATG is to use must be in pococo first**: add it to
   Tab, DFA, ParserGen or the frames, build, regenerate; only then use
-  it in Coco.ATG, build, and regenerate again. Keep a working coco
-  (`build/coco`, or one built from the last commit) at hand while doing
+  it in Coco.ATG, build, and regenerate again. Keep a working pococo
+  (`build/pococo`, or one built from the last commit) at hand while doing
   so.
 - **Line ends: the grammar is read as bytes, frames as Oberon texts.**
   Coco reads the grammar with `CocoS.OpenFile` into a `CocoS.Buffer`;
@@ -127,7 +140,7 @@ make clean
   and ParserGen report through the `CocoS.Errors` they are given.
   `ParserGen.src` is the grammar's `Buffer`, which the actions are
   copied from.
-- **Do not pipe coco into `head`.** SIGPIPE kills it, and poc's Texts
+- **Do not pipe pococo into `head`.** SIGPIPE kills it, and poc's Texts
   runtime leaves its `.tmp.N.PID` files behind in the current
   directory. Write the output to a file in `/usr/local/sw/tmp` instead.
 - **Generated parsers nest the grammar's declarations and productions
@@ -146,6 +159,12 @@ make clean
   examples and `tests/states.ATG`, `tests/parser.ATG`,
   `tests/chars.ATG` and `tests/decls.ATG` (IGNORECASE) cover grammars
   other than Coco's own.
+- **The installed frames** (PLAN.md D9.6): a frame not in `-frames`
+  or beside the grammar is looked for last in `Tab.lastFrameDir`:
+  `$POCOCO_FRAMES` if set (empty: none), else
+  `PococoConfig.framesDir`, a module make writes into `build/` with
+  `$(PREFIX)/share/pococo/frames`. `make test` sets `POCOCO_FRAMES`
+  empty, so an installed pococo's frames cannot hide a missing one.
 - `Oberon.Log` echoes to standard output; `Oberon.Par` and selections
   do not apply. `HALT(n)` exits with status n.
 - The size model is poc's default, `-O2` (INTEGER 16 bits), matching

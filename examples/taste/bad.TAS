@@ -1,0 +1,18 @@
+// Errors the Taste compiler reports: each line says which.
+program Bad {
+	int i, i;                 // name declared twice
+	bool b;
+
+	void P() {
+		int a;
+		a = true;               // incompatible types
+		b = 1 + true;           // integer type expected
+		if (a) write a;         // boolean type expected
+		x = 1;                  // x is undeclared
+		P = 1;                  // cannot assign to procedure
+		i();                    // object is not a procedure
+		a = 2147483648;         // number too large
+		write b                 // a syntax error: ";" expected
+	}
+}
+// main function never defined

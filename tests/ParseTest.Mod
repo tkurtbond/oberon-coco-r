@@ -1,4 +1,4 @@
-(* ParseTest: runs the parser that build/coco generates from
+(* ParseTest: runs the parser that build/pococo generates from
    parser.ATG on the file named, printing what its actions print and
    its errors, both to standard output (PLAN.md D4.5).
 

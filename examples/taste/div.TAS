@@ -1,0 +1,13 @@
+// Division truncates, as in C#; a number may be any LONGINT (C# keeps
+// its low 16 bits); then a runtime error, a division by zero.
+program Div {
+	void Main() {
+		int a;
+		write 7 / 2;
+		write -7 / 2;
+		write 2147483647;       // the largest number
+		write 400 * 100;
+		read a;
+		write 1 / a;
+	}
+}
