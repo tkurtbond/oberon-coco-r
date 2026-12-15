@@ -105,6 +105,10 @@ make clean
   `Get` (so pragma actions can use the declarations). poc accepts
   CONST/VAR after procedures in a declaration sequence, but needs a
   procedure declared before it is called.
+- **Token constants** (PLAN.md D7.3): both generated modules declare
+  `nameSym*` for each named token and pragma, and `maxT*`. A frame's
+  own names must not end in `Sym`, or a token could clash with them
+  (the scanner's no-token kind is `noKind`).
 - **Texts.WriteLn writes a CR**; the code generators' `$` in `PutS`
   strings is a line end too. Both become LF on output.
 - Generated code must compile with poc: test a change to the code

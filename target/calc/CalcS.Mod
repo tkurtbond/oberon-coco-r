@@ -10,10 +10,10 @@ CONST
 	EOF* = -1;      (* what Buffer.Read returns at the end of the input *)
 	EOL = 0AH;      (* every line end, CR, LF or CR LF, reaches the scanner as this *)
 	CR = 0DH;
-	eofSym = 0;
-	(* grammar: *)
-	maxT = 8;
-	noSym = 8;
+	(* grammar: token kinds, as in CalcP (PLAN.md D7.3), and maxT *)
+	EOFSym* = 0; numberSym* = 1;
+	maxT* = 8;
+	noKind = 8;
 
 TYPE
 	String* = POINTER TO ARRAY OF CHAR;
@@ -253,7 +253,7 @@ BEGIN
 		ELSE EXIT
 		END
 	END;
-	recKind := noSym; recEnd := s.pos;
+	recKind := noKind; recEnd := s.pos;
 	NEW(t); t.pos := s.pos; t.col := s.col; t.line := s.line; s.t := t;
 	IF s.ch = EOF THEN state := -1
 	ELSIF s.ch < LEN(start) THEN state := start[s.ch]
@@ -262,9 +262,9 @@ BEGIN
 	s.tlen := 0; s.AddCh;
 	LOOP
 		CASE state OF
-		| -1: t.kind := eofSym; EXIT
+		| -1: t.kind := EOFSym; EXIT
 		| 0:
-			IF recKind # noSym THEN s.tlen := recEnd - t.pos; s.SetScannerBehindT END;
+			IF recKind # noKind THEN s.tlen := recEnd - t.pos; s.SetScannerBehindT END;
 			t.kind := recKind; EXIT
 		(* grammar: the automaton's states *)
 		| 1:

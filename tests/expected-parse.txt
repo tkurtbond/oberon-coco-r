@@ -6,10 +6,10 @@ list of 4
 list of 0
 skip ident a
 skip number 7
-skip any (
-skip any print
-skip any )
-skip any +
+skip any ( literal
+skip any print literal
+skip any ) literal
+skip any + literal
 go home
 call
 nop

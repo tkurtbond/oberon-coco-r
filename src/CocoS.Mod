@@ -7,8 +7,15 @@ CONST
 	EOF* = -1;  (*ch at the end of the input, and what Buffer.Read returns there*)
 	EOL = 0AH;  (*every line end, CR, LF or CR LF, reaches the scanner as this (PLAN.md D3.2)*)
 	CR = 0DH;
-	eofSym = 0;
-	maxT = 47; noSym = 47;
+	EOFSym* = 0;
+	identSym* = 1;
+	stringSym* = 2;
+	charSym* = 3;
+	badStringSym* = 4;
+	numberSym* = 5;
+	ddtSym* = 48;
+	optionSym* = 49;
+	maxT* = 47; noKind = 47;
 
 TYPE
 	String* = POINTER TO ARRAY OF CHAR;
@@ -292,12 +299,12 @@ BEGIN
 	ELSIF s.ch < LEN(start) THEN state := start[s.ch]
 	ELSE state := 0
 	END;
-	s.tlen := 0; apx := 0; recKind := noSym; recLen := 0;
+	s.tlen := 0; apx := 0; recKind := noKind; recLen := 0;
 	LOOP
 		s.AddCh;
 		CASE state OF
-		| -1: t.kind := eofSym; EXIT
-		| 0: t.kind := noSym; EXIT
+		| -1: t.kind := EOFSym; EXIT
+		| 0: t.kind := noKind; EXIT
 		| 1: recLen := s.tlen; recKind := 1;
 			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
 			ELSE t.kind := 1; s.CheckLiteral; EXIT
@@ -322,14 +329,14 @@ BEGIN
 			ELSIF (s.ch = ORD("\")) THEN state := 11;
 			ELSIF (s.ch = 10) THEN state := 4;
 			ELSIF (s.ch = 34) THEN state := 2;
-			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
 		| 9:
 			IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=ORD("'")) OR (s.ch=ORD("\"))) THEN
 			ELSIF (s.ch = ORD("\")) THEN state := 12;
 			ELSIF (s.ch = 10) THEN state := 4;
 			ELSIF (s.ch = ORD("'")) THEN state := 3;
-			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
 		| 10: recLen := s.tlen; recKind := 48;
 			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
@@ -338,11 +345,11 @@ BEGIN
 			END
 		| 11:
 			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 8;
-			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
 		| 12:
 			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 9;
-			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
 		| 13: recLen := s.tlen; recKind := 48;
 			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;

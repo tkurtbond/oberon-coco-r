@@ -31,7 +31,9 @@
      indentation, less the column they start at.
    - Parse expects EOF after the start symbol unless $checkEOF=false
      (PLAN.md D7.1), as C#'s does.
-   - No token constants (D7.3).
+   - The token constants (PLAN.md D7.3) are C#'s, with Oberon names:
+     nameSym for _name, written by Tab.WriteTokenConsts; the scanner
+     declares them too, with the same numbers.
    The statistics ($8) are C#'s, and go to tab.trace. *)
 MODULE ParserGen;
 
@@ -498,9 +500,10 @@ BEGIN
 	pgen.CopyFramePart("-->scanner"); pgen.PutS(scanner);
 	IF pgen.importPos # NIL THEN pgen.PutS(", "); pgen.CopySourcePart(pgen.importPos, 0) END;
 	pgen.CopyFramePart("-->constants");
-	pgen.PutS("maxP        = "); pgen.PutI(pgen.tab.terminals.count + pgen.tab.pragmas.count - 1);
-	pgen.PutS(";$  maxT        = "); pgen.PutI(pgen.tab.terminals.count - 1);
-	pgen.PutS(";$  nrSets = ;$");
+	pgen.tab.WriteTokenConsts(pgen.gen);  (* PLAN.md D7.3 *)
+	pgen.PutS("	maxT* = "); pgen.PutI(pgen.tab.terminals.count - 1);
+	pgen.PutS(";$	maxP = "); pgen.PutI(pgen.tab.terminals.count + pgen.tab.pragmas.count - 1);
+	pgen.PutS(";$	nrSets = ;$");
 	Texts.Append(t, pgen.gen.buf); nSetsPos := t.len - 2;  (* before ";", where nrSets goes *)
 	pgen.CopyFramePart("-->scanner"); pgen.PutS(scanner);
 	pgen.CopyFramePart("-->globals"); pgen.CopySection(pgen.globalPos, 0, TRUE);

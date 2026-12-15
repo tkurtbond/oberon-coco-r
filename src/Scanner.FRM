@@ -7,7 +7,6 @@ CONST
 	EOF* = -1;  (*ch at the end of the input, and what Buffer.Read returns there*)
 	EOL = 0AH;  (*every line end, CR, LF or CR LF, reaches the scanner as this (PLAN.md D3.2)*)
 	CR = 0DH;
-	eofSym = 0;
 -->declarations
 
 TYPE
@@ -224,12 +223,12 @@ BEGIN
 	ELSIF s.ch < LEN(start) THEN state := start[s.ch]
 	ELSE state := 0
 	END;
-	s.tlen := 0; apx := 0; recKind := noSym; recLen := 0;
+	s.tlen := 0; apx := 0; recKind := noKind; recLen := 0;
 	LOOP
 		s.AddCh;
 		CASE state OF
-		| -1: t.kind := eofSym; EXIT
-		| 0: t.kind := noSym; EXIT
+		| -1: t.kind := EOFSym; EXIT
+		| 0: t.kind := noKind; EXIT
 -->scan2
 		END
 	END;

@@ -120,6 +120,13 @@ byte, `0X` included. Lines may end in LF, CR LF or CR. A lone CR
 reaches the grammar as LF, but a CR LF as CR then LF, so a grammar
 declares `eol = '\n'` and ignores `'\r'`.
 
+Both modules export a constant for each token kind with a name, the
+tokens and pragmas a grammar declares and `EOF`: the name with `Sym`
+after it, `identSym`, `EOFSym` (C# writes `_ident`). Tokens written as
+literals, `"while"`, have none. `maxT` is the highest token kind. The
+parser's actions and resolvers write `identSym`, a program that uses
+the scanner alone `XS.identSym`.
+
 The parser module `XP` has a parser object: `XP.NewParser(scanner)`
 makes one, with its `errors` (`XP.Errors`, which extends `XS.Errors`
 with `SynErr(line, col, pos, n)`, giving the message Coco made for

@@ -617,7 +617,7 @@ Where it differs from V2.2:
 Where it keeps V2.2's ways: an option whose first set is what is
 already checked has no test; actions keep their indentation less the
 column they start at (blanks only); the code is indented with spaces.
-No checkEOF (D7.1) and no token constants (D7.3) yet.
+No checkEOF (D7.1) and no token constants (D7.3) yet; both came later.
 
 #### Phase D4.6: Coco
 
@@ -894,8 +894,8 @@ reported at its `IF`. `tests/resolvers.ATG` gives the three warnings
 and `tests/open-resolver.ATG` the errors. `tests/parser.ATG`'s `Let`
 and `Pick` have resolvers in an iteration, an option and alternatives,
 which call `Follows`, a declared procedure that uses `ResetPeek` and
-`Peek`; ParseTest runs them. Until D7.3 brings token constants, a
-resolver compares `val` or token kinds by number.
+`Peek`; ParseTest runs them. Until D7.3 brought token constants, a
+resolver compared `val` or token kinds by number.
 
 #### Phase D6.2: Warnings
 
@@ -957,10 +957,31 @@ union of all SYNC sets.
 
 #### Phase D7.3: Token constants
 
-Open. A constant for each named terminal and pragma, and `maxT`, so that
+Done (2026-12-14). A constant for each named terminal and pragma, and `maxT`, so that
 actions and main modules can name token kinds. C# writes `_name`, which
 is not an Oberon identifier, so the Oberon names take a `Sym` suffix:
 `identSym` (D3.1).
+
+- `Tab.WriteTokenConsts` writes `nameSym* = n;` for each terminal and
+  pragma whose name starts with a letter, as C#'s `GenTokens` and
+  `GenPragmas` do: EOF's is `EOFSym`; literals and noSym (`???`) have
+  none. All are exported, and so is `maxT`; `maxP` and `nrSets` are
+  not.
+- Both modules declare them, with the same numbers: the parser at the
+  frame's `-->constants`, so that actions and resolvers write
+  `identSym`, and the scanner at `-->declarations`, so that a program
+  that only scans writes `XS.identSym` without importing the parser.
+  The parser writes numbers, not `XS.identSym`, so that it does not
+  depend on a generated scanner.
+- The scanner frame's own `eofSym` is now the generated `EOFSym`, and
+  its `noSym` is `noKind`, so that no frame name ends in `Sym` and no
+  token's constant can clash with one (a token named `no` would have).
+- Coco.ATG's pragmas are `ddt` and `option` (they were `ddtSym` and
+  `optionSym`, which would make `ddtSymSym`), and its actions test
+  `la.kind` against `EOFSym`, not 0.
+- `tests/parser.ATG`'s `Name` names token kinds by their constants,
+  for the pragma and for the tokens `skip` takes as ANY; ScanTest,
+  CharsTest and DeclsTest stop at `XS.EOFSym`. target/calc follows.
 
 #### Phase D7.4: Frames
 

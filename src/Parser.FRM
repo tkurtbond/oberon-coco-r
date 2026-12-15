@@ -4,7 +4,7 @@ MODULE -->modulename;
 IMPORT -->scanner;
 
 CONST
-	-->constants
+-->constants
 	minErrDist = 2;  (*tokens to read after an error before the next is reported*)
 	setSize = 32;  nSets = (maxT DIV setSize) + 1;
 

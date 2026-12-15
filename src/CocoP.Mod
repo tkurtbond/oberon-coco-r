@@ -4,9 +4,17 @@ MODULE CocoP;
 IMPORT CocoS, Tab, DFA, ParserGen, CharSet, Texts, Oberon;
 
 CONST
-	maxP        = 49;
-  maxT        = 47;
-  nrSets = 25;
+	EOFSym* = 0;
+	identSym* = 1;
+	stringSym* = 2;
+	charSym* = 3;
+	badStringSym* = 4;
+	numberSym* = 5;
+	ddtSym* = 48;
+	optionSym* = 49;
+	maxT* = 47;
+	maxP = 49;
+	nrSets = 25;
 
 	minErrDist = 2;  (*tokens to read after an error before the next is reported*)
 	setSize = 32;  nSets = (maxT DIV setSize) + 1;
@@ -284,11 +292,11 @@ BEGIN
 END OpenString;
 
 (* the action or attributes opened by open are not closed when the end
-   of the file (kind 0) comes: report it at open, as the scanner does
+   of the file (EOFSym) comes: report it at open, as the scanner does
    a comment, and not the closing symbol expected at the end *)
 PROCEDURE NotClosed(open: CocoS.Token; msg: ARRAY OF CHAR);
 BEGIN
-  IF la.kind = 0 THEN
+  IF la.kind = EOFSym THEN
     IF errDist >= minErrDist THEN p.errors.SemErr(open.line, open.col, open.pos, msg) END;
     errDist := 0
   END
@@ -535,7 +543,7 @@ END NodeAt;
       SemErr("grammar symbol must not have attributes")
     END ;
     Expect(14);
-    IF la.kind # 0 THEN SynErr(0) END;
+    IF la.kind # EOFSym THEN SynErr(0) END;
     p.tab.noSym := p.tab.NewSym(Tab.t, "???", 0);  (* noSym gets the highest number *)
     p.tab.SetupAnys;
     p.tab.RenumberPragmas;

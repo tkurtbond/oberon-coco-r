@@ -556,6 +556,29 @@ BEGIN
 	FOR i := 0 TO tab.pragmas.count - 1 DO tab.pragmas.elem[i].n := n; INC(n) END
 END RenumberPragmas;
 
+(* to w, a line "nameSym* = n;" for each terminal and pragma
+   whose name starts with a letter, as C#'s GenTokens and GenPragmas
+   write "_name" (PLAN.md D7.3), indented with a tab: EOF's is EOFSym; literals and noSym's
+   "???" have none *)
+PROCEDURE (tab: Tab) WriteTokenConsts* (VAR w: Texts.Writer);
+
+	PROCEDURE List (l: SymbolList);
+		VAR i: INTEGER; sym: Symbol; c: CHAR;
+	BEGIN
+		FOR i := 0 TO l.count - 1 DO
+			sym := l.elem[i]; c := sym.name[0];
+			IF (c >= "A") & (c <= "Z") OR (c >= "a") & (c <= "z") THEN
+				Texts.Write(w, 9X); Texts.WriteString(w, sym.name^);
+				Texts.WriteString(w, "Sym* = "); Texts.WriteInt(w, sym.n, 0);
+				Texts.Write(w, ";"); Texts.WriteLn(w)
+			END
+		END
+	END List;
+
+BEGIN
+	List(tab.terminals); List(tab.pragmas)
+END WriteTokenConsts;
+
 PROCEDURE (tab: Tab) PrintSym (sym: Symbol);
 BEGIN
 	Texts.WriteInt(tab.w, sym.n, 3); Texts.Write(tab.w, " ");

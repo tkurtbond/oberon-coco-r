@@ -5,7 +5,8 @@
    List has a WEAK separator, Expr attributes, Show attributes in <. .>
    with a ">" in them (PLAN.md D5.3), and the pragma an action. Let
    and Pick have resolvers (PLAN.md D6.1), in an iteration, an option
-   and alternatives, with ident at the start of each; Follows peeks. *)
+   and alternatives, with ident at the start of each; Follows peeks.
+   Name uses the token constants (PLAN.md D7.3). *)
 COMPILER Prog
 IMPORT Out;
 
@@ -17,6 +18,18 @@ BEGIN
   RETURN x.val^ = s
 END Follows;
 
+(* the kind k by its token constant *)
+PROCEDURE Name(k: INTEGER);
+BEGIN
+  IF k = EOFSym THEN Out.String("EOF")
+  ELSIF k = identSym THEN Out.String("ident")
+  ELSIF k = numberSym THEN Out.String("number")
+  ELSIF k = optionSym THEN Out.String("option")
+  ELSIF k < maxT THEN Out.String("literal")
+  ELSE Out.String("?")
+  END
+END Name;
+
 CHARACTERS
   letter = "abcdefghijklmnopqrstuvwxyz".
   digit = "0123456789".
@@ -26,7 +39,7 @@ TOKENS
   ident = letter {letter | digit}.
   number = digit {digit}.
 PRAGMAS
-  option = "$" letter.      (. Out.String("option "); Out.String(la.val^); Out.Ln .)
+  option = "$" letter.      (. Name(la.kind); Out.Char(" "); Out.String(la.val^); Out.Ln .)
 COMMENTS FROM "(*" TO "*)" NESTED
 IGNORE eol + cr + '\t'
 PRODUCTIONS
@@ -38,7 +51,8 @@ PRODUCTIONS
     | "skip"
       { number              (. Out.String("skip number "); Out.String(t.val^); Out.Ln .)
       | ident               (. Out.String("skip ident "); Out.String(t.val^); Out.Ln .)
-      | ANY                 (. Out.String("skip any "); Out.String(t.val^); Out.Ln .)
+      | ANY                 (. Out.String("skip any "); Out.String(t.val^); Out.Char(" ");
+                               Name(t.kind); Out.Ln .)
       } ";"
     | "go" ident            (. Out.String("go "); Out.String(t.val^); Out.Ln .)
       ";"

@@ -19,7 +19,7 @@ BEGIN
 		t := s.Scan();
 		Out.Int(t.line, 3); Out.Char(":"); Out.Int(t.col, 0); Out.Char(" ");
 		Out.Int(t.kind, 2); Out.String(" ["); Out.String(t.val^); Out.Char("]"); Out.Ln
-	UNTIL t.kind = 0
+	UNTIL t.kind = CharsS.EOFSym
 END Run;
 
 BEGIN

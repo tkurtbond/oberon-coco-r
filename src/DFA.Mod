@@ -1028,7 +1028,7 @@ BEGIN
 		dfa.PutS("DEC(s.tlen, apx); s.SetScannerBehindT; ")
 	END;
 	IF endOf = NIL THEN  (* back to the last final state, if any *)
-		dfa.PutS("IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; ")
+		dfa.PutS("IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; ")
 	ELSE
 		dfa.PutS("t.kind := "); dfa.PutI(endOf.n); dfa.PutS("; ");
 		IF endOf.tokenKind = Tab.classLitToken THEN dfa.PutS("s.CheckLiteral; ") END
@@ -1076,8 +1076,9 @@ BEGIN
 
 	dfa.CopyFramePart("-->modulename"); dfa.PutS(name);
 	dfa.CopyFramePart("-->declarations");
-	dfa.PutS("	maxT = "); dfa.PutI(dfa.tab.terminals.count - 1);
-	dfa.PutS("; noSym = "); dfa.PutI(dfa.tab.noSym.n); dfa.PutS(";");
+	dfa.tab.WriteTokenConsts(dfa.out);  (* PLAN.md D7.3 *)
+	dfa.PutS("	maxT* = "); dfa.PutI(dfa.tab.terminals.count - 1);
+	dfa.PutS("; noKind = "); dfa.PutI(dfa.tab.noSym.n); dfa.PutS(";");
 	(* IGNORECASE: s.ch is lowered, s.valCh is what was read (D5.2a) *)
 	dfa.CopyFramePart("-->casing1");
 	IF dfa.ignoreCase THEN dfa.PutS("		valCh: LONGINT;  (*ch before it was lowered, for t.val*)$") END;

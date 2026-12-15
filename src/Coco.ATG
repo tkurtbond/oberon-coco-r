@@ -152,11 +152,11 @@ BEGIN
 END OpenString;
 
 (* the action or attributes opened by open are not closed when the end
-   of the file (kind 0) comes: report it at open, as the scanner does
+   of the file (EOFSym) comes: report it at open, as the scanner does
    a comment, and not the closing symbol expected at the end *)
 PROCEDURE NotClosed(open: CocoS.Token; msg: ARRAY OF CHAR);
 BEGIN
-  IF la.kind = 0 THEN
+  IF la.kind = EOFSym THEN
     IF errDist >= minErrDist THEN p.errors.SemErr(open.line, open.col, open.pos, msg) END;
     errDist := 0
   END
@@ -259,8 +259,8 @@ TOKENS
 
 
 PRAGMAS
-  ddtSym    = "$" {digit | letter}.  (. Switches(la.val^) .)
-  optionSym = "$" letter {letter} "="
+  ddt       = "$" {digit | letter}.  (. Switches(la.val^) .)
+  option    = "$" letter {letter} "="
               {digit | letter | "-" | "." | ":"}.  (. Option(la.val^) .)
 
 
@@ -335,7 +335,7 @@ Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: 
                                    END .)
   "."                           (. (* text after the grammar is an error, and is reported
                                       before generating, not after, by Parse's Expect(0) *)
-                                   IF la.kind # 0 THEN SynErr(0) END;
+                                   IF la.kind # EOFSym THEN SynErr(0) END;
                                    p.tab.noSym := p.tab.NewSym(Tab.t, "???", 0);  (* noSym gets the highest number *)
                                    p.tab.SetupAnys;
                                    p.tab.RenumberPragmas;
