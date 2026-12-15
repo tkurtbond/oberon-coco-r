@@ -12,13 +12,20 @@ pococo takes an attributed grammar (`.ATG`) and generates a scanner
 and a recursive descent parser for it, as Oberon modules: for a
 grammar named `X`, `XS.Mod` (the scanner) and `XP.Mod` (the parser).
 
-The grammar notation is that of Coco/R for C#, described in its User
-Manual (`UserManual.pdf`, on Coco/R's home page,
-<https://ssw.jku.at/Research/Projects/Coco/>). This README gives what
-is different here: the command line, the Oberon in the grammar and in
-the generated modules, and what pococo adds or leaves out. `man
-pococo` describes the command line too. A Reference Manual and a User
-Manual of this version's own are to come (PLAN.md D9.4, D9.5).
+`docs/reference-manual.md`, the Reference Manual, documents pococo
+completely: the command line, the grammar notation, the scanner and
+parser it generates, the frames, its use as a library, every message
+it gives with what it means and how to fix it, and how it differs
+from Coco/R for C# and from Coco/R V2.2. `man pococo` describes the
+command line. A User Manual, showing how to use pococo by examples, is
+to come (PLAN.md D9.5).
+
+For background and history: pococo's notation is that of Coco/R for
+C#, whose User Manual (`UserManual.pdf`, on Coco/R's home page,
+<https://ssw.jku.at/Research/Projects/Coco/>) explains it at length,
+with the ideas behind it; and `oberon-text/Coco.Tool` describes Coco/R
+V2.2, the Oberon version pococo began as. The Reference Manual says
+where pococo differs from both (§9).
 
 ## Building
 
@@ -41,322 +48,33 @@ the Unicode library for poc, installed in `~/.local/lib/poc`;
 `POCLIBDIR=dir make` looks for it in `dir`. A program built with such
 a scanner is compiled with `poc -library-path ~/.local/lib/poc`.
 
-## The command line
+## Using pococo
 
 ```
 pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix]
        [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG
 ```
 
-- `-o dir` writes the generated modules to `dir`. Default: the
-  grammar's directory. When a generated module is already there,
-  pococo renames it to `XS.Mod.old` (`XP.Mod.old`) before writing the
-  new one, as C# does.
-- `-frames dir` looks for the frame files `Parser.FRM` and
-  `Scanner.FRM` in `dir`, and then in the grammar's directory; without
-  it, in the grammar's directory only. Each file is looked for on its
-  own, so one frame can be in `dir` and the other beside the grammar.
-  A frame found in neither is looked for last in the installed frames
-  (`share/pococo/frames` under the `PREFIX` pococo was built with), or
-  in `$POCOCO_FRAMES` if it is set (set but empty: nowhere). The
-  frames are in `frames/`.
-- If there is a `Copyright.frame`, looked for the same way, pococo
-  copies it to the top of both modules: a comment naming your
-  license, say.
-- `-module prefix` names the generated modules `prefixScanner` and
-  `prefixParser`, in `prefixScanner.Mod` and `prefixParser.Mod`, in
-  place of the grammar's name with `S` and `P`, as the grammar's
-  `$module=prefix` does; it overrides that, with a warning. It is C#'s
-  `-namespace`. The prefix must be an identifier.
-- `-input bytes|utf8|detect` says what the generated scanner reads,
-  as the grammar's `$input` does (below); it overrides that, with a
-  warning.
-- `-encoding latin1|utf8` says how pococo reads the grammar. Without
-  it, pococo reads a grammar as C#'s Coco does: as UTF-8 if it starts
-  with a byte order mark, and as Latin-1 if not.
-- `-trace letters` switches on traces: the letters are C#'s, `A`
-  (the automaton), `F` (the first and follow sets), `G` (the syntax
-  graph), `I` (the computation of the first sets), `J` (the ANY and
-  SYNC sets), `P` (statistics), `S` (the symbol table) and `X` (the
-  cross reference). A letter it does not know is a command-line error.
-  `-x` is `-trace X` and `-s` is `-trace F`; they can be combined:
-  `-xs`.
-- The traces go to `GrammarTrace.txt` in the output directory, named
-  after the grammar (`CalcTrace.txt`), or `prefixTrace.txt` with
-  `-module`; pococo says `trace output is in path`. A run with no
-  traces writes none, and leaves one from an earlier run alone. (C#
-  writes `trace.txt` beside the grammar.)
+reads the grammar and writes `XS.Mod` and `XP.Mod` beside it, or in
+`-o dir`, from the frames in `frames/`, found with `-frames dir` or
+installed; the Reference Manual's §2 gives the options, the files, the
+traces and the exit status. Errors and warnings are reported as
+`file:line:col: (pos N) message`, on standard error; §8 explains each.
 
-### Messages and exit status
-
-Errors are reported as `file:line:col: (pos N) message`, where `N` is
-the byte offset in the file, from 0, as V2.2 reported positions, and
-warnings as `file:line:col: (pos N) warning: message`. Errors and
-warnings go to standard error, and so does the last line, `N errors
-detected` (`1 error detected`). The banner and the progress line
-(`grammar.ATG checking ... +parser +scanner generated`) go to standard
-output, and so does the usage that `-h` asks for; a wrong command line
-writes `pococo:`, its error and the usage to standard error.
-
-The exit status is 0 on success, 1 if the grammar has errors, a frame
-file is missing or incomplete, or a module cannot be written, and 2 if
-the command line is wrong. pococo writes the generated modules only
-at the end, and only if everything succeeded, so a failed run writes
-none of them. `tests/messages.txt` lists every message pococo gives,
-with the test that gives it.
-
-## The grammar notation
-
-What follows is what differs from C#'s notation, as its User Manual
-describes it. `src/Coco.ATG`, the grammar of grammars, is written in
-this notation, and `examples/` and `tests/` show the rest.
-
-### Oberon in the grammar
-
-- **Actions, attributes and resolvers** hold Oberon. The declarations
-  after `COMPILER X` (an `IMPORT` list, then constants, types,
-  variables and procedures) are copied into the parser, inside its
-  `Parse` procedure, where they can use what the actions use (below).
-  Actions are read with the grammar's tokens, so an Oberon string
-  holding a backslash, `"\"`, does not end where Oberon ends it: write
-  `5CX`.
-- **Two sections may follow those declarations**, in either order,
-  each at most once:
-
-  ```
-  GLOBAL
-    CONST maxNumber = 1000000;   (* module-level declarations *)
-  FIELDS
-    results*: LONGINT;           (* fields of the parser record *)
-  ```
-
-  `GLOBAL` holds what must be at module level, such as exported types
-  and procedures: it is copied before the `Parser` type, so the
-  parser's fields can use its types. `FIELDS` adds fields to the
-  `Parser` record, where a program that runs the parser finds its
-  results.
-- **Attributes** are written `<...>`, or `<. ... .>` when they hold a
-  `>`, as in `Show <. n, n > 9 .>`. Output attributes are VAR
-  parameters: `Expr <VAR n: LONGINT>`.
-- **A resolver**, `IF (condition)` at the start of an alternative, or
-  of the body of an option or iteration, makes the parser test the
-  condition, an Oberon expression, in place of the lookahead, so a
-  grammar that is not LL(1) can be parsed. It may call procedures from
-  the grammar's declarations, and use `la`, `t` and `scanner` (whose
-  `ResetPeek` and `Peek` look ahead). `IF` is a keyword, so it cannot
-  name a symbol. `tests/parser.ATG` has examples.
-- **Comments** in a grammar are Oberon's, `(* ... *)`, and nest; C#'s
-  `//` and `/* */` are not comments here.
-
-### Characters, strings and tokens
-
-- `'x'` is a character and `"..."` a string; both take the escapes
-  `\\ \' \" \r \n \t \0 \a \b \f \v`, and `\uXXXX` or `\xXXXX` with
-  exactly four hex digits, as in C#.
-- A literal is the same token however it is written: `"a"`, `'a'` and
-  `"a"` are one. (C# keeps each spelling, and makes them three.)
-- A character set may hold characters up to `U+10FFFF` (C# stops at
-  `U+FFFF`), so `ANY` holds every code point. A character above
-  `￿` has no escape: write it as itself, in a grammar in UTF-8, or
-  with `CHR(n)`. A surrogate, `\ud800` to `\udfff`, is not a
-  character. A scanner that reads bytes never sees a character above
-  `0FFX`, so its tokens and literals may use only `0X` to `0FFX`.
-- `IGNORECASE` goes after the declarations, `GLOBAL` and `FIELDS`, and
-  before `CHARACTERS`. It makes the scanner, the literals and the
-  character sets ignore case: `A .. Z` are lowered in a scanner that
-  reads bytes, and every letter pounicode's `Unicode.ToLower` lowers in
-  one that reads code points. A token's `val` is as written.
-- Identifiers may contain `_`.
-- Lines in the input may end in LF, CR LF or CR. A lone CR reaches the
-  grammar as LF, but a CR LF as CR then LF, so a grammar declares
-  `eol = '\n'` and puts `'\r'` in `IGNORE`.
-
-### Options and trace switches
-
-Options are pragmas `$name=value`:
-
-- `$checkEOF=false` leaves out the generated parser's check that the
-  input ends after the start symbol; by default it reports "EOF
-  expected" for text after it, as C#'s does. pococo itself reports text
-  after a grammar's `END X.`.
-- `$module=prefix` names the generated modules `prefixScanner` and
-  `prefixParser` (C#'s `$namespace`); `-module` overrides it. The
-  prefix must be an identifier, or empty, for none.
-- `$input=bytes|utf8|detect` says what the generated scanner reads
-  (PLAN.md D8). `bytes`, the default, reads bytes: a character is `0X`
-  to `0FFX`, Latin-1. `utf8` reads UTF-8, a character a code point up
-  to `U+10FFFF`, and skips a byte order mark at the start. `detect`
-  reads UTF-8 if the input starts with a byte order mark, and bytes if
-  not, as C#'s scanner does. `-input` overrides it. It must come
-  before `CHARACTERS`, `TOKENS`, `PRAGMAS`, `COMMENTS` and `IGNORE`.
-
-A grammar can also switch traces on with `$` and the letters of
-`-trace`, or V2.2's digits: 0 is A, 1 F, 2 G, 3 I, 4 J, 6 S, 7 X and
-8 P. They go to the trace file, as `-trace`'s do. An unknown option, a
-value `$checkEOF` does not take, or a letter that is no trace switch
-gives a warning; C# ignores them.
-
-### V2.2's notation
-
-pococo still reads grammars written for Coco/R V2.2
-(`oberon-text/Coco.Tool` describes its notation):
-
-- `CHR(n)` is a character, and may begin or end a range: `CHR(0) ..
-  CHR(31)`.
-- `'abc'`, a character of more than one character, is taken as the
-  string `"abc"`, with the warning `use "..." for a string`.
-- `IGNORE CASE` is `IGNORECASE`, with the warning `use IGNORECASE`. It
-  must come before the other sections.
-- The sections may come in any order, and more than once; one out of
-  C#'s order (`CHARACTERS`, `TOKENS`, `PRAGMAS`, `COMMENTS`, `IGNORE`)
-  gives a warning, `TOKENS should come before IGNORE`, as does a second
-  `CHARACTERS`, `TOKENS` or `PRAGMAS`.
-
-### Errors pococo reports that C# does not
-
-- A comment not closed by the end of the input is an error, at the
-  comment's start, in the grammar and in the input of a generated
-  scanner. (C#'s scanner silently ends the input.)
-- A string cut off by the end of the file in an action or in
-  attributes is reported at the string, and an action or attributes
-  not closed by the end of the file where they start.
-- Text after `END X.` is an error, and no modules are written.
-
-## The generated scanner
-
-The scanner module `XS` holds `Token`, `Buffer`, `Errors` and
-`Scanner`. `XS.OpenFile(name)` reads a file into a `Buffer` (NIL if it
-cannot), all of it in memory, and `XS.OpenString(s)` takes a string.
-`XS.NewScanner(buffer)` makes a scanner, whose `Scan` returns the next
-`Token`, and whose `Peek` and `ResetPeek` look ahead. A token has its
-`kind`, `pos` (the byte offset of its start, from 0), `line` and `col`
-(from 1), and `val`, its text, a `POINTER TO ARRAY OF CHAR` ending in
-`0X`. Input may contain any byte, `0X` included.
-
-The scanner reports errors, such as a comment not closed, through its
-`errors`, an `XS.Errors`, which writes `file:line:col: (pos N)
-message` to standard error and counts them in `count`; its `Error` and
-`Warning` take `line, col, pos, msg`, and `fileName`, if set, begins
-each message. Oberon has no format strings, so to report another way,
-extend `Errors` and override `Error` and `Warning` (C# has
-`errMsgFormat`).
-
-A scanner made with `$input=utf8` or `detect` reads code points: its
-`Buffer`'s `Read` and `Peek` return them, and its `utf8` field says
-whether the buffer is read as UTF-8 or as Latin-1 bytes, which
-`SetUtf8(on)` changes. A token's `val` is always UTF-8, its `pos` the
-byte offset, and its `col` counts characters. A byte sequence that is
-not UTF-8 reads as `U+FFFD`, one character for each of its maximal
-parts, as Unicode recommends. The scanner imports pounicode's `Utf8`,
-and `Unicode` too for IGNORECASE.
-
-Both modules export a constant for each token kind with a name, the
-tokens and pragmas a grammar declares and `EOF`: the name with `Sym`
-after it, `identSym`, `EOFSym` (C# writes `_ident`). Tokens written as
-literals, `"while"`, have none. `maxT` is the highest token kind. The
-parser's actions and resolvers write `identSym`, a program that uses
-the scanner alone `XS.identSym`.
-
-## The generated parser
-
-The parser module `XP` holds `Errors` and `Parser`.
-`XP.NewParser(scanner)` makes a parser, with its `errors`, an
-`XP.Errors`, which extends `XS.Errors` with `SynErr(line, col, pos,
-n)`, giving the message pococo made for syntax error `n`, and
-`SemErr(line, col, pos, msg)`; the scanner shares it. `p.Parse`
-parses, and `p.errors.count` says how many errors it found. Set
-`p.errors.fileName` to begin each message with the file's name, or
-give the parser an extension of `XP.Errors` to report them some other
-way.
-
-The productions become procedures nested inside `Parse`, after the
-grammar's declarations. An action can use `t` (the token just
-recognized: `t.val^` is its text), `la` (the lookahead token), `p`
-(the parser, whose `FIELDS` it may set), `SemErr(msg)` and
-`Warning(msg)`, which report at `t`. A production must not be named
-after one of `Parse`'s locals or helpers (`p`, `t`, `la`, `errDist`,
-`scanner`, `SynErr`, `SemErr`, `Warning`, `Get`, `Expect`, `StartOf`,
-`ExpectWeak`, `WeakSeparator`, `Parse`; also `symSet`, `setSize`,
-`maxT` and `minErrDist`): pococo reports one that is.
-
-Each scanner and parser has its own state, so several can run at once:
-an action may even make another parser with `NewParser` and run it to
-the end before its own goes on (`examples/include/`). Neither module
-needs a runtime module from pococo.
-
-A main program reads the file, makes a scanner and a parser, and
-parses:
-
-```oberon
-buffer := CalcS.OpenFile(name);
-IF buffer = NIL THEN (* cannot read name *) END;
-parser := CalcP.NewParser(CalcS.NewScanner(buffer));
-parser.errors.fileName := CalcS.NewString(name);
-parser.Parse;
-IF parser.errors.count = 0 THEN (* use parser's FIELDS *) END
-```
-
-## pococo as a library
-
-The module `Coco` is Coco/R as a library, with no module state, so a
-program can compile any number of grammars in one process:
-
-```oberon
-ok := Coco.Compile(srcName, frameDir, lastFrameDir, outDir, module,
-                   ddt, input, encoding, errors)
-```
-
-does what the command line does once it has read its arguments, and
-returns TRUE if there were no errors and the modules were written.
-`""` for `frameDir` or `outDir` is the grammar's directory, and for
-`lastFrameDir` no installed frames; `module`, `input` and `encoding`
-are `-module`, `-input` and `-encoding`, `""` for none; `ddt` holds
-the trace letters. `errors` NIL reports to standard error, as pococo
-does. `CocoMain` is the command line, and `tests/TwiceTest.Mod` an
-example.
-
-## Differences from Coco/R for C#, in short
-
-- The program is `pococo`, and it generates Oberon-2 for poc: the
-  modules `XS` and `XP`, or `prefixScanner` and `prefixParser`, in
-  place of `Scanner.cs` and `Parser.cs`.
-- The grammar's declarations, `GLOBAL` and `FIELDS` take the place of
-  C#'s class members; attributes and actions are Oberon.
-- Comments in grammars are `(* *)`, nested.
-- V2.2's notation is still read.
-- A literal is one token however it is written.
-- Characters go up to `U+10FFFF`; what the generated scanner reads is
-  chosen with `$input` or `-input`, bytes by default.
-- `-encoding` says how the grammar is read.
-- Messages give the byte offset, `(pos N)`, and go to standard error;
-  the generated `Errors` is extended to report another way.
-- More errors and warnings: comments, strings, actions and attributes
-  left open, text after the grammar, unknown options and trace
-  letters.
-- The trace file is named after the grammar, in the output directory.
-- A frame starts after its `-->begin` line, and the installed frames
-  are looked in last.
-
-PLAN.md gives each decision and its reason, in the "Decided" entries
-of D3 to D8.
-
-### Not carried over
-
-Some features of Coco/R for C# and C++ have no counterpart here, on
-purpose (PLAN.md D7.7):
-
-- `-lines`: C# and C++ write `#line` directives into the generated
-  code, so that the compiler's messages for an action name the line in
-  the grammar. poc has no such directive, so there is no `-lines`, and
-  a message about an action names the line in the generated parser.
-- Header files and include guards: C++'s `-->headerdef` frame marker,
-  its namespace guards and its `COCO_` macros exist because C++ splits
-  a class into a header and its code. An Oberon module is one file,
-  and its exported names are its interface.
-- `Init` and `Destroy`: C++'s generated parser calls methods of these
-  names before and after parsing, if the grammar declares them. In
-  Oberon, put the code in an action at the start and at the end of the
-  start symbol's production, which does the same.
+- **The notation** (§3) is C#'s, with Oberon in the declarations,
+  attributes, actions and resolvers, `GLOBAL` and `FIELDS` sections
+  for module-level declarations and the parser's fields, `(* *)`
+  comments, characters up to `U+10FFFF`, the options `$checkEOF`,
+  `$module` and `$input`, and V2.2's notation still read.
+- **The generated scanner** (§4) and **parser** (§5) are Oberon
+  modules with no module state and no runtime module; their `Errors`
+  is extended to report errors another way. §5.5 shows a main program.
+- **The frames** (§6) are the templates they are made from.
+- **`Coco.Compile`** (§7) is pococo as a library: any number of
+  grammars in one process.
+- **The differences** from Coco/R for C#, and what of it is not
+  carried over, are in §9.1, and those from V2.2 in §9.2; PLAN.md gives
+  each decision and its reason, in the "Decided" entries of D3 to D8.
 
 ## Examples
 
@@ -397,6 +115,7 @@ purpose (PLAN.md D7.7):
 - `tests/`: grammars, the messages and traces pococo gives for them,
   `messages.txt`, and test programs for the scanners and parsers it
   generates, its sets, and its use as a library.
+- `docs/reference-manual.md`: the Reference Manual (PLAN.md D9.4).
 - `COPYING`: the GNU General Public License, version 2 (see below).
 - `PLAN.md`: what was done and what is left.
 

@@ -5,7 +5,9 @@
 #                 (src/CocoS.Mod, src/CocoP.Mod from src/Coco.ATG)
 #                 unchanged; its messages and traces on the grammars in
 #                 tests/, and on bad command lines, and that each of its
-#                 messages is tested (tests/messages.txt); the scanner and parser it generates for
+#                 messages is tested (tests/messages.txt) and in the
+#                 Reference Manual (docs/reference-manual.md); the
+#                 scanner and parser it generates for
 #                 tests/states.ATG and tests/parser.ATG, and the
 #                 scanners that read UTF-8 (tests/uni.ATG); the sets
 #                 (tests/SetTest.Mod); several grammars in one process
@@ -179,6 +181,10 @@ test: $(COCO) test-target
 	# each of pococo's messages is in the expected output of a test
 	grep -v '^#' tests/messages.txt | grep . | while IFS='	' read -r f m; do \
 	  grep -qF -- "$$m" tests/$$f || { echo "no \"$$m\" in tests/$$f"; exit 1; }; \
+	done
+	# and each is explained in the Reference Manual
+	grep -v '^#' tests/messages.txt | grep . | while IFS='	' read -r f m; do \
+	  grep -qF -- "$$m" docs/reference-manual.md || { echo "no \"$$m\" in docs/reference-manual.md"; exit 1; }; \
 	done
 	cd $(BUILDDIR) && ln -sf ../tests/SetTest.Mod . && $(POC) $(POCFLAGS) -o settest SetTest.Mod
 	$(BUILDDIR)/settest | diff tests/expected-sets.txt -

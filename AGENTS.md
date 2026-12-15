@@ -5,7 +5,9 @@ generator, in Oberon-2, built with poc, the Peaseblossom Oberon-2
 compiler (`~/Repos/Oberon/Peaseblossom`, installed as `/usr/bin/poc`).
 It began as a port of Coco/R V2.2, the ETH Oberon version (the first
 commit, and the tag `v2.2-poc`); since PLAN.md D4 it has the design of
-Coco/R for C#. `README.md` says what it is and how to use it;
+Coco/R for C#. `README.md` says what it is and how to build it;
+`docs/reference-manual.md`, the Reference Manual, documents it
+completely;
 `PLAN.md` holds the work, numbered D (development), E (enhancements),
 B (bug fixes). Cite the ID in commit messages.
 
@@ -43,7 +45,9 @@ make clean
     written (`expected-cmdline.txt`);
   - that each of pococo's errors and warnings is in the expected file
     `tests/messages.txt` names for it: a new message goes there, with
-    a test that gives it;
+    a test that gives it; and that each is in
+    `docs/reference-manual.md`, so a new message is explained there
+    too (§8), on one line, as `grep -F` finds it;
   - the frames: looked for in `-frames`, then beside the grammar,
     `tests/frames/Copyright.frame` copied first, the old modules kept
     as `.old`, and the errors of a frame without `-->begin` or a
@@ -138,10 +142,14 @@ make clean
   (PLAN.md B4): poc's `Files.New` makes nothing on disk, and halts the
   program with status 99 when a file cannot be made, so a module that
   cannot be written would never be reported as "cannot write".
-- **README.md documents the differences from C#'s User Manual** (the
-  notation, the command line, the generated modules, `Coco.Compile`);
-  a change to any of those goes there, and in `man/pococo.1` if it is
-  the command line (PLAN.md D9.3).
+- **docs/reference-manual.md documents pococo completely** (the
+  notation, the command line, the generated modules, the frames,
+  `Coco.Compile`, every message, the differences from C# and V2.2); a
+  change to any of those goes there, and in `man/pococo.1` if it is
+  the command line (PLAN.md D9.4). Its Contents list links to its `##`
+  and `###` headings, and its cross references are `§n.n`: keep them
+  in step when a section is added or moved. README.md gives only a
+  short overview pointing to its sections.
 - **Line ends: the grammar is read as bytes, frames as Oberon texts.**
   Coco reads the grammar with `CocoS.OpenFile` into a `CocoS.Buffer`;
   the scanners (`EOL = 0AX`) make a lone CR an LF and give CR LF as CR

@@ -1325,7 +1325,7 @@ documented.
 
 #### Phase D9.4: Reference Manual
 
-Open. A Reference Manual that documents this Coco/R completely, on its
+Done (2026-12-14). A Reference Manual that documents this Coco/R completely, on its
 own, without C#'s manual beside it:
 - the grammar notation: every section and token, characters, strings
   and escapes, sets and ranges, tokens, pragmas, comments, IGNORE and
@@ -1343,6 +1343,27 @@ own, without C#'s manual beside it:
 - `Coco.Compile`, the library interface;
 - the differences from Coco/R for C# and from V2.2, each with its
   reason (the "Decided" entries of D4 to D8).
+
+`docs/reference-manual.md`, in Markdown, with numbered sections, a
+Contents list linking to them, and cross references `§n.n`:
+1 introduction, with C#'s User Manual and V2.2's `Coco.Tool` as
+background reading; 2 the command line, the files, the frames and
+where they are looked for, the traces, the exit status; 3 the
+notation, section by section, the options, Unicode, V2.2's notation
+and the grammar of grammars; 4 the generated scanner and 5 the
+parser, each exported name, what an action can use and the reserved
+names, a main program, several at once; 6 the frames and every
+`-->name` marker; 7 `Coco.Compile`; 8 every message, grouped as
+`tests/messages.txt` groups them (command line, grammar analysis,
+scanner generator, notation, Coco's syntax errors), each with an
+example, what it means and how to fix it; 9 the differences from C#
+(and what is not carried over) and from V2.2. `make test` now checks
+that each message text in `tests/messages.txt` is in the manual.
+The README shrinks to an overview: building, a short "Using pococo"
+pointing to the manual's sections, the examples, the layout and the
+history; it still names C#'s User Manual and `Coco.Tool` as
+background. AGENTS.md and the man page's SEE ALSO point to the
+manual.
 
 #### Phase D9.6: pococo: name, installing, man page
 
@@ -1419,7 +1440,8 @@ Open. `oberon-text/Coco.Tool` (`src/Coco.Tool` until D4.7) is the only guide in 
 the Oberon system. Write a plain guide to the notation and to writing a
 main module for a generated compiler, or find Coco.Report and point to
 it.
-D9.4 (Reference Manual) and D9.5 (User Manual) do this.
+D9.4 (Reference Manual) and D9.5 (User Manual) do this. D9.4 is
+done: `docs/reference-manual.md` documents the notation; D9.5 is left.
 
 ### Enhancement E6: Byte position in error messages
 
