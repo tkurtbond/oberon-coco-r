@@ -231,6 +231,10 @@ TYPE
     dummyNode: Node;  (* node 0 *)
     dummyName: INTEGER;  (* the next class "#A", "#B", ... *)
     visited: BitSet.Set;  (* marks for graph walks *)
+    (* First's result for each node, by node number, once CompSymbolSets
+       has computed everything First depends on: the deletable symbols,
+       the first sets and the ANY sets (PLAN.md E21) *)
+    firstOf: POINTER TO ARRAY OF BitSet.Set;
     curSy: Symbol;  (* the symbol whose sets are being computed *)
     outputs, lastOutput: Output;  (* in the order StoreOutput was called *)
     w: Texts.Writer  (* traces *)
@@ -1097,7 +1101,14 @@ END First0;
 PROCEDURE (tab: Tab) First* (p: Node): BitSet.Set;
   VAR fs: BitSet.Set;
 BEGIN
-  fs := tab.First0(p, BitSet.New(tab.nodes.count));
+  IF (tab.firstOf # NIL) & (p # NIL) & (p.n < LEN(tab.firstOf^)) THEN
+    (* a copy, since callers change the set they get *)
+    IF tab.firstOf[p.n] = NIL THEN
+      tab.firstOf[p.n] := tab.First0(p, BitSet.New(tab.nodes.count))
+    END;
+    fs := tab.firstOf[p.n].Clone()
+  ELSE fs := tab.First0(p, BitSet.New(tab.nodes.count))
+  END;
   IF tab.ddt[3] THEN
     BeginLine(tab.w, tab.trace); Texts.WriteLn(tab.w);
     IF p # NIL THEN Texts.WriteString(tab.w, "First: node = "); Texts.WriteInt(tab.w, p.n, 0)
@@ -1358,9 +1369,12 @@ END CompDeletableSymbols;
 PROCEDURE (tab: Tab) CompSymbolSets*;
   VAR i: LONGINT; sym: Symbol; p: Node;
 BEGIN
+  tab.firstOf := NIL;
   tab.CompDeletableSymbols;
   tab.CompFirstSets;
   tab.CompAnySets;
+  NEW(tab.firstOf, tab.nodes.count);
+  FOR i := 0 TO tab.nodes.count - 1 DO tab.firstOf[i] := NIL END;
   tab.CompFollowSets;
   tab.CompSyncSets;
   IF tab.ddt[1] THEN
@@ -2001,7 +2015,7 @@ BEGIN
   END;
   Texts.OpenWriter(tab.w);
   FOR i := 0 TO LEN(tab.ddt) - 1 DO tab.ddt[i] := FALSE END;
-  tab.checkEOF := TRUE; tab.lines := FALSE; tab.moduleName := ""; tab.moduleArg := FALSE;
+  tab.checkEOF := TRUE; tab.lines := FALSE; tab.firstOf := NIL; tab.moduleName := ""; tab.moduleArg := FALSE;
   tab.input := bytesInput; tab.inputArg := FALSE;
   tab.eofSy := tab.NewSym(t, "EOF", 0);
   tab.dummyNode := tab.NewNode(eps, NIL, 0);

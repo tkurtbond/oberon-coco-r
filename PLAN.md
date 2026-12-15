@@ -2062,11 +2062,34 @@ are unchanged.
   for productions of 500 and 1,000 alternatives.
 - **Timings**: 1,000 alternatives, 3.3 seconds before and 0.22 after;
   2,000, 28 seconds before and 1.5 after.
-- **Not changed**: what remains at 2,000 comes from the test grammar's
-  2,000 tokens, all starting with the same character: the scanner's
-  `AddAction` keeps one state's actions in a sorted list, and the LL(1)
-  checks do a set operation over all the terminals for each
-  alternative.
+- **Not changed**: what remains at 2,000 is in the follow sets, which
+  E21 fixed. (This note first blamed the scanner, from a profile
+  without call graphs; E21 found the same 2,000 alternatives written
+  as tokens take 0.08 seconds.)
+
+### Enhancement E21: First sets computed once per node
+
+Done. After E20, a production of 2,000 alternatives that are
+nonterminals (`A = { B1 | B2 | ... }` with each `Bi = ti .`) still
+took 1.3 seconds and 4,000 took 8.6. `CompFollow` asks for the first
+set of what follows each nonterminal, and here all 2,000 nonterminals
+are followed by the same iteration node, whose first set takes in all
+2,000 alternatives, so it was computed 2,000 times.
+
+- **The cache**: once `CompSymbolSets` has computed the deletable
+  symbols, the first sets and the ANY sets, nothing `First` depends
+  on changes, so `First` keeps its result for each node (`firstOf`)
+  and returns a copy, since its callers change the sets they get.
+  This serves the follow and SYNC sets, the LL(1) checks and the
+  parser generator.
+- **Checks**: the old and new builds' traces (`-trace AFGIJSX`, which
+  shows every call of `First` and its result) and generated modules
+  are identical for the 49 grammars in the repo, 400 random grammars
+  with nested and empty alternatives, options, iterations, ANY and
+  SYNC (376 generating a parser), and the 2,000 alternatives above.
+- **Timings**: 2,000 alternatives, 1.34 seconds before and 0.12 after;
+  4,000, 8.6 seconds before and 0.33 after. 4,000 tokens with no
+  productions to speak of take under half a second in either build.
 
 ## Bug Fixes
 
