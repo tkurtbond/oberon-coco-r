@@ -127,6 +127,12 @@ traces and the exit status. Errors and warnings are reported as
 `make test` generates, compiles and runs each of them, and checks
 the output of those that have an `expected-*.txt`.
 
+A larger example is in a repository of its own,
+[pococo-yacc](https://github.com/tkurtbond/pococo-yacc): the yacc
+grammars of Heirloom doctools' pic, grap and eqn rewritten for
+poCoco/R and checked against bison, with hand-written lexers, and a
+tutorial on turning a yacc grammar into a poCoco/R one.
+
 ## Layout
 
 - `Coco.Cod`: the original distribution, an Oberon `AsciiCoder`
