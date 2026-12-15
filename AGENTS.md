@@ -179,6 +179,13 @@ make clean
   command, where it is typed, run or installed, is `` `pococo` `` in
   code font. Identifiers (`POCOCO_FRAMES`, `PococoConfig`) and quoted
   messages (`pococo: unknown option`) keep their spelling.
+- **Releases** (PLAN.md E23): tagged `vX.Y.Z`, as poc's are, signed,
+  with the message "poCoco/R X.Y.Z"; Z for fixes only, Y for new
+  features. Each has a GitHub release titled "poCoco/R X.Y.Z" with
+  `pococo-r-X.Y.Z.tar.gz` (`git archive --prefix=pococo-r-X.Y.Z/`)
+  and its signature, `pococo-r-X.Y.Z.tar.gz.asc`. The user signs the
+  tag and the tarball. The first release, `v1.0`, predates the scheme
+  and keeps its tag.
 - **Line ends: the grammar is read as bytes, frames as Oberon texts.**
   Coco reads the grammar with `CocoS.OpenFile` into a `CocoS.Buffer`;
   the scanners (`EOL = 0AX`) make a lone CR an LF and give CR LF as CR

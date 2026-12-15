@@ -2121,6 +2121,17 @@ messages (`pococo: unknown option`) keep their spelling. `AGENTS.md`
 has the rule under "Names". The program's banner and the comments in
 the sources are unchanged, and so is this plan, which is a record.
 
+### Enhancement E23: Release tags vX.Y.Z
+
+Done. Releases are tagged `vX.Y.Z`, as poc's are, so a version says
+whether it only fixes (Z) or adds features (Y); the next is v1.1.0,
+since E18 added `-lines` and `-map`. `AGENTS.md` gives the rule under
+"Releases": a signed tag with the message "poCoco/R X.Y.Z", and a
+GitHub release of that title with `pococo-r-X.Y.Z.tar.gz` and its
+`.asc`. The tag `v1.0` stays as it is, since it is signed and its
+tarball and signature are named for 1.0; its GitHub release, titled
+"pococo 1.0", was retitled "poCoco/R 1.0" (E22) (2026-12-15).
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path
