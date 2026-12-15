@@ -29,10 +29,10 @@ END Run;
 BEGIN
 	Texts.OpenWriter(w);
 	Args.Get(1, dir);
-	Run("examples/calc/Calc.ATG", "src", "1");
-	Run("tests/syntax.ATG", "src", "2");
+	Run("examples/calc/Calc.ATG", "frames", "1");
+	Run("tests/syntax.ATG", "frames", "2");
 	Run("tests/parser.ATG", "tests/nowhere", "2");
-	Run("tests/nowhere.ATG", "src", "2");
-	Run("src/Coco.ATG", "src", "2");
-	Run("examples/calc/Calc.ATG", "src", "2")
+	Run("tests/nowhere.ATG", "frames", "2");
+	Run("src/Coco.ATG", "frames", "2");
+	Run("examples/calc/Calc.ATG", "frames", "2")
 END TwiceTest.

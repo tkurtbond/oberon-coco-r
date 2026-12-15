@@ -31,7 +31,6 @@ IMPORT Texts, CocoS, Tab, CharSet, BitSet, CRF;
 
 CONST
 	maxByte = 0FFH;  (* the largest character the scanner reads, until D8 *)
-	EOF = 0X;  (* the end of the frame *)
 
 TYPE
 	State = POINTER TO StateDesc;
@@ -93,7 +92,7 @@ TYPE
 		firstMelted: Melted;
 		firstComment: Comment;
 		out: Texts.Writer;  (* the scanner *)
-		fram: Texts.Reader;  (* the frame *)
+		fram: Tab.Frame;  (* the frame *)
 		w: Texts.Writer  (* traces *)
 	END;
 
@@ -817,23 +816,10 @@ PROCEDURE (dfa: DFA) ActionBytes (a: Action): CharSet.Set;
 BEGIN RETURN Bytes(a.Symbols(dfa.tab))
 END ActionBytes;
 
-(* copy the frame up to stop, which is not copied *)
+(* copy the frame up to stop, which is not copied; to its end if stop
+   is "" (an error if stop is not there: Tab.CopyFramePart) *)
 PROCEDURE (dfa: DFA) CopyFramePart (stop: ARRAY OF CHAR);
-	VAR ch: CHAR; i, j, high: LONGINT;
-BEGIN
-	high := Length(stop) - 1; Texts.Read(dfa.fram, ch);
-	WHILE ch # EOF DO
-		IF ch = stop[0] THEN  (* check if stop is here *)
-			i := 0;
-			REPEAT
-				IF i = high THEN RETURN END;  (* stop[0..i] found *)
-				Texts.Read(dfa.fram, ch); INC(i)
-			UNTIL ch # stop[i];
-			(* stop[0..i-1] found, then ch *)
-			j := 0; WHILE j < i DO Texts.Write(dfa.out, stop[j]); INC(j) END
-		ELSE Texts.Write(dfa.out, ch); Texts.Read(dfa.fram, ch)
-		END
-	END
+BEGIN dfa.tab.CopyFramePart(dfa.fram, dfa.out, stop, TRUE)
 END CopyFramePart;
 
 (* a comment is a method of the scanner: one left open is reported *)
@@ -1068,10 +1054,10 @@ PROCEDURE (dfa: DFA) WriteScanner*;
 		name: ARRAY CRF.pathLength OF CHAR;
 BEGIN
 	IF dfa.dirtyDFA THEN dfa.MakeDeterministic END;
-	t := dfa.tab.OpenFrame("Scanner.FRM");
-	IF t = NIL THEN RETURN END;
-	Texts.OpenReader(dfa.fram, t, 0);
+	dfa.fram := dfa.tab.OpenFrame("Scanner.FRM");
+	IF dfa.fram = NIL THEN RETURN END;
 	Texts.OpenWriter(dfa.out);
+	dfa.tab.CopyCopyright(dfa.out);  (* PLAN.md D7.4a *)
 	COPY(dfa.tab.gramSy.name^, name); Append(name, "S");
 
 	dfa.CopyFramePart("-->modulename"); dfa.PutS(name);

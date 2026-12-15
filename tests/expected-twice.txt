@@ -11,7 +11,7 @@ failed
 tests/parser.ATG checking
 tests/parser.ATG:67:5: (pos 2322) warning: LL1 warning in Cmd: ident is start of several alternatives
  +parser
-frame file tests/nowhere/Parser.FRM not found; give the frame files' directory with -frames
+frame file Parser.FRM not found in tests/nowhere or tests
 failed
 -- tests/nowhere.ATG
 cannot read tests/nowhere.ATG

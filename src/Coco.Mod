@@ -66,8 +66,9 @@ BEGIN
 END NewErrors;
 
 (* Compile the grammar in the file srcName: write the parser and the
-   scanner made from the frames in frameDir into outDir ("" for either:
-   the grammar's directory), and report its errors and warnings to e
+   scanner made from the frames, looked for in frameDir ("" for none)
+   and then the grammar's directory (PLAN.md D7.4b), into outDir (""
+   for the grammar's directory), and report its errors and warnings to e
    (NIL: NewErrors(srcName)), whose count it sets to 0 first. ddt holds
    the trace switches, as -trace or the $ pragma gives them (Tab.SetDDT).
    TRUE if there were no errors, and the modules were written. *)
@@ -87,7 +88,7 @@ BEGIN
 	p.errors := e; s.errors := e;
 	p.tab := Tab.New(e);
 	COPY(srcName, p.tab.srcName); CRF.Dir(srcName, p.tab.srcDir);
-	IF frameDir = "" THEN COPY(p.tab.srcDir, p.tab.frameDir) ELSE COPY(frameDir, p.tab.frameDir) END;
+	COPY(frameDir, p.tab.frameDir);
 	IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;
 	p.tab.SetDDT(ddt);
 	p.dfa := DFA.New(p.tab, e);

@@ -1,0 +1,4 @@
+(* tests/frames/Copyright.frame: the GNUmakefile's frames test puts it
+   beside a grammar, and checks that Coco copies it to the top of both
+   modules (PLAN.md D7.4a). *)
+

@@ -1,0 +1,14 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/calc/Calc.ATG checking
+examples/calc/Calc.ATG:19:3: (pos 485) warning: Calc deletable
+ +parser
+incomplete or corrupt frame file build/frames/nobegin/Parser.FRM: -->begin not found
+1 error detected
+status 1
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/calc/Calc.ATG checking
+examples/calc/Calc.ATG:19:3: (pos 485) warning: Calc deletable
+ +parser
+incomplete or corrupt frame file build/frames/nomarker/Parser.FRM: -->pragmas not found
+1 error detected
+status 1

@@ -8,9 +8,10 @@
      coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
 
    as V2.2's (src/Coco.Mod at the v2.2-poc tag), until D7.6 (PLAN.md D4.6): -x lists the
-   cross reference ($7), -s the first and follow sets ($1); the frames
-   are read from, and the modules written to, the grammar's directory
-   unless -frames and -o say otherwise. It runs Coco.Compile, ends with
+   cross reference ($7), -s the first and follow sets ($1); each frame
+   is looked for in the -frames directory, if given, then in the
+   grammar's (PLAN.md D7.4b), and the modules are written to the
+   grammar's directory unless -o says otherwise. It runs Coco.Compile, ends with
    "N errors detected" on standard error, as C# does on standard output
    (PLAN.md D6.3), and exits with status 1 if the grammar has errors, 2
    if the command line is wrong. Errors go to standard error, and the

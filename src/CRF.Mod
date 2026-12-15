@@ -89,4 +89,19 @@ BEGIN
 	END
 END Store;
 
+(* Renames the file name, if there is one, to name.old, replacing any
+   name.old there was. *)
+PROCEDURE KeepOld* (name: ARRAY OF CHAR);
+	VAR f: Files.File; old: ARRAY 2 * pathLength OF CHAR; i, res: INTEGER;
+BEGIN
+	f := Files.Old(name);
+	IF f # NIL THEN
+		Files.Close(f); COPY(name, old); i := 0; WHILE old[i] # 0X DO INC(i) END;
+		IF i + 4 < LEN(old) THEN
+			old[i] := "."; old[i+1] := "o"; old[i+2] := "l"; old[i+3] := "d"; old[i+4] := 0X;
+			Files.Rename(name, old, res)
+		END
+	END
+END KeepOld;
+
 END CRF.

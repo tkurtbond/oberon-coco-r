@@ -985,27 +985,48 @@ is not an Oberon identifier, so the Oberon names take a `Sym` suffix:
 
 #### Phase D7.4: Frames
 
-Open.
+Done (2026-12-14). The frames moved from `src/` to `frames/`, and Tab
+reads them: `Tab.Frame`, with `OpenFrame`, `CopyFramePart` and `Read`,
+shared by DFA and ParserGen.
 
 ##### D7.4a: Copyright.frame
 
-Open. An optional `Copyright.frame` copied to the top of each generated
-module.
+Done. If there is a `Copyright.frame`, looked for as the frames are,
+DFA and ParserGen copy all of it to the top of the module, before the
+frame. `src/Copyright.frame` puts the GPL notice, with Coco/R's
+exceptions, at the top of `CocoS.Mod` and `CocoP.Mod`; it is beside
+`Coco.ATG`, not in `frames/`, so that other grammars' modules do not
+get it.
 
 ##### D7.4b: Frame lookup
 
-Open. Look in the `-frames` directory, then the grammar's directory,
-then the installed frames (E1).
+Done. Each file is looked for on its own, in the `-frames` directory,
+if given, then in the grammar's directory, as C#'s `OpenFrame` does.
+Not found, the error names both: "frame file Parser.FRM not found in
+dir or grammardir", and without `-frames` it says to give one. The
+installed frames are left to E1.
 
 ##### D7.4c: Frame markers and checks
 
-Open. Skip everything before a `-->begin` marker. Report "incomplete or
-corrupt frame file" when a marker is missing, rather than copying to
-the end.
+Done. Everything up to and including the `-->begin` line is skipped,
+so each frame now starts with a comment naming it, under the GPL with
+the exceptions, and saying that the modules generated from it are
+not. A frame without `-->begin`, or without a marker DFA or ParserGen
+asks for, gives "incomplete or corrupt frame file path: -->name not
+found", an error, so no module is written, rather than copying to the
+end.
 
 ##### D7.4d: Old output
 
-Open. Keep the previous generated module as `name.Mod.old`.
+Done. `Tab.WriteOutputs` renames a module that is already there to
+`name.Mod.old` (`CRF.KeepOld`) before writing the new one. `*.old` is
+in `.gitignore`.
+
+`make test` builds `build/frames/` to check all four:
+`tests/frames/Copyright.frame` copied first, one frame from `-frames`
+and one from the grammar's directory, no `.old` the first time and the
+previous modules as `.old` the second, and the errors of a frame
+without `-->begin` or `-->pragmas` (`tests/expected-frames.txt`).
 
 #### Phase D7.5: Module names
 
@@ -1139,7 +1160,7 @@ Reference Manual for the details. This closes E5.
 ### Enhancement E1: Install
 
 Open. A `make install` that puts `coco` on PATH and the frame files
-where it finds them without `-frames`, e.g. `$(PREFIX)/share/coco`,
+(`frames/`) where it finds them without `-frames`, e.g. `$(PREFIX)/share/coco`,
 with `coco` looking there after the grammar's directory.
 
 ### Enhancement E2: Diagnostics on standard error

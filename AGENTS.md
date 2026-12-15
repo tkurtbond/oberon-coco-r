@@ -35,6 +35,10 @@ make clean
     `after-end.ATG`, and resolvers, `resolvers.ATG` and
     `open-resolver.ATG`; and which messages go to standard output and
     which to standard error (`expected-streams.txt`);
+  - the frames: looked for in `-frames`, then beside the grammar,
+    `tests/frames/Copyright.frame` copied first, the old modules kept
+    as `.old`, and the errors of a frame without `-->begin` or a
+    marker (`expected-frames.txt`);
   - `tests/ScanTest.Mod` on `states.txt`, with the scanner made from
     `states.ATG` (`expected-scan.txt`), and `tests/ParseTest.Mod` on
     `parse.txt`, with the parser made from `parser.ATG`
@@ -60,10 +64,15 @@ make clean
   and writes plain text files. These modules are GPL (`COPYING`): each
   starts with a comment naming its C# origin, or the port, and the
   license; keep that in new ones.
-- `src/Parser.FRM`, `src/Scanner.FRM`: the frames the generated modules
-  are copied from; `-->name` marks where ParserGen and DFA insert
-  code. They carry no license header: the whole frame is copied into
-  every generated module.
+- `src/Copyright.frame`: the GPL notice Coco copies to the top of
+  `CocoS.Mod` and `CocoP.Mod`, found beside `Coco.ATG` (PLAN.md D7.4).
+  It must not go in `frames/`, or every module `make test` generates
+  would get it.
+- `frames/Parser.FRM`, `frames/Scanner.FRM`: the frames the generated
+  modules are copied from, from the line after `-->begin`; the GPL
+  comment before it is not copied. `-->name` marks where ParserGen and
+  DFA insert code; Tab's `CopyFramePart` reports a missing marker. No
+  marker may appear in the comment before `-->begin`, as text.
 - `target/calc`: the reentrant scanner and parser that D3's new frames
   are to generate, written by hand (PLAN.md D3.1). `make test` builds
   and runs them. "grammar:" comments mark the parts made per grammar.
@@ -75,8 +84,10 @@ make clean
 ## Things to know
 
 - **CocoS.Mod and CocoP.Mod are generated** from `Coco.ATG` with
-  `Scanner.FRM` and `Parser.FRM`. Change the grammar or the frames,
-  then regenerate them (`build/coco -frames src -o src src/Coco.ATG`),
+  `frames/Scanner.FRM`, `frames/Parser.FRM` and `src/Copyright.frame`.
+  Change the grammar or the frames, then regenerate them
+  (`build/coco -frames frames -o src src/Coco.ATG`; it leaves
+  `src/*.Mod.old`, which git ignores),
   rebuild, run `make test`, and commit them together. A change made
   only by hand in CocoS.Mod or CocoP.Mod fails `make test`.
 - **A feature Coco.ATG is to use must be in coco first**: add it to

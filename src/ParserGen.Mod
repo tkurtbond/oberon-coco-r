@@ -49,7 +49,6 @@ CONST
 	tErr = 0; altErr = 1; syncErr = 2;
 
 	EOL = 0AX; CR = 0DX;
-	EOF = 0X;  (* the end of the frame *)
 
 TYPE
 	Sets = POINTER TO ARRAY OF BitSet.Set;
@@ -67,7 +66,7 @@ TYPE
 		curSy: Tab.Symbol;  (* the symbol whose production is being written *)
 		symSet: Sets;  (* the sets that StartOf tests, 0 .. nSets-1 *)
 		nSets: INTEGER;  (* set 0 is the union of the SYNC sets *)
-		fram: Texts.Reader;  (* the frame *)
+		fram: Tab.Frame;  (* the frame *)
 		gen: Texts.Writer;  (* the parser *)
 		err: Texts.Writer;  (* the error messages *)
 		w: Texts.Writer  (* the statistics *)
@@ -122,24 +121,10 @@ BEGIN
 	d[i] := 0X
 END Append;
 
-(* copy the frame up to stop, which is not copied; to the end if stop
-   is not there *)
+(* copy the frame up to stop, which is not copied; to its end if stop
+   is "" (an error if stop is not there: Tab.CopyFramePart) *)
 PROCEDURE (pgen: ParserGen) CopyFramePart (stop: ARRAY OF CHAR);
-	VAR ch: CHAR; i, j, high: LONGINT;
-BEGIN
-	high := Length(stop) - 1; Texts.Read(pgen.fram, ch);
-	WHILE ch # EOF DO
-		IF ch = stop[0] THEN  (* check if stop is here *)
-			i := 0;
-			REPEAT
-				IF i = high THEN RETURN END;  (* stop[0..i] found *)
-				Texts.Read(pgen.fram, ch); INC(i)
-			UNTIL ch # stop[i];
-			(* stop[0..i-1] found, then ch *)
-			j := 0; WHILE j < i DO Texts.Write(pgen.gen, stop[j]); INC(j) END
-		ELSE Texts.Write(pgen.gen, ch); Texts.Read(pgen.fram, ch)
-		END
-	END
+BEGIN pgen.tab.CopyFramePart(pgen.fram, pgen.gen, stop, TRUE)
 END CopyFramePart;
 
 (* copy the text at pos from the grammar, its lines after the first
@@ -188,7 +173,7 @@ BEGIN
 	IF (pos # NIL) & (pos.end > pos.beg) THEN
 		IF blank THEN Texts.WriteLn(pgen.gen) END;
 		pgen.CopySourcePart(pos, indent)
-	ELSE Texts.Read(pgen.fram, ch)
+	ELSE pgen.fram.Read(ch)
 	END
 END CopySection;
 
@@ -488,13 +473,13 @@ BEGIN
 	COPY(pgen.tab.gramSy.name^, parser); Append(parser, "P");
 	COPY(pgen.tab.gramSy.name^, scanner); Append(scanner, "S");
 
-	t := pgen.tab.OpenFrame("Parser.FRM");
-	IF t = NIL THEN RETURN END;
-	Texts.OpenReader(pgen.fram, t, 0);
+	pgen.fram := pgen.tab.OpenFrame("Parser.FRM");
+	IF pgen.fram = NIL THEN RETURN END;
 	Texts.OpenWriter(pgen.err);
 	FOR i := 0 TO pgen.tab.terminals.count - 1 DO pgen.GenErrorMsg(tErr, pgen.tab.terminals.Get(i)) END;
 
 	Texts.OpenWriter(pgen.gen);
+	pgen.tab.CopyCopyright(pgen.gen);  (* PLAN.md D7.4a *)
 	NEW(t); t.notify := Show; Texts.Open(t, "");
 	pgen.CopyFramePart("-->modulename"); pgen.PutS(parser);
 	pgen.CopyFramePart("-->scanner"); pgen.PutS(scanner);

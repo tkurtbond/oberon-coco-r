@@ -32,8 +32,20 @@ coco [-x] [-s] [-frames dir] [-o dir] grammar.ATG
 - `-x` prints a cross-reference list.
 - `-s` prints the start symbols and followers of each nonterminal.
   Options can be combined: `-xs`.
-- `-frames dir` reads the frame files `Parser.FRM` and `Scanner.FRM`
-  from `dir`. They are in `src/`. Default: the grammar's directory.
+- `-frames dir` looks for the frame files `Parser.FRM` and
+  `Scanner.FRM` in `dir`, and then in the grammar's directory; without
+  it, in the grammar's directory only. They are in `frames/`. Each
+  file is looked for on its own, so one frame can be in `dir` and the
+  other beside the grammar.
+- If there is a `Copyright.frame`, looked for the same way, Coco
+  copies it to the top of both modules: a comment naming your
+  license, say.
+- A frame starts with a line `-->begin`: Coco skips everything before
+  it, so a frame can carry a comment of its own. A frame without it,
+  or without one of the markers Coco puts the grammar's code at, is
+  "incomplete or corrupt", an error.
+- When a generated module is already there, Coco renames it to
+  `XS.Mod.old` (`XP.Mod.old`) before writing the new one, as C# does.
 - `-o dir` writes the generated modules to `dir`. Default: the
   grammar's directory.
 
@@ -174,7 +186,9 @@ of its own.
   checks, the scanner generator, and the parser generator; `Coco` is
   Coco/R as a library (`Coco.Compile`), and `CocoMain` its command
   line. `BitSet` and `CharSet` are sets; `CRF` reads and writes plain
-  text files. `Parser.FRM` and `Scanner.FRM` are the frames.
+  text files. `Copyright.frame` is copied to the top of `CocoS.Mod`
+  and `CocoP.Mod`.
+- `frames/`: the frames, `Parser.FRM` and `Scanner.FRM`.
 - `examples/calc/`: a small grammar, used by `make test`.
 - `examples/context/`: a grammar with a `CONTEXT` token (B3), used by
   `make test`.
@@ -202,7 +216,7 @@ After a change to `Coco.ATG` or to the frames, regenerate them with
 the coco just built, and commit them with the change:
 
 ```sh
-make && build/coco -frames src -o src src/Coco.ATG && make && make test
+make && build/coco -frames frames -o src src/Coco.ATG && make && make test
 ```
 
 Coco.ATG can use a new feature of the notation, or of the frames,
@@ -255,6 +269,9 @@ It carries Coco/R's two exceptions, in their words:
 > License.
 
 So the scanners and parsers Coco generates for your grammars are not
-covered by the GPL. Nor are the frames, `src/Parser.FRM` and
-`src/Scanner.FRM`, which Coco copies into them; they carry no license
-header, since it would be copied into every module Coco generates.
+covered by the GPL, nor is the code Coco copies into them from the
+frames, `frames/Parser.FRM` and `frames/Scanner.FRM`. The frames
+themselves are GPL, with the exceptions: each says so in a comment
+before its `-->begin`, which Coco does not copy. Coco's own generated
+modules, `src/CocoS.Mod` and `src/CocoP.Mod`, are part of Coco/R and
+GPL: `src/Copyright.frame` puts the notice at their top.

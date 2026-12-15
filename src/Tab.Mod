@@ -168,13 +168,21 @@ TYPE
 		next: Output
 	END;
 
+	(* a frame being copied (PLAN.md D7.4) *)
+	Frame* = POINTER TO FrameDesc;
+	FrameDesc* = RECORD
+		r: Texts.Reader;
+		path: ARRAY 2 * CRF.pathLength OF CHAR;
+		ok-: BOOLEAN  (* no marker has been missing *)
+	END;
+
 	Tab* = POINTER TO TabDesc;
 	TabDesc* = RECORD
 		errors*: CocoS.Errors;  (* where the checks report *)
 		trace*: Texts.Text;  (* where the traces go *)
 		srcName*: ARRAY CRF.pathLength OF CHAR;  (* the grammar's file *)
 		srcDir*: ARRAY CRF.pathLength OF CHAR;  (* its directory; "" for the current one *)
-		frameDir*: ARRAY CRF.pathLength OF CHAR;  (* where the frames are; "" for the current directory *)
+		frameDir*: ARRAY CRF.pathLength OF CHAR;  (* where the frames are looked for first; "" for none *)
 		outDir*: ARRAY CRF.pathLength OF CHAR;  (* where the generated modules go; "" likewise *)
 		semDeclPos*: Position;  (* the grammar's declarations, after COMPILER name *)
 		ignored*: CharSet.Set;  (* the characters the scanner skips *)
@@ -1563,20 +1571,98 @@ END SetDDT;
 
 (* ---------- Frames and generated modules ---------- *)
 
-(* the frame name, from frameDir, or NIL, with an error, if it is not
-   there or is empty *)
-PROCEDURE (tab: Tab) OpenFrame* (name: ARRAY OF CHAR): Texts.Text;
-	VAR t: Texts.Text; path, msg: ARRAY 2 * CRF.pathLength OF CHAR; ok: BOOLEAN;
+(* path := where the file name is: in frameDir, if it is given, or else
+   in the grammar's directory, as C#'s Generator looks (PLAN.md D7.4b);
+   FALSE if it is in neither. The file is read into t. *)
+PROCEDURE (tab: Tab) FindFrame (name: ARRAY OF CHAR; t: Texts.Text; VAR path: ARRAY OF CHAR): BOOLEAN;
+	VAR ok: BOOLEAN;
 BEGIN
-	CRF.Join(tab.frameDir, name, path); NEW(t); CRF.Open(t, path, ok);
-	IF ok & (t.len > 0) THEN RETURN t END;
-	msg := "frame file "; Append(msg, path);
-	IF ok THEN Append(msg, " is empty")
-	ELSE Append(msg, " not found; give the frame files' directory with -frames")
+	ok := FALSE;
+	IF tab.frameDir # "" THEN CRF.Join(tab.frameDir, name, path); CRF.Open(t, path, ok) END;
+	IF ~ok THEN CRF.Join(tab.srcDir, name, path); CRF.Open(t, path, ok) END;
+	RETURN ok
+END FindFrame;
+
+PROCEDURE Dot (dir: ARRAY OF CHAR; VAR msg: ARRAY OF CHAR);
+BEGIN
+	IF dir = "" THEN Append(msg, ".") ELSE Append(msg, dir) END
+END Dot;
+
+(* the next character of f: 0X at its end *)
+PROCEDURE (f: Frame) Read* (VAR ch: CHAR);
+BEGIN
+	Texts.Read(f.r, ch); IF f.r.eot THEN ch := 0X END
+END Read;
+
+(* copy f to w up to stop, which is not copied, or to its end if stop is
+   ""; nothing if gen is FALSE (C#'s SkipFramePart). If stop is not
+   there, an error: the frame is incomplete or corrupt (PLAN.md D7.4c),
+   and nothing more is copied from it. *)
+PROCEDURE (tab: Tab) CopyFramePart* (f: Frame; VAR w: Texts.Writer; stop: ARRAY OF CHAR; gen: BOOLEAN);
+	VAR ch: CHAR; i, j, high: LONGINT; msg: ARRAY 4 * CRF.pathLength OF CHAR;
+BEGIN
+	IF ~f.ok THEN RETURN END;
+	high := 0; WHILE (high < LEN(stop)) & (stop[high] # 0X) DO INC(high) END;
+	DEC(high);
+	f.Read(ch);
+	WHILE ch # 0X DO
+		IF (high >= 0) & (ch = stop[0]) THEN  (* check if stop is here *)
+			i := 0;
+			REPEAT
+				IF i = high THEN RETURN END;  (* stop[0..i] found *)
+				f.Read(ch); INC(i)
+			UNTIL ch # stop[i];
+			(* stop[0..i-1] found, then ch *)
+			IF gen THEN j := 0; WHILE j < i DO Texts.Write(w, stop[j]); INC(j) END END
+		ELSE
+			IF gen THEN Texts.Write(w, ch) END;
+			f.Read(ch)
+		END
 	END;
-	tab.errors.Error(0, 0, -1, msg);
-	RETURN NIL
+	IF high >= 0 THEN
+		msg := "incomplete or corrupt frame file "; Append(msg, f.path);
+		Append(msg, ": "); Append(msg, stop); Append(msg, " not found");
+		tab.errors.Error(0, 0, -1, msg);
+		f.ok := FALSE
+	END
+END CopyFramePart;
+
+(* the frame name, found by FindFrame, read past the line of its
+   "-->begin" (PLAN.md D7.4c); NIL,
+   with an error, if it is not found *)
+PROCEDURE (tab: Tab) OpenFrame* (name: ARRAY OF CHAR): Frame;
+	VAR f: Frame; t: Texts.Text; w: Texts.Writer; ch: CHAR;
+		msg: ARRAY 4 * CRF.pathLength OF CHAR;
+BEGIN
+	NEW(f); NEW(t);
+	IF ~tab.FindFrame(name, t, f.path) THEN
+		msg := "frame file "; Append(msg, name); Append(msg, " not found in ");
+		IF (tab.frameDir # "") & (tab.frameDir # tab.srcDir) THEN
+			Dot(tab.frameDir, msg); Append(msg, " or ")
+		END;
+		Dot(tab.srcDir, msg);
+		IF tab.frameDir = "" THEN Append(msg, "; give the frame files' directory with -frames") END;
+		tab.errors.Error(0, 0, -1, msg);
+		RETURN NIL
+	END;
+	Texts.OpenReader(f.r, t, 0); f.ok := TRUE;
+	Texts.OpenWriter(w);
+	tab.CopyFramePart(f, w, "-->begin", FALSE);
+	IF f.ok THEN REPEAT f.Read(ch) UNTIL (ch = 0DX) OR (ch = 0X) END;  (* and the rest of its line *)
+	RETURN f
 END OpenFrame;
+
+(* copy Copyright.frame, found by FindFrame, to w, all of it; nothing if
+   there is none (PLAN.md D7.4a) *)
+PROCEDURE (tab: Tab) CopyCopyright* (VAR w: Texts.Writer);
+	VAR f: Frame; t: Texts.Text;
+BEGIN
+	NEW(f); NEW(t);
+	IF tab.FindFrame("Copyright.frame", t, f.path) THEN
+		Texts.OpenReader(f.r, t, 0); f.ok := TRUE;
+		tab.CopyFramePart(f, w, "", TRUE)
+	END
+END CopyCopyright;
 
 (* keep t, to be written as the module name in outDir by WriteOutputs *)
 PROCEDURE (tab: Tab) StoreOutput* (t: Texts.Text; name: ARRAY OF CHAR);
@@ -1587,13 +1673,15 @@ BEGIN
 	tab.lastOutput := o
 END StoreOutput;
 
-(* write the modules StoreOutput kept, and forget them; an error for
-   each that cannot be written *)
+(* write the modules StoreOutput kept, and forget them, each module that
+   was there before kept as name.old (C#'s OpenGen); an error for each
+   that cannot be written *)
 PROCEDURE (tab: Tab) WriteOutputs*;
 	VAR o: Output; ok: BOOLEAN; msg: ARRAY 2 * CRF.pathLength OF CHAR;
 BEGIN
 	o := tab.outputs;
 	WHILE o # NIL DO
+		CRF.KeepOld(o.path);  (* PLAN.md D7.4d *)
 		CRF.Store(o.t, o.path, ok);
 		IF ~ok THEN msg := "cannot write "; Append(msg, o.path); tab.errors.Error(0, 0, -1, msg) END;
 		o := o.next

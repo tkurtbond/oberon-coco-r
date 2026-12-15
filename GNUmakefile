@@ -17,7 +17,7 @@
 #
 # CocoS.Mod and CocoP.Mod are generated: after a change to Coco.ATG or
 # the frames, regenerate them with
-#   build/coco -frames src -o src src/Coco.ATG
+#   build/coco -frames frames -o src src/Coco.ATG
 
 POC ?= poc
 BUILDDIR = build
@@ -48,34 +48,35 @@ CHECKED = open-comment sections syntax errors noprod unreach circular \
 # byte, also from Coco.ATG with CR LF and with CR line ends (PLAN.md D3.2)
 test: $(COCO) test-target
 	rm -rf $(BUILDDIR)/boot && mkdir -p $(BUILDDIR)/boot
-	$(COCO) -frames src -o $(BUILDDIR)/boot src/Coco.ATG > /dev/null
+	$(COCO) -frames frames -o $(BUILDDIR)/boot src/Coco.ATG > /dev/null
 	cmp src/CocoS.Mod $(BUILDDIR)/boot/CocoS.Mod
 	cmp src/CocoP.Mod $(BUILDDIR)/boot/CocoP.Mod
 	for e in crlf cr; do \
 	  rm -rf $(BUILDDIR)/boot-$$e && mkdir -p $(BUILDDIR)/boot-$$e && \
 	  if [ $$e = crlf ]; then sed 's/$$/\r/' src/Coco.ATG; else tr '\n' '\r' < src/Coco.ATG; fi \
 	    > $(BUILDDIR)/boot-$$e/Coco.ATG && \
-	  $(COCO) -frames src $(BUILDDIR)/boot-$$e/Coco.ATG > /dev/null && \
+	  cp src/Copyright.frame $(BUILDDIR)/boot-$$e/ && \
+	  $(COCO) -frames frames $(BUILDDIR)/boot-$$e/Coco.ATG > /dev/null && \
 	  cmp src/CocoS.Mod $(BUILDDIR)/boot-$$e/CocoS.Mod && \
 	  cmp src/CocoP.Mod $(BUILDDIR)/boot-$$e/CocoP.Mod || exit 1; \
 	done
 	# messages and traces
 	rm -rf $(OUT) && mkdir -p $(OUT)
-	for g in $(GOOD); do $(COCO) -frames src -o $(OUT) $$g; echo "status $$?"; done 2>&1 \
+	for g in $(GOOD); do $(COCO) -frames frames -o $(OUT) $$g; echo "status $$?"; done 2>&1 \
 	  | diff tests/expected-good.txt -
 	for g in $(CHECKED); do \
-	  ($(COCO) -frames src -o $(OUT) tests/$$g.ATG; echo "status $$?") 2>&1 \
+	  ($(COCO) -frames frames -o $(OUT) tests/$$g.ATG; echo "status $$?") 2>&1 \
 	    | diff tests/expected-$$g.txt - || exit 1; \
 	done
 	# errors and warnings on standard error, the rest on standard output
 	( echo "-- ll1, standard output"; \
-	  $(COCO) -frames src -o $(OUT) tests/ll1.ATG 2>/dev/null; \
+	  $(COCO) -frames frames -o $(OUT) tests/ll1.ATG 2>/dev/null; \
 	  echo "-- ll1, standard error"; \
-	  $(COCO) -frames src -o $(OUT) tests/ll1.ATG 2>&1 >/dev/null; \
+	  $(COCO) -frames frames -o $(OUT) tests/ll1.ATG 2>&1 >/dev/null; \
 	  echo "-- syntax, standard output"; \
-	  $(COCO) -frames src -o $(OUT) tests/syntax.ATG 2>/dev/null; \
+	  $(COCO) -frames frames -o $(OUT) tests/syntax.ATG 2>/dev/null; \
 	  echo "-- syntax, standard error"; \
-	  $(COCO) -frames src -o $(OUT) tests/syntax.ATG 2>&1 >/dev/null; \
+	  $(COCO) -frames frames -o $(OUT) tests/syntax.ATG 2>&1 >/dev/null; \
 	  echo "-- no grammar, standard output"; $(COCO) 2>/dev/null; \
 	  echo "-- no grammar, standard error"; $(COCO) 2>&1 >/dev/null; \
 	  echo "-- -h, standard output"; $(COCO) -h 2>/dev/null; \
@@ -104,11 +105,34 @@ test: $(COCO) test-target
 	for m in CalcS CalcP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/twice/1/$$m.Mod || exit 1; done
 	for m in CalcS CalcP CocoS CocoP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/twice/2/$$m.Mod || exit 1; done
 	test `ls $(BUILDDIR)/twice/2 | wc -l` -eq 4  # none from the runs with errors
+	# frames (PLAN.md D7.4): each looked for in -frames, then beside the
+	# grammar; Copyright.frame copied first; the old modules kept as .old;
+	# a frame without -->begin or a marker is an error, and writes nothing
+	rm -rf $(BUILDDIR)/frames && mkdir -p $(BUILDDIR)/frames/f $(BUILDDIR)/frames/g \
+	  $(BUILDDIR)/frames/nobegin $(BUILDDIR)/frames/nomarker
+	cp frames/Parser.FRM $(BUILDDIR)/frames/f/
+	cp examples/calc/Calc.ATG frames/Scanner.FRM tests/frames/Copyright.frame $(BUILDDIR)/frames/g/
+	$(COCO) -frames $(BUILDDIR)/frames/f $(BUILDDIR)/frames/g/Calc.ATG > /dev/null 2>&1
+	for m in CalcS CalcP; do \
+	  cat tests/frames/Copyright.frame $(OUT)/$$m.Mod | cmp - $(BUILDDIR)/frames/g/$$m.Mod || exit 1; \
+	done
+	test ! -e $(BUILDDIR)/frames/g/CalcP.Mod.old
+	$(COCO) -frames $(BUILDDIR)/frames/f $(BUILDDIR)/frames/g/Calc.ATG > /dev/null 2>&1
+	for m in CalcS CalcP; do cmp $(BUILDDIR)/frames/g/$$m.Mod $(BUILDDIR)/frames/g/$$m.Mod.old || exit 1; done
+	sed '/^-->begin$$/d' frames/Parser.FRM > $(BUILDDIR)/frames/nobegin/Parser.FRM
+	sed 's/^-->pragmas//' frames/Parser.FRM > $(BUILDDIR)/frames/nomarker/Parser.FRM
+	cp frames/Scanner.FRM $(BUILDDIR)/frames/nobegin/
+	cp frames/Scanner.FRM $(BUILDDIR)/frames/nomarker/
+	rm -rf $(BUILDDIR)/frames/out && mkdir -p $(BUILDDIR)/frames/out
+	for d in nobegin nomarker; do \
+	  $(COCO) -frames $(BUILDDIR)/frames/$$d -o $(BUILDDIR)/frames/out examples/calc/Calc.ATG; echo "status $$?"; \
+	done 2>&1 | diff tests/expected-frames.txt -
+	test -z "`ls $(BUILDDIR)/frames/out`"
 	# the examples
 	rm -rf $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
 	mkdir -p $(BUILDDIR)/calc $(BUILDDIR)/context $(BUILDDIR)/include
 	cp examples/calc/Calc.ATG examples/calc/CalcMain.Mod $(BUILDDIR)/calc/
-	cd $(BUILDDIR)/calc && ../coco -frames ../../src Calc.ATG > /dev/null
+	cd $(BUILDDIR)/calc && ../coco -frames ../../frames Calc.ATG > /dev/null
 	cd $(BUILDDIR)/calc && $(POC) -o calcmain CalcMain.Mod
 	for f in in in-crlf in-cr; do \
 	  $(BUILDDIR)/calc/calcmain examples/calc/$$f.txt | diff examples/calc/expected.txt - || exit 1; \
@@ -121,11 +145,11 @@ test: $(COCO) test-target
 	cd $(BUILDDIR)/calc && $(POC) -o peektest PeekTest.Mod
 	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -
 	cp examples/context/Ctx.ATG examples/context/CtxMain.Mod $(BUILDDIR)/context/
-	cd $(BUILDDIR)/context && ../coco -frames ../../src Ctx.ATG > /dev/null
+	cd $(BUILDDIR)/context && ../coco -frames ../../frames Ctx.ATG > /dev/null
 	cd $(BUILDDIR)/context && $(POC) -o ctxmain CtxMain.Mod
 	$(BUILDDIR)/context/ctxmain examples/context/in.txt | diff examples/context/expected.txt -
 	cp examples/include/Incl.ATG examples/include/InclMain.Mod $(BUILDDIR)/include/
-	cd $(BUILDDIR)/include && ../coco -frames ../../src Incl.ATG > /dev/null
+	cd $(BUILDDIR)/include && ../coco -frames ../../frames Incl.ATG > /dev/null
 	cd $(BUILDDIR)/include && $(POC) -o inclmain InclMain.Mod
 	for f in main bad loop; do \
 	  ($(BUILDDIR)/include/inclmain examples/include/$$f.txt 2>&1; echo "status $$?") \
