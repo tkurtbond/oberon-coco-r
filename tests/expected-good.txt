@@ -30,6 +30,17 @@ examples/taste/Taste.ATG:220:3: (pos 8980) warning: LL1 warning in Stat: "else" 
 0 errors detected
 status 0
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/oberon2/Oberon2.ATG checking
+examples/oberon2/Oberon2.ATG:165:3: (pos 6285) warning: DeclSeq deletable
+examples/oberon2/Oberon2.ATG:244:3: (pos 9928) warning: StatementSeq deletable
+examples/oberon2/Oberon2.ATG:238:3: (pos 9778) warning: FieldList deletable
+examples/oberon2/Oberon2.ATG:245:3: (pos 9974) warning: Statement deletable
+examples/oberon2/Oberon2.ATG:261:3: (pos 10588) warning: Case deletable
+examples/oberon2/Oberon2.ATG:284:3: (pos 11511) warning: Elements deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
 examples/first/List.ATG checking +parser +scanner generated
 0 errors detected
 status 0

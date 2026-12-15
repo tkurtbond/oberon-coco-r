@@ -128,9 +128,11 @@ make clean
 - `examples/`: calc, context (a CONTEXT token), include (a parser
   run from an action) and taste (C#'s Taste, PLAN.md D9.1), with their
   input and output; and the User Manual's first, scanner, errors,
-  recovery, resolvers and ignorecase (PLAN.md D9.5). A change to an
-  example the User Manual quotes means changing the quote too, or
-  `make test` fails.
+  recovery, resolvers and ignorecase (PLAN.md D9.5); and oberon2,
+  poc's Oberon-2 with -strict (PLAN.md E7), which `make test` also runs
+  on poc's sources in `POCSRC` (default `../Peaseblossom/src`). A
+  change to an example the User Manual quotes means changing the
+  quote too, or `make test` fails.
 - `man/pococo.1`: the man page, in mdoc. Keep its SYNOPSIS and options
   in step with `CocoMain`'s usage line; `make test` checks the
   SYNOPSIS, and the sections must stay in mdoc's order.

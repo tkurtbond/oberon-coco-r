@@ -1,0 +1,27 @@
+MODULE Names;
+(* poc's extensions that are names: found by what the module declares
+   (PLAN.md E7) *)
+IMPORT SYSTEM;
+
+VAR
+  h: HUGEINT; c: CARDINAL; lc: LONGCARD; sc: SHORTCARD; hc: HUGECARD;
+  a: SYSTEM.ADDRESS; i8: SYSTEM.INT8; i16: SYSTEM.INT16;
+  i32: SYSTEM.INT32; i64: SYSTEM.INT64; s32: SYSTEM.SET32;
+  s64: SYSTEM.SET64; c8: SYSTEM.CARD8; c16: SYSTEM.CARD16;
+  c32: SYSTEM.CARD32; c64: SYSTEM.CARD64; cd: SYSTEM.CARD;
+  b: SYSTEM.BYTE;  (* the report's *)
+  i: LONGINT;
+
+PROCEDURE Big(): HUGEINT;
+BEGIN RETURN 0FFFFFFFFFFFFFFFFH
+END Big;
+
+BEGIN
+  h := Big();
+  ASSERT(h # 0);
+  i := VAL(LONGINT, h);
+  i := SYSTEM.VAL(LONGINT, h);
+  FOR h := 0 TO 1 DO END;
+  i := 7FFFFFFFFFFFFFFFH;  (* 16 digits, but not above MAX(HUGEINT) *)
+  i := 08000000000000000H
+END Names.

@@ -1524,7 +1524,7 @@ write it; `target/calc` and the tests' expected outputs are updated.
 
 ### Enhancement E7: An Oberon-2 grammar, with -strict
 
-Open. A scanner and parser for poc's Oberon-2, the language of
+Done. A scanner and parser for poc's Oberon-2, the language of
 Peaseblossom's reference guide (`~/Repos/Oberon/Peaseblossom/doc/
 reference-guide.md`), with a `-strict` mode that accepts only the
 Oberon-2 report, as `poc -strict` does, giving poc's messages (`... is
@@ -1541,6 +1541,39 @@ need types (array assignment, indexing a string constant, `ORD` of a
 set, comparing `SYSTEM.PTR`) are listed as not checked.
 Tested on poc's own sources, which poc compiles with `-strict`, and
 on small inputs that use each extension.
+
+Done (2026-12-14): `examples/oberon2/Oberon2.ATG` and
+`Oberon2Main.Mod`, `oberon2 [-strict] file ...`; User Manual
+chapter 12.
+
+- One grammar, for poc's language; a field `strict` says whether an
+  extension's action reports it. Each is reported where poc reports
+  it, with its message, so the two can be compared line for line:
+  a result type at the `:` before it, as poc does.
+- Names: a table of the names the program declares that are also
+  extensions, dropped at the end of the procedure that declares them,
+  and the name `SYSTEM` is imported as (`S.ADDRESS` is named as
+  written).
+- Not checked, needing types or values: an integer constant too large
+  for `LONGINT`, a set element above `MAX(SET)`, indexing a string
+  constant or its `LEN`, assigning an array of another type, `ORD` of
+  a `SET`, comparing `SYSTEM.PTR` with another pointer type, the
+  address of an external procedure. Not copied from poc: its error for
+  an export mark on a parameter, and for `{x := 1}` outside a literal.
+  The END name that does not match is reported at the name, where poc
+  reports it at the declaration.
+- Compared with `poc -OC -strict -check`: the tests' inputs agree
+  exactly; on Peaseblossom's rtl/llvm, 649 reports to poc's 624. The
+  27 more are extensions found by name in InStr and OutStr, which poc
+  does not reach, since it skips its later checks on a file whose
+  parser reported an error (with the read-only parameters removed,
+  InStr agrees exactly); the 2 fewer are set constants above
+  `MAX(SET)`, not checked. rtl/voc agrees exactly; pococo's src/ shows
+  the same as rtl/llvm.
+- `make test` runs the inputs with and without `-strict` against
+  `examples/oberon2/expected.txt`, and parses pococo's sources and
+  poc's (`POCSRC`, default `../Peaseblossom/src`, skipped if absent),
+  which must give no message, also under `-strict` for poc's.
 
 ### Enhancement E8: Another of C#'s Coco/R examples
 

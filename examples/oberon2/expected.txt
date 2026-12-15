@@ -1,0 +1,70 @@
+== Plain
+status 0
+== Plain -strict
+status 0
+== Syntax
+status 0
+== Syntax -strict
+examples/oberon2/Syntax.Mod:5:32: (pos 110) a record field initializer is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:8:18: (pos 142) a variable initializer is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:9:5: (pos 152) "_" in an identifier is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:9:16: (pos 163) "$" in an identifier is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:11:19: (pos 194) a read-only parameter is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:18:1: (pos 311) a CONST, TYPE or VAR section after a procedure is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:19:1: (pos 329) a CONST, TYPE or VAR section after a procedure is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:22:38: (pos 387) "_" in an identifier is not in the Oberon-2 report (-strict)
+examples/oberon2/Syntax.Mod:22:50: (pos 399) "$" in an identifier is not in the Oberon-2 report (-strict)
+status 1
+== Foreign
+status 0
+== Foreign -strict
+examples/oberon2/Foreign.Mod:11:3: (pos 208) an external variable is not in the Oberon-2 report (-strict)
+examples/oberon2/Foreign.Mod:14:1: (pos 295) an external procedure is not in the Oberon-2 report (-strict)
+examples/oberon2/Foreign.Mod:17:8: (pos 358) a record or array literal is not in the Oberon-2 report (-strict)
+examples/oberon2/Foreign.Mod:18:8: (pos 388) a record or array literal is not in the Oberon-2 report (-strict)
+examples/oberon2/Foreign.Mod:19:8: (pos 436) a record or array literal is not in the Oberon-2 report (-strict)
+status 1
+== Names
+status 0
+== Names -strict
+examples/oberon2/Names.Mod:7:6: (pos 128) HUGEINT is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:7:18: (pos 140) CARDINAL is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:7:32: (pos 154) LONGCARD is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:7:46: (pos 168) SHORTCARD is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:7:61: (pos 183) HUGECARD is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:8:6: (pos 198) SYSTEM.ADDRESS is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:8:26: (pos 218) SYSTEM.INT8 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:8:44: (pos 236) SYSTEM.INT16 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:9:8: (pos 257) SYSTEM.INT32 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:9:27: (pos 276) SYSTEM.INT64 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:9:46: (pos 295) SYSTEM.SET32 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:10:8: (pos 316) SYSTEM.SET64 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:10:26: (pos 334) SYSTEM.CARD8 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:10:45: (pos 353) SYSTEM.CARD16 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:11:8: (pos 375) SYSTEM.CARD32 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:11:28: (pos 395) SYSTEM.CARD64 is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:11:47: (pos 414) SYSTEM.CARD is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:15:16: (pos 495) HUGEINT is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:16:14: (pos 519) a hexadecimal constant above MAX(HUGEINT), taken as a 64-bit pattern is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:21:3: (pos 570) ASSERT is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:22:8: (pos 592) VAL is not in the Oberon-2 report (-strict)
+examples/oberon2/Names.Mod:26:8: (pos 744) a hexadecimal constant above MAX(HUGEINT), taken as a 64-bit pattern is not in the Oberon-2 report (-strict)
+status 1
+== Own
+status 0
+== Own -strict
+examples/oberon2/Own.Mod:12:6: (pos 231) S.ADDRESS is not in the Oberon-2 report (-strict)
+examples/oberon2/Own.Mod:27:10: (pos 467) VAL is not in the Oberon-2 report (-strict)
+status 1
+== Bad
+examples/oberon2/Bad.Mod:6:1: (pos 97) ';' expected
+examples/oberon2/Bad.Mod:9:1: (pos 130) ')' expected
+examples/oberon2/Bad.Mod:9:5: (pos 134) the name after END is not the one declared
+examples/oberon2/Bad.Mod:13:1: (pos 175) ident expected
+status 1
+== Bad -strict
+examples/oberon2/Bad.Mod:6:1: (pos 97) ';' expected
+examples/oberon2/Bad.Mod:9:1: (pos 130) ')' expected
+examples/oberon2/Bad.Mod:9:5: (pos 134) the name after END is not the one declared
+examples/oberon2/Bad.Mod:13:1: (pos 175) ident expected
+status 1

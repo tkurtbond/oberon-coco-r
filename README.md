@@ -90,6 +90,11 @@ traces and the exit status. Errors and warnings are reported as
   a stack machine, its `read` statements reading `input` or standard
   input. Its symbol table is in the grammar's declarations, and its
   code generator, `CodeGen`, is a module of its own.
+- `examples/oberon2/`: a parser for poc's Oberon-2 (E7), `oberon2
+  [-strict] file ...`; with `-strict` it reports each of poc's
+  extensions with `poc -strict`'s message. `make test` also has it
+  read pococo's sources and poc's (`POCSRC`, default
+  `../Peaseblossom/src`).
 - `examples/first/`, `scanner/`, `errors/`, `recovery/`,
   `resolvers/`, `ignorecase/`: the User Manual's examples (a first
   grammar, a scanner alone, a main module with its own `Errors`, SYNC

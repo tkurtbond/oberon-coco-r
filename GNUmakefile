@@ -17,8 +17,12 @@
 #                 compile and run and give the output expected; that
 #                 each code block the User Manual (docs/user-manual.md)
 #                 quotes is in the file it names (tests/quotes.awk);
-#                 and that the hand-written target in target/calc
-#                 (PLAN.md D3.1) compiles and runs
+#                 that the parser for poc's Oberon-2 (examples/oberon2,
+#                 PLAN.md E7) reports what it should, with and without
+#                 -strict, and reads pococo's sources and, if POCSRC
+#                 names a directory, poc's (default ../Peaseblossom/src)
+#                 without a message; and that the hand-written target
+#                 in target/calc (PLAN.md D3.1) compiles and runs
 #   make test-oc  the same tests with pococo, and all they compile, built
 #                 under poc's -OC size model (32-bit INTEGER, 64-bit
 #                 LONGINT; PLAN.md E4.2), in a copy of the tree in
@@ -37,6 +41,9 @@
 #   build/pococo -frames frames -o src src/Coco.ATG
 
 POC ?= poc
+# poc's own sources, which the parser for poc's Oberon-2 (PLAN.md E7)
+# must read, with and without -strict; skipped if it is not a directory
+POCSRC ?= $(abspath ../Peaseblossom/src)
 # pounicode (PLAN.md D8), for pococo and the scanners that read UTF-8
 POCLIBDIR ?= $(HOME)/.local/lib/poc
 POCFLAGS = -library-path $(POCLIBDIR)
@@ -87,6 +94,7 @@ uninstall:
 # or traces are checked (PLAN.md D4.3-D4.5)
 GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 	examples/include/Incl.ATG examples/taste/Taste.ATG \
+	examples/oberon2/Oberon2.ATG \
 	$(foreach d,$(EXAMPLES),$(wildcard examples/$(d)/*.ATG))
 # The User Manual's examples (PLAN.md D9.5): each directory in examples/
 # has a grammar, a main module XMain.Mod, and inputs, each with the
@@ -347,6 +355,25 @@ test: $(COCO) test-target
 	      | diff examples/$$d/expected-$${f##*/} - || exit 1; \
 	  done; \
 	done
+	# poc's Oberon-2 (PLAN.md E7): each input with and without -strict;
+	# pococo's sources and poc's, which have no errors either way
+	rm -rf $(BUILDDIR)/ex-oberon2 && mkdir -p $(BUILDDIR)/ex-oberon2
+	cp examples/oberon2/Oberon2.ATG examples/oberon2/Oberon2Main.Mod $(BUILDDIR)/ex-oberon2/
+	cd $(BUILDDIR)/ex-oberon2 && ../pococo -frames ../../frames Oberon2.ATG > /dev/null
+	cd $(BUILDDIR)/ex-oberon2 && $(POC) $(POCFLAGS) -o main Oberon2Main.Mod
+	for f in Plain Syntax Foreign Names Own Bad; do \
+	  for m in "" -strict; do \
+	    echo "== $$f$${m:+ $$m}"; \
+	    $(BUILDDIR)/ex-oberon2/main $$m examples/oberon2/$$f.Mod 2>&1; echo "status $$?"; \
+	  done; \
+	done | diff examples/oberon2/expected.txt -
+	$(BUILDDIR)/ex-oberon2/main $(SOURCES) 2>&1 | diff /dev/null -
+	if [ -d "$(POCSRC)" ]; then \
+	  find "$(POCSRC)" -name '*.Mod' | sort > $(BUILDDIR)/ex-oberon2/pocsrc.txt && \
+	  $(BUILDDIR)/ex-oberon2/main `cat $(BUILDDIR)/ex-oberon2/pocsrc.txt` 2>&1 | diff /dev/null - && \
+	  $(BUILDDIR)/ex-oberon2/main -strict `cat $(BUILDDIR)/ex-oberon2/pocsrc.txt` 2>&1 | diff /dev/null - && \
+	  echo "read `wc -l < $(BUILDDIR)/ex-oberon2/pocsrc.txt` files of $(POCSRC)"; \
+	else echo "POCSRC: $(POCSRC) is not a directory; poc's sources not read"; fi
 	# the code the User Manual quotes is in the files it names
 	awk -f tests/quotes.awk docs/user-manual.md
 	@echo "all tests passed"
@@ -370,7 +397,7 @@ test-oc:
 	rm -rf $(OCDIR) && mkdir -p $(OCDIR)/tree
 	tar -cf - --exclude=./.git --exclude=./$(BUILDDIR) --exclude=./$(OCDIR) . \
 	  | tar -xf - -C $(OCDIR)/tree
-	$(MAKE) -C $(OCDIR)/tree test POCFLAGS="$(POCFLAGS) -OC"
+	$(MAKE) -C $(OCDIR)/tree test POCFLAGS="$(POCFLAGS) -OC" POCSRC="$(POCSRC)"
 	@echo "all tests passed under -OC"
 
 clean:

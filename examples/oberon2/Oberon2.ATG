@@ -1,0 +1,304 @@
+COMPILER Oberon2
+(* Oberon-2 as poc, the Peaseblossom compiler, takes it (PLAN.md E7):
+   the language of the Oberon-2 report and poc's extensions, as its
+   reference guide's section 3 lists them. With p.strict set, as
+   "poc -strict", each extension it finds is an error, with poc's
+   message: "... is not in the Oberon-2 report (-strict)".
+
+   It parses; it does not check types. A small symbol table keeps the
+   names a program declares that are also poc's extensions, and the
+   name it imports SYSTEM as, so that HUGEINT, ASSERT, VAL, the
+   unsigned types and SYSTEM.INT32 and its kind are reported only when
+   they are poc's, not the program's own. *)
+$checkEOF=false
+  CONST maxNames = 64;  (* names declared that are also extensions *)
+  VAR
+    declared: ARRAY maxNames OF ARRAY 16 OF CHAR;
+    nDeclared: INTEGER;  (* declared[0 .. nDeclared-1], innermost last *)
+    sys: ARRAY 256 OF CHAR;  (* the name SYSTEM is imported as, or "" *)
+
+  (* An error under -strict: what is poc's, not the report's *)
+  PROCEDURE ExtAt(line, col, pos: LONGINT; what: ARRAY OF CHAR);
+    VAR msg: ARRAY 600 OF CHAR; i, k: INTEGER;
+      tail: ARRAY 48 OF CHAR;
+  BEGIN
+    IF p.strict THEN
+      i := 0; k := 0;
+      WHILE (what[k] # 0X) & (i < LEN(msg) - 1) DO msg[i] := what[k]; INC(i); INC(k) END;
+      tail := " is not in the Oberon-2 report (-strict)"; k := 0;
+      WHILE (tail[k] # 0X) & (i < LEN(msg) - 1) DO msg[i] := tail[k]; INC(i); INC(k) END;
+      msg[i] := 0X;
+      p.errors.SemErr(line, col, pos, msg)
+    END
+  END ExtAt;
+
+  PROCEDURE Ext(tok: Oberon2S.Token; what: ARRAY OF CHAR);
+  BEGIN ExtAt(tok.line, tok.col, tok.pos, what)
+  END Ext;
+
+  (* The predeclared names that are poc's *)
+  PROCEDURE IsExtension(name: ARRAY OF CHAR): BOOLEAN;
+  BEGIN
+    RETURN (name = "HUGEINT") OR (name = "ASSERT") OR (name = "VAL")
+      OR (name = "SHORTCARD") OR (name = "CARDINAL") OR (name = "LONGCARD")
+      OR (name = "HUGECARD")
+  END IsExtension;
+
+  (* SYSTEM's names beyond the report's Appendix C *)
+  PROCEDURE IsSystemExtension(name: ARRAY OF CHAR): BOOLEAN;
+  BEGIN
+    RETURN (name = "ADDRESS") OR (name = "INT8") OR (name = "INT16")
+      OR (name = "INT32") OR (name = "INT64") OR (name = "SET32")
+      OR (name = "SET64") OR (name = "CARD8") OR (name = "CARD16")
+      OR (name = "CARD32") OR (name = "CARD64") OR (name = "CARD")
+  END IsSystemExtension;
+
+  (* name is declared in the scope being parsed; only those that would
+     otherwise be poc's are kept *)
+  PROCEDURE Declare(name: ARRAY OF CHAR);
+  BEGIN
+    IF IsExtension(name) & (nDeclared < maxNames) THEN
+      COPY(name, declared[nDeclared]); INC(nDeclared)
+    END
+  END Declare;
+
+  PROCEDURE Declared(name: ARRAY OF CHAR): BOOLEAN;
+    VAR i: INTEGER;
+  BEGIN
+    i := nDeclared - 1;
+    WHILE (i >= 0) & (declared[i] # name) DO DEC(i) END;
+    RETURN i >= 0
+  END Declared;
+
+  (* A use of the unqualified name in tok, reported at at *)
+  PROCEDURE CheckName(at, tok: Oberon2S.Token);
+  BEGIN
+    IF IsExtension(tok.val^) & ~Declared(tok.val^) THEN Ext(at, tok.val^) END
+  END CheckName;
+
+  (* A use of q.n, q the first name of a designator: SYSTEM.INT32 and
+     its kind, named as written and reported at at; TRUE if q names
+     SYSTEM *)
+  PROCEDURE CheckSystem(at, q, n: Oberon2S.Token): BOOLEAN;
+    VAR what: ARRAY 600 OF CHAR; i, k: INTEGER;
+  BEGIN
+    IF (sys # "") & (q.val^ = sys) THEN
+      IF IsSystemExtension(n.val^) THEN
+        COPY(q.val^, what); i := 0; WHILE what[i] # 0X DO INC(i) END;
+        what[i] := "."; INC(i); k := 0;
+        WHILE n.val[k] # 0X DO what[i] := n.val[k]; INC(i); INC(k) END;
+        what[i] := 0X;
+        Ext(at, what)
+      END;
+      RETURN TRUE
+    END;
+    RETURN FALSE
+  END CheckSystem;
+
+  (* "_" and "$" in the identifier t, the first of them *)
+  PROCEDURE CheckChars;
+    VAR i: INTEGER;
+  BEGIN
+    i := 0;
+    WHILE (t.val[i] # 0X) & (t.val[i] # "_") & (t.val[i] # "$") DO INC(i) END;
+    IF t.val[i] = "_" THEN ExtAt(t.line, t.col + i, t.pos + i, '"_" in an identifier')
+    ELSIF t.val[i] = "$" THEN ExtAt(t.line, t.col + i, t.pos + i, '"$" in an identifier')
+    END
+  END CheckChars;
+
+  (* A hexadecimal constant of 16 digits, the first above 7: a 64-bit
+     pattern *)
+  PROCEDURE CheckHex;
+    VAR i, n: INTEGER;
+  BEGIN
+    n := 0; WHILE t.val[n] # 0X DO INC(n) END;
+    IF t.val[n - 1] = "H" THEN
+      i := 0; WHILE t.val[i] = "0" DO INC(i) END;
+      IF (n - 1 - i = 16) & (t.val[i] > "7") THEN
+        Ext(t, "a hexadecimal constant above MAX(HUGEINT), taken as a 64-bit pattern")
+      END
+    END
+  END CheckHex;
+
+  (* the name after END, in t, is name *)
+  PROCEDURE CheckEnd(name: ARRAY OF CHAR);
+  BEGIN
+    IF t.val^ # name THEN SemErr("the name after END is not the one declared") END
+  END CheckEnd;
+
+  (* "ident :=" begins a record literal's element *)
+  PROCEDURE IsFieldValue(): BOOLEAN;
+    VAR x: Oberon2S.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.kind = identSym) & (x.val^ = ":=")
+  END IsFieldValue;
+FIELDS
+  strict*: BOOLEAN;  (* report poc's extensions, as poc -strict *)
+CHARACTERS
+  letter = 'A' .. 'Z' + 'a' .. 'z'.
+  extra = "_$".
+  digit = "0123456789".
+  hexDigit = digit + "ABCDEF".
+  noQuote = ANY - '"' - '\r' - '\n'.
+  noApostrophe = ANY - "'" - '\r' - '\n'.
+TOKENS
+  ident = (letter | extra) { letter | digit | extra }.
+  number = digit { digit } | digit { hexDigit } 'H' | digit { digit } CONTEXT("..").
+  character = digit { hexDigit } 'X'.
+  real = digit { digit } '.' { digit } [ ('E' | 'D') [ '+' | '-' ] digit { digit } ].
+  string = '"' { noQuote } '"' | "'" { noApostrophe } "'".
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE CHR(9) .. CHR(13)
+PRODUCTIONS
+  Oberon2                         (. VAR name: ARRAY 256 OF CHAR; .)
+  =                               (. nDeclared := 0; sys := "" .)
+    "MODULE" Ident                (. COPY(t.val^, name) .)
+    ";" [ ImportList ] DeclSeq
+    [ "BEGIN" StatementSeq ]
+    "END" Ident                   (. CheckEnd(name) .)
+    ".".
+  ImportList = "IMPORT" Import { "," Import } ";".
+  Import                          (. VAR alias: ARRAY 256 OF CHAR; .)
+  = Ident                         (. COPY(t.val^, alias) .)
+    [ ":=" Ident ]                (. IF t.val^ = "SYSTEM" THEN COPY(alias, sys) END; Declare(alias) .).
+  DeclSeq                         (. VAR afterProc: BOOLEAN; .)
+  =                               (. afterProc := FALSE .)
+    { ( "CONST"                   (. IF afterProc THEN Ext(t, "a CONST, TYPE or VAR section after a procedure") END .)
+        { ConstDecl ";" }
+      | "TYPE"                    (. IF afterProc THEN Ext(t, "a CONST, TYPE or VAR section after a procedure") END .)
+        { TypeDecl ";" }
+      | "VAR"                     (. IF afterProc THEN Ext(t, "a CONST, TYPE or VAR section after a procedure") END .)
+        { VarDecl ";" }
+      | ProcDecl ";"              (. afterProc := TRUE .)
+      )
+    }.
+  ConstDecl                       (. VAR name: ARRAY 256 OF CHAR; .)
+  = IdentDef <name>               (. Declare(name) .)
+    "=" Expr.
+  TypeDecl                        (. VAR name: ARRAY 256 OF CHAR; .)
+  = IdentDef <name>               (. Declare(name) .)
+    "=" Type.
+  VarDecl
+  = [ "["                         (. Ext(t, "an external variable") .)
+      string [ "," string ] "]"
+    ]
+    IdentList <TRUE> ":" Type
+    [ ":="                        (. Ext(t, "a variable initializer") .)
+      Expr
+    ].
+  ProcDecl                        (. VAR name, rname: ARRAY 256 OF CHAR; proc: Oberon2S.Token;
+                                     bound: BOOLEAN; mark: INTEGER; .)
+  = "PROCEDURE"                   (. proc := t; bound := FALSE; rname := "" .)
+    ( "^" [ Receiver <rname>      (. bound := TRUE .)
+          ]
+      IdentDef <name>             (. IF ~bound THEN Declare(name) END; mark := nDeclared .)
+      [ FormalPars ]              (. nDeclared := mark .)
+    | "["                         (. Ext(proc, "an external procedure") .)
+      string [ "," string ] "]"
+      IdentDef <name>             (. Declare(name); mark := nDeclared .)
+      [ FormalPars ]              (. nDeclared := mark .)
+    | [ Receiver <rname>          (. bound := TRUE .)
+      ]
+      IdentDef <name>             (. IF ~bound THEN Declare(name) END;
+                                     mark := nDeclared; Declare(rname) .)
+      [ FormalPars ] ";"
+      DeclSeq
+      [ "BEGIN" StatementSeq ]
+      "END" Ident                 (. CheckEnd(name); nDeclared := mark .)
+    ).
+  Receiver <VAR name: ARRAY OF CHAR>
+  = "(" [ "VAR" ] Ident           (. COPY(t.val^, name) .)
+    ":" Ident                     (. CheckName(t, t) .)
+    ")".
+  FormalPars                      (. VAR colon: Oberon2S.Token; .)
+  = "(" [ FPSection { ";" FPSection } ] ")"
+    [ ":"                         (. colon := t .)
+      Qualident <colon>           (* poc reports a result type at the ":" *)
+    ].
+  FPSection = [ "VAR" ] ParamName { "," ParamName } ":" Type.
+  ParamName
+  = Ident                         (. Declare(t.val^) .)
+    [ "-"                         (. Ext(t, "a read-only parameter") .)
+    ].
+  IdentList <declare: BOOLEAN>    (. VAR name: ARRAY 256 OF CHAR; .)
+  = IdentDef <name>               (. IF declare THEN Declare(name) END .)
+    { "," IdentDef <name>         (. IF declare THEN Declare(name) END .)
+    }.
+  IdentDef <VAR name: ARRAY OF CHAR>
+  = Ident                         (. COPY(t.val^, name) .)
+    [ "*" | "-" ].
+  Type                            (. VAR mark: INTEGER; .)
+  = Qualident <NIL>
+  | "ARRAY" [ Expr { "," Expr } ] "OF" Type
+  | "RECORD" [ "(" Qualident <NIL> ")" ] FieldList { ";" FieldList } "END"
+  | "POINTER" "TO" Type
+  | "PROCEDURE"                   (. mark := nDeclared .)
+    [ FormalPars ]                (. nDeclared := mark .).
+  FieldList
+  = [ IdentList <FALSE> ":" Type
+      [ ":="                      (. Ext(t, "a record field initializer") .)
+        Expr
+      ]
+    ].
+  StatementSeq = Statement { ";" Statement }.
+  Statement
+  = [ Designator [ ":=" Expr ]
+    | "IF" Expr "THEN" StatementSeq
+      { "ELSIF" Expr "THEN" StatementSeq }
+      [ "ELSE" StatementSeq ] "END"
+    | "CASE" Expr "OF" Case { "|" Case } [ "ELSE" StatementSeq ] "END"
+    | "WHILE" Expr "DO" StatementSeq "END"
+    | "REPEAT" StatementSeq "UNTIL" Expr
+    | "FOR" Ident                 (. CheckName(t, t) .)
+      ":=" Expr "TO" Expr [ "BY" Expr ] "DO" StatementSeq "END"
+    | "LOOP" StatementSeq "END"
+    | "WITH" Guard "DO" StatementSeq { "|" Guard "DO" StatementSeq }
+      [ "ELSE" StatementSeq ] "END"
+    | "EXIT"
+    | "RETURN" [ Expr ]
+    ].
+  Case = [ Label { "," Label } ":" StatementSeq ].
+  Label = Expr [ ".." Expr ].
+  Guard = Qualident <NIL> ":" Qualident <NIL>.
+  Expr = SimpleExpr [ Relation SimpleExpr ].
+  Relation = "=" | "#" | "<" | "<=" | ">" | ">=" | "IN" | "IS".
+  SimpleExpr = [ "+" | "-" ] Term { AddOp Term }.
+  AddOp = "+" | "-" | "OR".
+  Term = Factor { MulOp Factor }.
+  MulOp = "*" | "/" | "DIV" | "MOD" | "&".
+  Factor                          (. VAR start: Oberon2S.Token; .)
+  =                               (. start := la .)
+    Designator
+    [ "{"                         (. Ext(start, "a record or array literal") .)
+      Elements "}"
+    ]
+  | number                        (. CheckHex .)
+  | character | real | string | "NIL"
+  | "{" Elements "}"
+  | "(" Expr ")"
+  | "~" Factor.
+  (* a set's elements, or, in a literal, its fields or elements; the
+     braces inside a literal are a literal of the element's type or a
+     set *)
+  Elements = [ Element { "," Element } ].
+  Element
+  = IF (IsFieldValue())
+    Ident ":=" Expr
+  | "[" Label { "," Label } "]" ":" Expr
+  | Expr [ ".." Expr ].
+  Designator                      (. VAR q: Oberon2S.Token; qualified, first: BOOLEAN; .)
+  = Ident                         (. q := t; qualified := FALSE; first := TRUE .)
+    { ( "." Ident                 (. IF first THEN qualified := CheckSystem(q, q, t) END .)
+      | "[" Expr { "," Expr } "]"
+      | "^"
+      | "(" [ Expr { "," Expr } ] ")"
+      )                           (. first := FALSE .)
+    }                             (. IF ~qualified THEN CheckName(q, q) END .).
+  Qualident <at: Oberon2S.Token>  (. VAR q: Oberon2S.Token; qualified: BOOLEAN; .)
+  = Ident                         (. q := t; qualified := FALSE;
+                                     IF at = NIL THEN at := q END .)
+    [ "." Ident                   (. qualified := CheckSystem(at, q, t) .)
+    ]                             (. IF ~qualified THEN CheckName(at, q) END .).
+  Ident = ident                   (. CheckChars .).
+END Oberon2.

@@ -38,7 +38,13 @@ chapter here points to its sections, written "RM §3.14".
   - [11.2 The code generator, in a field](#112-the-code-generator-in-a-field)
   - [11.3 The productions](#113-the-productions)
   - [11.4 Its errors](#114-its-errors)
-- [12. Where next](#12-where-next)
+- [12. A real language: poc's Oberon-2](#12-a-real-language-pocs-oberon-2)
+  - [12.1 One grammar, two languages](#121-one-grammar-two-languages)
+  - [12.2 A resolver in a literal](#122-a-resolver-in-a-literal)
+  - [12.3 Names: a small symbol table](#123-names-a-small-symbol-table)
+  - [12.4 What it does not check](#124-what-it-does-not-check)
+  - [12.5 Its tests](#125-its-tests)
+- [13. Where next](#13-where-next)
 
 ## 1. Introduction
 
@@ -98,6 +104,7 @@ The examples, chapter by chapter:
 | 9 | `examples/ignorecase` | `IGNORECASE` |
 | 10 | `examples/include` | a parser run from an action: include files |
 | 11 | `examples/taste` | Taste, a small compiler |
+| 12 | `examples/oberon2` | poc's Oberon-2, and a `-strict` mode |
 
 ## 2. A first grammar
 
@@ -1035,7 +1042,170 @@ examples/taste/bad.TAS:10:8: (pos 261) boolean type expected
 examples/taste/bad.TAS:11:3: (pos 307) x is undeclared
 ```
 
-## 12. Where next
+## 12. A real language: poc's Oberon-2
+
+`examples/oberon2` is a parser for Oberon-2 as poc takes it: the
+language of the Oberon-2 report and poc's extensions to it, the ones
+section 3 of poc's Reference Guide lists. With `-strict` it reports
+each extension it finds as an error, with the message `poc -strict`
+gives, so it checks that a program is plain Oberon-2:
+
+```sh
+oberon2 [-strict] file ...
+```
+
+It parses, and does not check types; section 12.4 says what that
+leaves out. It reads poc's own sources, and pococo's, without a
+message, and `make test` checks both.
+
+### 12.1 One grammar, two languages
+
+There is one grammar, for poc's language, and the parser has a field
+that says whether to report what is poc's own:
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+FIELDS
+  strict*: BOOLEAN;  (* report poc's extensions, as poc -strict *)
+```
+
+The main module sets it from the command line, for each file it
+parses:
+
+<!-- file: examples/oberon2/Oberon2Main.Mod -->
+```oberon
+    p := Oberon2P.NewParser(Oberon2S.NewScanner(b));
+    p.errors.fileName := Oberon2S.NewString(arg);
+    p.strict := strict;
+    p.Parse;
+```
+
+Each extension is in the grammar where the syntax has it, with an
+action that calls `Ext` with what it is; `Ext` reports it only if
+`strict` is set. A read-only parameter, `s-`:
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+  ParamName
+  = Ident                         (. Declare(t.val^) .)
+    [ "-"                         (. Ext(t, "a read-only parameter") .)
+    ].
+```
+
+and a record or array literal, `Point{x := 1, y := 2}`, reported at the
+name of its type, which the action keeps before the parser reads it:
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+  Factor                          (. VAR start: Oberon2S.Token; .)
+  =                               (. start := la .)
+    Designator
+    [ "{"                         (. Ext(start, "a record or array literal") .)
+      Elements "}"
+    ]
+```
+
+The others are the same: a variable or record field initializer, a
+`CONST`, `TYPE` or `VAR` section after a procedure, an external
+procedure or variable, `_` or `$` in an identifier, and a hexadecimal
+constant of 16 digits above `7FFFFFFFFFFFFFFFH`.
+
+### 12.2 A resolver in a literal
+
+In a literal, an element may be a field's value, `x := 1`, or an
+expression, as in a set, and both can begin with a name. A resolver
+looks at the token after the name (chapter 7):
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+  Element
+  = IF (IsFieldValue())
+    Ident ":=" Expr
+  | "[" Label { "," Label } "]" ":" Expr
+  | Expr [ ".." Expr ].
+```
+
+The number `1` in a range `1..5` is followed by `..`, which the scanner
+must not read as the start of a real, `1.`; a `CONTEXT` token says so
+(chapter 8):
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+  number = digit { digit } | digit { hexDigit } 'H' | digit { digit } CONTEXT("..").
+```
+
+### 12.3 Names: a small symbol table
+
+Some of poc's extensions are names: `HUGEINT`, `ASSERT`, `VAL` and the
+unsigned types, and `SYSTEM.INT32` and its kind. They are poc's only
+if the program has not declared them itself. The grammar keeps a
+small symbol table, in its declarations, of the names a program
+declares that are also extensions, innermost last, and a procedure's
+are dropped at its `END`:
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+  (* A use of the unqualified name in tok, reported at at *)
+  PROCEDURE CheckName(at, tok: Oberon2S.Token);
+  BEGIN
+    IF IsExtension(tok.val^) & ~Declared(tok.val^) THEN Ext(at, tok.val^) END
+  END CheckName;
+```
+
+It also keeps the name the module imports `SYSTEM` as, so that `IMPORT
+S := SYSTEM` makes `S.ADDRESS` poc's, and named as written. A program
+that declares its own `HUGEINT` and `ASSERT`, and imports `SYSTEM` as
+`S` (`examples/oberon2/Own.Mod`), gives two errors under `-strict`,
+the second at a `VAL` outside the procedure that declared its own:
+
+<!-- file: examples/oberon2/expected.txt -->
+```
+== Own -strict
+examples/oberon2/Own.Mod:12:6: (pos 231) S.ADDRESS is not in the Oberon-2 report (-strict)
+examples/oberon2/Own.Mod:27:10: (pos 467) VAL is not in the Oberon-2 report (-strict)
+status 1
+```
+
+Each error is where poc reports it, so the two can be compared line
+for line; poc reports a result type at the `:` before it, so
+`Qualident` takes the token to report at:
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+  FormalPars                      (. VAR colon: Oberon2S.Token; .)
+  = "(" [ FPSection { ";" FPSection } ] ")"
+    [ ":"                         (. colon := t .)
+      Qualident <colon>           (* poc reports a result type at the ":" *)
+    ].
+```
+
+### 12.4 What it does not check
+
+Some of poc's extensions are not syntax, and depend on types or
+values, which a parser does not know: an integer constant too large
+for `LONGINT`, a set element above `MAX(SET)`, indexing a string
+constant or taking its `LEN`, assigning an array of another type,
+`ORD` of a `SET`, comparing `SYSTEM.PTR` with another pointer type,
+and the address of an external procedure. `oberon2 -strict` does not
+report them; `poc -strict` does.
+
+poc reports some of the others only when its parser has found no
+error, so on a file with a read-only parameter, say, it may report
+fewer than `oberon2 -strict`, which reports every one it finds.
+
+### 12.5 Its tests
+
+`examples/oberon2` has a module with no extension, `Plain.Mod`; one
+for those poc's parser finds, `Syntax.Mod`; external declarations and
+literals, `Foreign.Mod`; the names, `Names.Mod`; a program's own
+names, `Own.Mod`; and errors of syntax, `Bad.Mod`. `make test` runs
+each with and without `-strict`, and checks the output against
+`expected.txt`, which agrees with `poc -strict`. It then parses
+pococo's sources and, if it finds them, poc's, in `../Peaseblossom/src`
+or the directory `make test POCSRC=dir` names, which must give no
+message.
+
+## 13. Where next
 
 - Every part of the notation, and the options in the grammar, such as
   `$module` and `$input`: RM
