@@ -44,7 +44,7 @@ TYPE
 
   (* a state of the automaton *)
   StateDesc = RECORD (Tab.StateDesc)
-    nr: INTEGER;  (* state number *)
+    nr: LONGINT;  (* state number *)
     firstAction: Action;  (* the transitions out of it, classes first *)
     endOf: Tab.Symbol;  (* the token it recognizes if it is final, or NIL *)
     ctx: BOOLEAN;  (* it is reached by a context transition *)
@@ -87,11 +87,11 @@ TYPE
     errors*: CocoS.Errors;
     ignoreCase*: BOOLEAN;  (* IGNORECASE: the scanner maps A .. Z to lower case *)
     hasCtxMoves*: BOOLEAN;  (* some token has a CONTEXT clause *)
-    maxStates: INTEGER;
-    lastStateNr: INTEGER;  (* the highest state number *)
+    maxStates: LONGINT;
+    lastStateNr: LONGINT;  (* the highest state number *)
     firstState: State;
     lastState: State;  (* the last state made *)
-    lastSimState: INTEGER;  (* the last state that is not melted *)
+    lastSimState: LONGINT;  (* the last state that is not melted *)
     curSy: Tab.Symbol;  (* the token being added (ConvertToStates) *)
     dirtyDFA: BOOLEAN;  (* MatchLiteral may have made it nondeterministic *)
     firstMelted: Melted;
@@ -548,7 +548,7 @@ BEGIN
 END NewMelted;
 
 (* the states melted into state nr *)
-PROCEDURE (dfa: DFA) MeltedSet (nr: INTEGER): BitSet.Set;
+PROCEDURE (dfa: DFA) MeltedSet (nr: LONGINT): BitSet.Set;
   VAR m: Melted;
 BEGIN
   m := dfa.firstMelted;
@@ -568,7 +568,7 @@ END StateWithSet;
 (* the states a leads to, melted states taken apart, the token they
    recognize, and whether one is reached by a context transition *)
 PROCEDURE (dfa: DFA) GetTargetStates (a: Action; VAR targets: BitSet.Set; VAR endOf: Tab.Symbol; VAR ctx: BOOLEAN);
-  VAR t: Target; stateNr: INTEGER; later: Tab.Symbol;
+  VAR t: Target; stateNr: LONGINT; later: Tab.Symbol;
 BEGIN
   targets := BitSet.New(dfa.maxStates); endOf := NIL; ctx := FALSE;
   t := a.target;
@@ -907,8 +907,8 @@ END GenComment;
    (PLAN.md D8). *)
 PROCEDURE (dfa: DFA) GenLiterals;
   VAR key: POINTER TO ARRAY OF Tab.Codes; klen: POINTER TO ARRAY OF LONGINT;
-    knr: POINTER TO ARRAY OF INTEGER;
-    i, j, k, n: INTEGER; ch, maxLen: LONGINT; name: Tab.String;
+    knr: POINTER TO ARRAY OF LONGINT;
+    i, j, k, n: LONGINT; ch, maxLen: LONGINT; name: Tab.String;
     lit: ARRAY 8 OF CHAR;  (* what holds the token: "s.tval" or "lit" *)
     litLen: ARRAY 8 OF CHAR;  (* its length: "s.tlen" or "j" *)
 
@@ -937,7 +937,7 @@ PROCEDURE (dfa: DFA) GenLiterals;
   END Less;
 
   PROCEDURE Add (sym: Tab.Symbol);
-    VAR j: INTEGER; val: Tab.Codes; len: LONGINT;
+    VAR j: LONGINT; val: Tab.Codes; len: LONGINT;
   BEGIN
     IF sym.tokenKind = Tab.litToken THEN
       name := dfa.tab.LiteralOf(sym);

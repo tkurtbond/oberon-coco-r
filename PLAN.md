@@ -1927,6 +1927,32 @@ Decided (2026-12-15), measured as E14 was:
   `examples/oberon2/Recover.Mod` (thirteen), each error reported.
 - **Documentation**: User Manual §12.6 and §15.5.
 
+### Enhancement E16: Robustness: pococo on damaged and outsized grammars
+
+Done. pococo was run, with a time and memory limit, on grammars no
+test had given it (2026-12-15), with scratch scripts:
+
+- **Damaged grammars**: each of the repo's 78 grammars (`src`,
+  `oberon-text`, `examples`, `tests`, `tests/testsuite`) with a token
+  deleted, doubled, replaced, swapped or inserted, a byte inserted, or
+  the text cut short: 31,200 grammars with one change, and 19,500 with
+  two to eight. None trapped, hung, or ended without a message and
+  status 0 or 1.
+- **Against Coco/R for C#**: 3,450 damaged copies of the test suite's
+  grammars, given to both. Where only one found an error, it was one
+  of the known differences: a section given twice (pococo warns, C#
+  stops), text before `COMPILER` (C# skips it), `'ab'` (pococo reads
+  `"ab"`, with a warning, RM §8.4.4) and a character above 255 under
+  byte input (RM §8.4.5). No missing message was found.
+- **Outsized grammars**: 47 grammars at or past a size: identifiers,
+  strings and actions of 100,000 characters, 5,000 to 33,000 tokens,
+  productions, classes, alternatives or nested brackets, 2,000,000
+  lines, 20,000 nested comments, an unclosed one, and binary input.
+  Two trapped, and a count past 32767 of any kind trapped: B7.
+- **Not changed**: a range such as `CHR(200) .. CHR(10)` is an empty
+  set, without a message, as in C#. 33,000 tokens take 49 seconds, and
+  33,000 productions 19 (E17 looks at speed).
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path
@@ -1994,3 +2020,19 @@ skips to a statement's start, `end` or `EOF`; the output is the same,
 and without the `WEAK`s it is the same too. Chapter 6 says what each
 does, and it and RM §3.14 say where to put a `SYNC` in an iteration.
 Found by E14.
+
+### Bug B7: More than 32767 nodes, states or symbols trap under -O2
+
+Fixed. Built under `-O2`, where `INTEGER` has 16 bits, pococo kept
+the numbers and counts of symbols, graph nodes, character classes and
+DFA states, and the parser generator's error numbers and condition
+sets, in `INTEGER`s. A grammar with more than 32767 of any of them
+trapped: "index out of range", or, for a token string of 32767
+characters, "Too many, or zero or negative number of, elements in
+dynamic array". Under `-OC` all of them were fine. They are now
+`LONGINT`s, with the loops over them and the cross reference's count
+of lines. `make test` generates a grammar with a 33,000-character
+token and 33,000 nodes. RM §9.2 now says the generated scanner and
+parser still keep token kinds, states and error numbers in
+`INTEGER`s, so a grammar past 32767 of them needs `-OC` for its
+parser. Found by E16.

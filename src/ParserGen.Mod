@@ -62,10 +62,10 @@ TYPE
     importPos*: Tab.Position;  (* the grammar's IMPORT list, or NIL *)
     globalPos*: Tab.Position;  (* its GLOBAL declarations, or NIL *)
     fieldsPos*: Tab.Position;  (* its FIELDS, or NIL *)
-    errorNr: INTEGER;  (* the highest error number *)
+    errorNr: LONGINT;  (* the highest error number *)
     curSy: Tab.Symbol;  (* the symbol whose production is being written *)
     symSet: Sets;  (* the sets that StartOf tests, 0 .. nSets-1 *)
-    nSets: INTEGER;  (* set 0 is the union of the SYNC sets *)
+    nSets: LONGINT;  (* set 0 is the union of the SYNC sets *)
     fram: Tab.Frame;  (* the frame *)
     gen: Texts.Writer;  (* the parser *)
     err: Texts.Writer;  (* the error messages *)
@@ -220,8 +220,8 @@ END GenErrorMsg;
 (* ---------- Conditions ---------- *)
 
 (* the number of the set s in symSet, added if it is new *)
-PROCEDURE (pgen: ParserGen) NewCondSet (s: BitSet.Set): INTEGER;
-  VAR i: INTEGER; new: Sets;
+PROCEDURE (pgen: ParserGen) NewCondSet (s: BitSet.Set): LONGINT;
+  VAR i: LONGINT; new: Sets;
 BEGIN
   FOR i := 1 TO pgen.nSets - 1 DO  (* not set 0, the SYNC sets *)
     IF s.Equals(pgen.symSet[i]) THEN RETURN i END
@@ -273,7 +273,7 @@ END PutCaseLabels;
    alternatives, none starts with a resolver, and their first sets do
    not overlap (no LL(1) warning) *)
 PROCEDURE (pgen: ParserGen) UseCase (p: Tab.Node): BOOLEAN;
-  VAR s1, s2: BitSet.Set; nAlts: INTEGER;
+  VAR s1, s2: BitSet.Set; nAlts: LONGINT;
 BEGIN
   IF p.typ # Tab.alt THEN RETURN FALSE END;
   nAlts := 0; s1 := BitSet.New(pgen.tab.terminals.count);
@@ -392,7 +392,7 @@ END GenCode;
 
 (* the pragmas' actions, in Get *)
 PROCEDURE (pgen: ParserGen) GenCodePragmas;
-  VAR i: INTEGER; sym: Tab.Symbol;
+  VAR i: LONGINT; sym: Tab.Symbol;
 BEGIN
   FOR i := 0 TO pgen.tab.pragmas.count - 1 DO
     sym := pgen.tab.pragmas.Get(i);
@@ -415,7 +415,7 @@ END GenProcedureHeading;
 (* forward declarations of the productions, so that they can call each
    other in any order; not with $5 *)
 PROCEDURE (pgen: ParserGen) GenForwardRefs;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   IF ~pgen.tab.ddt[5] THEN
     FOR i := 0 TO pgen.tab.nonterminals.count - 1 DO
@@ -426,7 +426,7 @@ BEGIN
 END GenForwardRefs;
 
 PROCEDURE (pgen: ParserGen) GenProductions;
-  VAR i: INTEGER; sym: Tab.Symbol;
+  VAR i: LONGINT; sym: Tab.Symbol;
 BEGIN
   FOR i := 0 TO pgen.tab.nonterminals.count - 1 DO
     sym := pgen.tab.nonterminals.Get(i); pgen.curSy := sym;
@@ -465,7 +465,7 @@ END Show;
 (* the parser, from the frame Parser.FRM, kept for tab.WriteOutputs;
    nothing, with an error, if there is no frame *)
 PROCEDURE (pgen: ParserGen) WriteParser*;
-  VAR t: Texts.Text; i: INTEGER; nSetsPos, msgPos: LONGINT;
+  VAR t: Texts.Text; i: LONGINT; nSetsPos, msgPos: LONGINT;
     parser, scanner: ARRAY CRF.pathLength OF CHAR;
 BEGIN
   pgen.errorNr := -1; pgen.curSy := NIL;

@@ -1740,7 +1740,11 @@ pococo follows Coco/R for C#; this is where it differs, and why
 pococo began as V2.2's sources, and since PLAN.md D4 has C#'s design:
 
 - **No fixed limits**: V2.2 had at most 300 symbols, 1500 graph nodes,
-  and so on, in module globals; pococo is limited by memory only.
+  and so on, in module globals; pococo is limited by memory only,
+  built under either of poc's size models (PLAN.md B7). The scanner
+  and parser it generates keep token kinds, scanner states and error
+  numbers in `INTEGER`s, so a grammar with more than 32767 of any of
+  them needs its parser built under `-OC`.
 - **The generated scanner and parser are objects**, each with its own
   state, where V2.2's were modules with global state, one at a time.
 - **The scanner takes the longest token**, going back to it, as C#'s

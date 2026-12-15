@@ -81,7 +81,7 @@ TYPE
 
   Symbol* = POINTER TO SymbolDesc;
   SymbolDesc* = RECORD
-    n*: INTEGER;  (* number, in the order of the symbols' kind *)
+    n*: LONGINT;  (* number, in the order of the symbols' kind *)
     typ*: INTEGER;  (* t, nt or pr *)
     name*: String;
     text*: String;  (* as the traces and messages show it: the name, or
@@ -101,7 +101,7 @@ TYPE
   END;
 
   NodeDesc* = RECORD
-    n*: INTEGER;  (* number *)
+    n*: LONGINT;  (* number *)
     typ*: INTEGER;  (* t, nt, wt, chr, clas, any, eps, sem, sync, alt, iter, opt, rslv *)
     next*: Node;  (* the next node in the sequence *)
     down*: Node;  (* alt: the next alternative *)
@@ -127,7 +127,7 @@ TYPE
 
   CharClass* = POINTER TO CharClassDesc;
   CharClassDesc* = RECORD
-    n*: INTEGER;  (* number *)
+    n*: LONGINT;  (* number *)
     name*: String;
     set*: CharSet.Set
   END;
@@ -136,21 +136,21 @@ TYPE
   Symbols = POINTER TO ARRAY OF Symbol;
   SymbolList* = POINTER TO SymbolListDesc;
   SymbolListDesc* = RECORD
-    count-: INTEGER;
+    count-: LONGINT;
     elem: Symbols
   END;
 
   Nodes = POINTER TO ARRAY OF Node;
   NodeList* = POINTER TO NodeListDesc;
   NodeListDesc* = RECORD
-    count-: INTEGER;
+    count-: LONGINT;
     elem: Nodes
   END;
 
   CharClasses = POINTER TO ARRAY OF CharClass;
   ClassList* = POINTER TO ClassListDesc;
   ClassListDesc* = RECORD
-    count-: INTEGER;
+    count-: LONGINT;
     elem: CharClasses
   END;
 
@@ -233,7 +233,7 @@ END NewSymbolList;
 
 (* append sym to l *)
 PROCEDURE (l: SymbolList) Add* (sym: Symbol);
-  VAR new: Symbols; i: INTEGER;
+  VAR new: Symbols; i: LONGINT;
 BEGIN
   IF l.count = LEN(l.elem^) THEN
     NEW(new, 2 * LEN(l.elem^));
@@ -256,7 +256,7 @@ BEGIN
 END NewNodeList;
 
 PROCEDURE (l: NodeList) Add* (n: Node);
-  VAR new: Nodes; i: INTEGER;
+  VAR new: Nodes; i: LONGINT;
 BEGIN
   IF l.count = LEN(l.elem^) THEN
     NEW(new, 2 * LEN(l.elem^));
@@ -278,7 +278,7 @@ BEGIN
 END NewClassList;
 
 PROCEDURE (l: ClassList) Add* (c: CharClass);
-  VAR new: CharClasses; i: INTEGER;
+  VAR new: CharClasses; i: LONGINT;
 BEGIN
   IF l.count = LEN(l.elem^) THEN
     NEW(new, 2 * LEN(l.elem^));
@@ -439,7 +439,7 @@ END WriteTyp;
 
 (* the terminals in s, from column indent, in lines of less than 80 *)
 PROCEDURE (tab: Tab) PrintSet* (s: BitSet.Set; indent: LONGINT);
-  VAR col, len: LONGINT; i: INTEGER; sym: Symbol;
+  VAR col, len, i: LONGINT; sym: Symbol;
 BEGIN
   col := indent;
   FOR i := 0 TO tab.terminals.count - 1 DO
@@ -587,7 +587,7 @@ END NewSym;
 
 (* the terminal or nonterminal called name, or NIL *)
 PROCEDURE (tab: Tab) FindSym* (name: ARRAY OF CHAR): Symbol;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   FOR i := 0 TO tab.terminals.count - 1 DO
     IF tab.terminals.elem[i].name^ = name THEN RETURN tab.terminals.elem[i] END
@@ -631,7 +631,7 @@ END LiteralOf;
 
 (* give the pragmas numbers after the terminals' *)
 PROCEDURE (tab: Tab) RenumberPragmas*;
-  VAR i, n: INTEGER;
+  VAR i, n: LONGINT;
 BEGIN
   n := tab.terminals.count;
   FOR i := 0 TO tab.pragmas.count - 1 DO tab.pragmas.elem[i].n := n; INC(n) END
@@ -644,7 +644,7 @@ END RenumberPragmas;
 PROCEDURE (tab: Tab) WriteTokenConsts* (VAR w: Texts.Writer);
 
   PROCEDURE List (l: SymbolList);
-    VAR i: INTEGER; sym: Symbol; c: CHAR;
+    VAR i: LONGINT; sym: Symbol; c: CHAR;
   BEGIN
     FOR i := 0 TO l.count - 1 DO
       sym := l.elem[i]; c := sym.name[0];
@@ -682,7 +682,7 @@ BEGIN
 END PrintSym;
 
 PROCEDURE (tab: Tab) PrintSymbolTable*;
-  VAR i: INTEGER; l: Literal;
+  VAR i: LONGINT; l: Literal;
 BEGIN
   BeginLine(tab.w, tab.trace);
   Texts.WriteString(tab.w, "Symbol Table:"); Texts.WriteLn(tab.w);
@@ -862,7 +862,7 @@ BEGIN
 END DelSubGraph;
 
 PROCEDURE (tab: Tab) PrintNodes*;
-  VAR i: INTEGER; p: Node; c: CharClass;
+  VAR i: LONGINT; p: Node; c: CharClass;
 BEGIN
   BeginLine(tab.w, tab.trace);
   Texts.WriteString(tab.w, "Graph nodes:"); Texts.WriteLn(tab.w);
@@ -910,7 +910,7 @@ BEGIN
 END NewCharClass;
 
 PROCEDURE (tab: Tab) FindCharClass* (name: ARRAY OF CHAR): CharClass;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   FOR i := 0 TO tab.classes.count - 1 DO
     IF tab.classes.elem[i].name^ = name THEN RETURN tab.classes.elem[i] END
@@ -920,7 +920,7 @@ END FindCharClass;
 
 (* the class whose set equals s, or NIL (C#'s FindCharClass(CharSet)) *)
 PROCEDURE (tab: Tab) FindCharClassSet* (s: CharSet.Set): CharClass;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   FOR i := 0 TO tab.classes.count - 1 DO
     IF s.Equals(tab.classes.elem[i].set) THEN RETURN tab.classes.elem[i] END
@@ -943,7 +943,7 @@ BEGIN
 END WriteCh;
 
 PROCEDURE (tab: Tab) WriteCharClasses*;
-  VAR i: INTEGER; c: CharClass; r: CharSet.Range;
+  VAR i: LONGINT; c: CharClass; r: CharSet.Range;
 BEGIN
   BeginLine(tab.w, tab.trace);
   FOR i := 0 TO tab.classes.count - 1 DO
@@ -1004,7 +1004,7 @@ BEGIN
 END First;
 
 PROCEDURE (tab: Tab) CompFirstSets;
-  VAR i: INTEGER; sym: Symbol;
+  VAR i: LONGINT; sym: Symbol;
 BEGIN
   FOR i := 0 TO tab.nonterminals.count - 1 DO
     sym := tab.nonterminals.elem[i];
@@ -1033,7 +1033,7 @@ BEGIN
 END CompFollow;
 
 PROCEDURE (tab: Tab) Complete (sym: Symbol);
-  VAR i: INTEGER; s: Symbol;
+  VAR i: LONGINT; s: Symbol;
 BEGIN
   IF ~tab.visited.Get(sym.n) THEN
     tab.visited.Set(sym.n, TRUE);
@@ -1049,7 +1049,7 @@ BEGIN
 END Complete;
 
 PROCEDURE (tab: Tab) CompFollowSets;
-  VAR i: INTEGER; sym: Symbol;
+  VAR i: LONGINT; sym: Symbol;
 BEGIN
   FOR i := 0 TO tab.nonterminals.count - 1 DO
     sym := tab.nonterminals.elem[i];
@@ -1123,7 +1123,7 @@ BEGIN
 END FindAS;
 
 PROCEDURE (tab: Tab) CompAnySets;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   FOR i := 0 TO tab.nonterminals.count - 1 DO tab.FindAS(tab.nonterminals.elem[i].graph) END
 END CompAnySets;
@@ -1163,7 +1163,7 @@ BEGIN
 END CompSync;
 
 PROCEDURE (tab: Tab) CompSyncSets;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   tab.allSyncSets := BitSet.New(tab.terminals.count);
   tab.allSyncSets.Set(tab.eofSy.n, TRUE);
@@ -1175,7 +1175,7 @@ END CompSyncSets;
 
 (* give the ANY nodes every terminal but EOF *)
 PROCEDURE (tab: Tab) SetupAnys*;
-  VAR i: INTEGER; p: Node;
+  VAR i: LONGINT; p: Node;
 BEGIN
   FOR i := 0 TO tab.nodes.count - 1 DO
     p := tab.nodes.elem[i];
@@ -1187,7 +1187,7 @@ BEGIN
 END SetupAnys;
 
 PROCEDURE (tab: Tab) CompDeletableSymbols*;
-  VAR i: INTEGER; sym: Symbol; changed: BOOLEAN; s: ARRAY 256 OF CHAR;
+  VAR i: LONGINT; sym: Symbol; changed: BOOLEAN; s: ARRAY 256 OF CHAR;
 BEGIN
   REPEAT
     changed := FALSE;
@@ -1209,7 +1209,7 @@ END CompDeletableSymbols;
 
 (* the first, follow, ANY and SYNC sets *)
 PROCEDURE (tab: Tab) CompSymbolSets*;
-  VAR i: INTEGER; sym: Symbol; p: Node;
+  VAR i: LONGINT; sym: Symbol; p: Node;
 BEGIN
   tab.CompDeletableSymbols;
   tab.CompFirstSets;
@@ -1272,7 +1272,7 @@ BEGIN
 END GetSingles;
 
 PROCEDURE (tab: Tab) NoCircularProductions* (): BOOLEAN;
-  VAR ok, changed, onLeftSide, onRightSide: BOOLEAN; i, j: INTEGER;
+  VAR ok, changed, onLeftSide, onRightSide: BOOLEAN; i, j: LONGINT;
     sym: Symbol; singles: NodeList; list, last, n, m, prev, c: CNode;
     msg: ARRAY 256 OF CHAR;
 BEGIN
@@ -1333,7 +1333,7 @@ BEGIN
 END LL1Error;
 
 PROCEDURE (tab: Tab) CheckOverlap (s1, s2: BitSet.Set; cond: INTEGER; at: Node);
-  VAR i: INTEGER; sym: Symbol;
+  VAR i: LONGINT; sym: Symbol;
 BEGIN
   FOR i := 0 TO tab.terminals.count - 1 DO
     sym := tab.terminals.elem[i];
@@ -1373,7 +1373,7 @@ BEGIN
 END CheckAlts;
 
 PROCEDURE (tab: Tab) CheckLL1*;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   FOR i := 0 TO tab.nonterminals.count - 1 DO
     tab.curSy := tab.nonterminals.elem[i]; tab.CheckAlts(tab.curSy.graph)
@@ -1429,7 +1429,7 @@ BEGIN
 END CheckRes;
 
 PROCEDURE (tab: Tab) CheckResolvers*;
-  VAR i: INTEGER;
+  VAR i: LONGINT;
 BEGIN
   FOR i := 0 TO tab.nonterminals.count - 1 DO
     tab.curSy := tab.nonterminals.elem[i]; tab.CheckRes(tab.curSy.graph, FALSE)
@@ -1438,7 +1438,7 @@ END CheckResolvers;
 
 (* whether every nonterminal has a production *)
 PROCEDURE (tab: Tab) NtsComplete* (): BOOLEAN;
-  VAR i, j: INTEGER; sym: Symbol; p: Node; complete: BOOLEAN; s: ARRAY 256 OF CHAR;
+  VAR i, j: LONGINT; sym: Symbol; p: Node; complete: BOOLEAN; s: ARRAY 256 OF CHAR;
 BEGIN
   complete := TRUE;
   FOR i := 0 TO tab.nonterminals.count - 1 DO
@@ -1475,7 +1475,7 @@ END MarkReachedNts;
 
 (* whether the start symbol reaches every nonterminal *)
 PROCEDURE (tab: Tab) AllNtReached* (): BOOLEAN;
-  VAR i: INTEGER; sym: Symbol; ok: BOOLEAN; s: ARRAY 256 OF CHAR;
+  VAR i: LONGINT; sym: Symbol; ok: BOOLEAN; s: ARRAY 256 OF CHAR;
 BEGIN
   ok := TRUE;
   tab.visited := BitSet.New(tab.nonterminals.count);
@@ -1507,7 +1507,7 @@ END IsTerm;
 
 (* whether every nonterminal derives a string of terminals *)
 PROCEDURE (tab: Tab) AllNtToTerm* (): BOOLEAN;
-  VAR i: INTEGER; sym: Symbol; changed, ok: BOOLEAN; mark: BitSet.Set;
+  VAR i: LONGINT; sym: Symbol; changed, ok: BOOLEAN; mark: BitSet.Set;
 BEGIN
   ok := TRUE;
   mark := BitSet.New(tab.nonterminals.count);  (* the nonterminals that derive terminals *)
@@ -1547,12 +1547,12 @@ TYPE
   XRefEntryDesc = RECORD
     sym: Symbol;
     lines: Lines;  (* declared: -line; used: line *)
-    n: INTEGER;
+    n: LONGINT;
     next: XRefEntry  (* in the order of the names *)
   END;
 
 PROCEDURE AddLine (e: XRefEntry; line: LONGINT);
-  VAR new: Lines; i: INTEGER;
+  VAR new: Lines; i: LONGINT;
 BEGIN
   IF e.n = LEN(e.lines^) THEN
     NEW(new, 2 * LEN(e.lines^));
@@ -1566,7 +1566,7 @@ END AddLine;
    order of their names *)
 PROCEDURE (tab: Tab) XRef*;
   VAR tEntries, ntEntries: POINTER TO ARRAY OF XRefEntry; list, e, prev, q: XRefEntry;
-    i: INTEGER; col: LONGINT; p: Node;
+    i, col: LONGINT; p: Node;
 
   PROCEDURE Entry (sym: Symbol): XRefEntry;
     VAR e: XRefEntry;
@@ -1586,8 +1586,8 @@ PROCEDURE (tab: Tab) XRef*;
 
 BEGIN
   NEW(tEntries, tab.terminals.count + 1); NEW(ntEntries, tab.nonterminals.count + 1);
-  FOR i := 0 TO SHORT(LEN(tEntries^)) - 1 DO tEntries[i] := NIL END;
-  FOR i := 0 TO SHORT(LEN(ntEntries^)) - 1 DO ntEntries[i] := NIL END;
+  FOR i := 0 TO LEN(tEntries^) - 1 DO tEntries[i] := NIL END;
+  FOR i := 0 TO LEN(ntEntries^) - 1 DO ntEntries[i] := NIL END;
   list := NIL;
   FOR i := 0 TO tab.nonterminals.count - 1 DO  (* the lines where they are declared *)
     e := Entry(tab.nonterminals.elem[i]); AddLine(e, -e.sym.line)

@@ -164,6 +164,12 @@ test: $(COCO) test-target
 	# $$checkEOF: on unless the grammar turns it off, as options.ATG does
 	grep -q 'Expect(0)' $(OUT)/ProgP.Mod
 	! grep -q 'Expect(0)' $(OUT)/OptP.Mod
+	# a grammar with more than 32767 nodes and DFA states, which pococo
+	# handles under -O2 as well (PLAN.md B7)
+	mkdir -p $(BUILDDIR)/big && awk 'BEGIN { printf "COMPILER Big\nTOKENS\n  t = \""; \
+	  for (i = 0; i < 33000; i++) printf "a"; printf "\".\nPRODUCTIONS\nBig = t"; \
+	  for (i = 0; i < 33000; i++) printf " \"b\""; print ".\nEND Big." }' > $(BUILDDIR)/big/Big.ATG
+	$(COCO) -frames frames -o $(BUILDDIR)/big $(BUILDDIR)/big/Big.ATG > /dev/null
 	# the scanner and parser generated for states.ATG and parser.ATG, and
 	# the scanners for chars.ATG and decls.ATG
 	cd $(OUT) && ln -sf ../../tests/ScanTest.Mod . && $(POC) $(POCFLAGS) -o scantest ScanTest.Mod
