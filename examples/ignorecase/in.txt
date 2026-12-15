@@ -1,0 +1,5 @@
+BEGIN
+  print Hello;
+  PRINT World;
+  Print mIxEd;
+End

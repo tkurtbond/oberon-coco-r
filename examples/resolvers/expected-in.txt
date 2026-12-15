@@ -1,0 +1,9 @@
+label start
+assign to x
+  convert to Real
+  name y
+  name z
+label again
+assign to y
+  convert to Real
+status 0

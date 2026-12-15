@@ -17,8 +17,9 @@ completely: the command line, the grammar notation, the scanner and
 parser it generates, the frames, its use as a library, every message
 it gives with what it means and how to fix it, and how it differs
 from Coco/R for C# and from Coco/R V2.2. `man pococo` describes the
-command line. A User Manual, showing how to use pococo by examples, is
-to come (PLAN.md D9.5).
+command line. `docs/user-manual.md`, the User Manual, shows how to
+use pococo by examples, from a first grammar to the Taste compiler;
+start there.
 
 For background and history: pococo's notation is that of Coco/R for
 C#, whose User Manual (`UserManual.pdf`, on Coco/R's home page,
@@ -88,8 +89,14 @@ traces and the exit status. Errors and warnings are reported as
   a stack machine, its `read` statements reading `input` or standard
   input. Its symbol table is in the grammar's declarations, and its
   code generator, `CodeGen`, is a module of its own.
+- `examples/first/`, `scanner/`, `errors/`, `recovery/`,
+  `resolvers/`, `ignorecase/`: the User Manual's examples (a first
+  grammar, a scanner alone, a main module with its own `Errors`, SYNC
+  and WEAK, resolvers, IGNORECASE), each with its inputs and the
+  output expected for them (`expected-*.txt`).
 
-`make test` generates, compiles and runs each of them.
+`make test` generates, compiles and runs each of them, and checks
+the output of those that have an `expected-*.txt`.
 
 ## Layout
 
@@ -116,6 +123,7 @@ traces and the exit status. Errors and warnings are reported as
   `messages.txt`, and test programs for the scanners and parsers it
   generates, its sets, and its use as a library.
 - `docs/reference-manual.md`: the Reference Manual (PLAN.md D9.4).
+- `docs/user-manual.md`: the User Manual (PLAN.md D9.5).
 - `COPYING`: the GNU General Public License, version 2 (see below).
 - `PLAN.md`: what was done and what is left.
 

@@ -1,0 +1,56 @@
+COMPILER Res
+(* Resolvers: "L:" labels a statement and "x = e;" assigns, both
+   starting with a name, so a resolver looks at the token after it.
+   "type T;" declares a type name, and "(T) e" converts e to T, which
+   "(" also starts; a resolver asks whether the name in the parentheses
+   is a type's. *)
+IMPORT Out;
+  VAR types: ARRAY 32 OF ARRAY 32 OF CHAR; n: INTEGER;
+
+  PROCEDURE IsLabel(): BOOLEAN;
+    VAR x: ResS.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.kind = identSym) & (x.val^ = ":")
+  END IsLabel;
+
+  PROCEDURE IsType(name: ARRAY OF CHAR): BOOLEAN;
+    VAR i: INTEGER;
+  BEGIN
+    i := 0; WHILE (i < n) & (types[i] # name) DO INC(i) END;
+    RETURN i < n
+  END IsType;
+
+  PROCEDURE IsCast(): BOOLEAN;
+    VAR x: ResS.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.val^ = "(") & (x.kind = identSym) & IsType(x.val^)
+  END IsCast;
+CHARACTERS
+  letter = 'a' .. 'z' + 'A' .. 'Z'.
+  digit = '0' .. '9'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit }.
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Res =                           (. n := 0 .)
+    { Stat }.
+  Stat
+  = "type" ident                  (. IF n < LEN(types) THEN COPY(t.val^, types[n]); INC(n) END .)
+    ";"
+  | IF (IsLabel())
+    ident                         (. Out.String("label "); Out.String(t.val^); Out.Ln .)
+    ":"
+  | ident                         (. Out.String("assign to "); Out.String(t.val^); Out.Ln .)
+    "=" Expr ";".
+  Expr = Term { "+" Term }.
+  Term
+  = IF (IsCast())
+    "(" ident                     (. Out.String("  convert to "); Out.String(t.val^); Out.Ln .)
+    ")" Term
+  | "(" Expr ")"
+  | ident                         (. Out.String("  name "); Out.String(t.val^); Out.Ln .)
+  | number.
+END Res.

@@ -29,3 +29,33 @@ examples/taste/Taste.ATG:219:3: (pos 8910) warning: LL1 warning in Stat: "else" 
  +parser +scanner generated
 0 errors detected
 status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/first/List.ATG checking +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/scanner/Lex.ATG checking
+examples/scanner/Lex.ATG:16:3: (pos 479) warning: Lex deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/errors/Conf.ATG checking
+examples/errors/Conf.ATG:27:3: (pos 723) warning: Conf deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/recovery/Prog.ATG checking +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/resolvers/Res.ATG checking
+examples/resolvers/Res.ATG:38:3: (pos 1085) warning: Res deletable
+ +parser +scanner generated
+0 errors detected
+status 0
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+examples/ignorecase/Case.ATG checking +parser +scanner generated
+0 errors detected
+status 0

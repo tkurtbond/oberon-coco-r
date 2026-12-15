@@ -1220,7 +1220,7 @@ utf8`; `tests/input.ATG` has the errors of `$input`, and
 
 ### Development D9: Examples, tests and documentation
 
-Open: D9.1 and D9.6 are done.
+Done (2026-12-14): D9.1 to D9.6 are done.
 
 Decided (2026-12-14):
 - The program is `pococo`, not `coco`: the Oberon it generates is for
@@ -1390,7 +1390,7 @@ pococo cannot hide a missing frame.
 
 #### Phase D9.5: User Manual
 
-Open. A User Manual that shows how to use this Coco/R, with examples
+Done (2026-12-14). A User Manual that shows how to use this Coco/R, with examples
 that build and run (and that `make test` checks, so they stay right):
 writing a first grammar, a scanner alone, a calculator with
 attributes and actions, a main module with its own `Errors`, error
@@ -1398,6 +1398,23 @@ recovery with SYNC and WEAK, resolving LL(1) conflicts, CONTEXT
 tokens, a parser run from an action (include files), IGNORECASE, and
 the Taste compiler of D9.1 as the larger example. It refers to the
 Reference Manual for the details. This closes E5.
+
+Done as `docs/user-manual.md`: twelve numbered chapters with a
+Contents list, citing the Reference Manual as "RM §n.n", linked. Six
+new examples, each with a grammar, a main module, inputs and the
+output expected for them: `examples/first` (a first grammar),
+`scanner` (the scanner alone, comments and a comment not closed),
+`errors` (a main module with its own `Errors`, SemErr and Warning),
+`recovery` (SYNC and WEAK), `resolvers` (IF resolvers using `la` and
+`Peek`), `ignorecase`. The calc, context, include and Taste examples
+have chapters of their own; Taste's shows its symbol table in the
+declarations, CodeGen in a field, its productions and its errors.
+`make test` builds and runs the new examples on their inputs and
+compares the output with `expected-<input>.txt`, and
+`tests/quotes.awk` checks that every code block the manual marks with
+`<!-- file: path -->` is in that file, as whole lines, so the manual
+cannot drift from the examples. README, the Reference Manual, the man
+page and AGENTS.md point to it.
 
 ## Enhancements
 
@@ -1436,12 +1453,13 @@ past 32767.
 
 ### Enhancement E5: Documentation of the grammar notation
 
-Open. `oberon-text/Coco.Tool` (`src/Coco.Tool` until D4.7) is the only guide in the repo and is written for
+Done (2026-12-14). `oberon-text/Coco.Tool` (`src/Coco.Tool` until D4.7) was the only guide in the repo and is written for
 the Oberon system. Write a plain guide to the notation and to writing a
 main module for a generated compiler, or find Coco.Report and point to
 it.
-D9.4 (Reference Manual) and D9.5 (User Manual) do this. D9.4 is
-done: `docs/reference-manual.md` documents the notation; D9.5 is left.
+D9.4 (Reference Manual) and D9.5 (User Manual) did this:
+`docs/reference-manual.md` documents the notation, and
+`docs/user-manual.md` shows how to write grammars and main modules.
 
 ### Enhancement E6: Byte position in error messages
 

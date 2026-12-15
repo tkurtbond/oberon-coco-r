@@ -6,8 +6,8 @@ generating Oberon-2 for poc. This manual documents it completely: the
 command line, the grammar notation, the scanner and parser it
 generates, the frames they are made from, its use as a library, every
 message it gives, and how it differs from Coco/R for C# and from
-Coco/R V2.2. The User Manual (to come, PLAN.md D9.5) shows how to use
-it, by examples.
+Coco/R V2.2. The [User Manual](user-manual.md) shows how to use it,
+by examples.
 
 ## Contents
 

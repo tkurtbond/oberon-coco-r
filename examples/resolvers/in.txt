@@ -1,0 +1,4 @@
+type Real;
+start:
+x = (Real) y + (z) + 1;
+again: y = ((Real) 2);

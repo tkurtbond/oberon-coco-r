@@ -1,0 +1,17 @@
+COMPILER Lex
+(* A scanner used on its own: LexMain calls LexS's Scan and prints each
+   token. The parser, which pococo generates too, is not used. *)
+CHARACTERS
+  letter = 'a' .. 'z' + 'A' .. 'Z'.
+  digit = '0' .. '9'.
+  noQuote = ANY - '"' - '\n'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit } [ "." digit { digit } ].
+  string = '"' { noQuote } '"'.
+COMMENTS FROM "(*" TO "*)" NESTED
+COMMENTS FROM "--" TO '\n'
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Lex = { ident | number | string | "+" | "-" | ":=" | "(" | ")" }.
+END Lex.

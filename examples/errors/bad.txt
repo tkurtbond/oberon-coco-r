@@ -1,0 +1,4 @@
+width = 80;
+height = 0;   # a warning
+width = 72;   # an error: given twice
+depth 3;      # a syntax error

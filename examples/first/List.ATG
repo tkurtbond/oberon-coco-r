@@ -1,0 +1,15 @@
+COMPILER List
+(* A first grammar: lists of names and numbers, which may hold lists,
+   such as (1, (a, b2), (), 42). The parser only checks its input. *)
+CHARACTERS
+  letter = 'a' .. 'z' + 'A' .. 'Z'.
+  digit = '0' .. '9'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit }.
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  List = "(" [ Item { "," Item } ] ")".
+  Item = ident | number | List.
+END List.

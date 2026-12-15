@@ -1,0 +1,7 @@
+examples/recovery/bad.txt:2:1: (pos 6) ';' expected
+13
+examples/recovery/bad.txt:4:5: (pos 34) invalid Term
+5
+examples/recovery/bad.txt:6:3: (pos 54) '=' expected
+6
+status 1

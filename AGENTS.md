@@ -7,7 +7,8 @@ It began as a port of Coco/R V2.2, the ETH Oberon version (the first
 commit, and the tag `v2.2-poc`); since PLAN.md D4 it has the design of
 Coco/R for C#. `README.md` says what it is and how to build it;
 `docs/reference-manual.md`, the Reference Manual, documents it
-completely;
+completely; `docs/user-manual.md`, the User Manual, shows how to use
+it by examples;
 `PLAN.md` holds the work, numbered D (development), E (enhancements),
 B (bug fixes). Cite the ID in commit messages.
 
@@ -84,6 +85,12 @@ make clean
     errors, in one process (`expected-twice.txt`), and must write the
     same modules as separate runs and none for a run with errors;
   - the examples, generated, compiled and run, and `target/calc`;
+    the User Manual's examples (first, scanner, errors, recovery,
+    resolvers, ignorecase; `EXAMPLES` in GNUmakefile), each run on
+    its `*.txt` inputs and compared with `expected-<input>.txt`;
+  - the User Manual's quotes: a code block after a
+    `<!-- file: path -->` line must appear, as whole lines, in that
+    file (`tests/quotes.awk`);
     Taste's listing and output (`examples/taste/expected.txt`; C#'s,
     but for the addresses after a 4-byte CONST), from a file and from
     standard input, and its errors (`expected-errors.txt`).
@@ -119,7 +126,10 @@ make clean
   programs above.
 - `examples/`: calc, context (a CONTEXT token), include (a parser
   run from an action) and taste (C#'s Taste, PLAN.md D9.1), with their
-  input and output.
+  input and output; and the User Manual's first, scanner, errors,
+  recovery, resolvers and ignorecase (PLAN.md D9.5). A change to an
+  example the User Manual quotes means changing the quote too, or
+  `make test` fails.
 - `man/pococo.1`: the man page, in mdoc. Keep its SYNOPSIS and options
   in step with `CocoMain`'s usage line; `make test` checks the
   SYNOPSIS, and the sections must stay in mdoc's order.

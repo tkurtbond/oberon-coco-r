@@ -1,0 +1,15 @@
+COMPILER Case
+(* IGNORECASE: the keywords, and the letters in the character sets, are
+   matched whatever their case, but a token's text is as written *)
+IMPORT Out;
+IGNORECASE
+CHARACTERS
+  letter = 'a' .. 'z'.
+TOKENS
+  ident = letter { letter }.
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Case = "begin" { "print" ident (. Out.String(t.val^); Out.Ln .)
+                   ";" }
+         "end".
+END Case.

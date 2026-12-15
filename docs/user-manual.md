@@ -1,0 +1,1050 @@
+# pococo User Manual
+
+pococo is Coco/R, the compiler generator by Hanspeter Mössenböck, in
+Oberon-2, built with poc, the Peaseblossom Oberon-2 compiler, and
+generating Oberon-2 for poc. This manual shows how to use it, by
+examples, from a first grammar to a small compiler. The
+[Reference Manual](reference-manual.md) gives the details: each
+chapter here points to its sections, written "RM §3.14".
+
+## Contents
+
+- [1. Introduction](#1-introduction)
+  - [1.1 What pococo does](#11-what-pococo-does)
+  - [1.2 What you need](#12-what-you-need)
+  - [1.3 The examples](#13-the-examples)
+- [2. A first grammar](#2-a-first-grammar)
+  - [2.1 The grammar](#21-the-grammar)
+  - [2.2 Generating the scanner and parser](#22-generating-the-scanner-and-parser)
+  - [2.3 A main module](#23-a-main-module)
+  - [2.4 Compiling and running](#24-compiling-and-running)
+  - [2.5 What pococo checks](#25-what-pococo-checks)
+- [3. The scanner on its own](#3-the-scanner-on-its-own)
+- [4. Attributes and actions: a calculator](#4-attributes-and-actions-a-calculator)
+  - [4.1 The grammar](#41-the-grammar)
+  - [4.2 Productions become procedures](#42-productions-become-procedures)
+  - [4.3 Oberon for the parser: IMPORT, GLOBAL, FIELDS](#43-oberon-for-the-parser-import-global-fields)
+  - [4.4 Running it](#44-running-it)
+- [5. Reporting errors your own way](#5-reporting-errors-your-own-way)
+- [6. Error recovery: SYNC and WEAK](#6-error-recovery-sync-and-weak)
+- [7. LL(1) conflicts and resolvers](#7-ll1-conflicts-and-resolvers)
+  - [7.1 The conflict](#71-the-conflict)
+  - [7.2 Resolvers](#72-resolvers)
+- [8. CONTEXT tokens](#8-context-tokens)
+- [9. Ignoring case](#9-ignoring-case)
+- [10. A parser run from an action: include files](#10-a-parser-run-from-an-action-include-files)
+- [11. A larger example: Taste](#11-a-larger-example-taste)
+  - [11.1 The symbol table, in the grammar's declarations](#111-the-symbol-table-in-the-grammars-declarations)
+  - [11.2 The code generator, in a field](#112-the-code-generator-in-a-field)
+  - [11.3 The productions](#113-the-productions)
+  - [11.4 Its errors](#114-its-errors)
+- [12. Where next](#12-where-next)
+
+## 1. Introduction
+
+### 1.1 What pococo does
+
+You describe a language in an attributed grammar, a file `X.ATG`: its
+characters, its tokens, and its syntax, as productions in extended
+BNF, with Oberon code in them that says what to do with what is
+recognized. pococo reads it and writes two Oberon modules: `XS`, a
+scanner, which splits the input into tokens, and `XP`, a parser, which
+checks that the tokens follow the syntax, runs your code, and reports
+errors. A main module of yours opens the input, makes a scanner and a
+parser, and calls `Parse`.
+
+### 1.2 What you need
+
+- poc, the Peaseblossom Oberon-2 compiler.
+- pococo: `make` in its sources builds `build/pococo`, and `make
+  install` installs it in `~/.local`, with its frames, the templates
+  it makes the modules from. An installed pococo finds its frames by
+  itself; a pococo run from the sources is given them with `-frames
+  frames` (RM [§2.4](reference-manual.md#24-frame-files)).
+- For scanners that read UTF-8 (RM
+  [§3.18](reference-manual.md#318-unicode-what-the-grammar-and-the-scanner-read)),
+  pounicode, the Unicode library for poc, and `poc -library-path
+  ~/.local/lib/poc`. No example here needs it.
+
+### 1.3 The examples
+
+Each chapter has its example in a directory of `examples/`, with a
+grammar, a main module, and inputs with the output they give
+(`expected-*.txt`). `make test` generates, compiles and runs each of
+them, and checks that the code this manual quotes is in their files,
+so what you read here is what runs.
+
+To try an example, copy it to a directory of its own, so the
+generated files do not go among the sources:
+
+```sh
+mkdir -p ~/try/first && cp examples/first/List.ATG examples/first/ListMain.Mod ~/try/first
+cd ~/try/first
+pococo List.ATG
+poc -o listmain ListMain.Mod
+```
+
+The examples, chapter by chapter:
+
+| Chapter | Directory | What it shows |
+|---|---|---|
+| 2 | `examples/first` | a grammar that only checks its input |
+| 3 | `examples/scanner` | the scanner used on its own |
+| 4 | `examples/calc` | attributes and actions: a calculator |
+| 5 | `examples/errors` | reporting errors your own way |
+| 6 | `examples/recovery` | error recovery with `SYNC` and `WEAK` |
+| 7 | `examples/resolvers` | LL(1) conflicts and resolvers |
+| 8 | `examples/context` | `CONTEXT` tokens |
+| 9 | `examples/ignorecase` | `IGNORECASE` |
+| 10 | `examples/include` | a parser run from an action: include files |
+| 11 | `examples/taste` | Taste, a small compiler |
+
+## 2. A first grammar
+
+### 2.1 The grammar
+
+The first example recognizes lists such as `(1, (a, b2), (), 42)`:
+names and numbers between parentheses, separated by commas, where an
+item may be a list itself.
+
+<!-- file: examples/first/List.ATG -->
+```
+COMPILER List
+(* A first grammar: lists of names and numbers, which may hold lists,
+   such as (1, (a, b2), (), 42). The parser only checks its input. *)
+CHARACTERS
+  letter = 'a' .. 'z' + 'A' .. 'Z'.
+  digit = '0' .. '9'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit }.
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  List = "(" [ Item { "," Item } ] ")".
+  Item = ident | number | List.
+END List.
+```
+
+A grammar begins with `COMPILER` and the name of the language, and
+ends with `END` and the name again. Between them come the scanner's
+sections and then the parser's:
+
+- `CHARACTERS` names sets of characters: `letter` is the letters,
+  written as two ranges joined by `+` (RM
+  [§3.5](reference-manual.md#35-characters-character-sets)).
+- `TOKENS` says what the tokens look like, in the notation of the
+  productions, built from character sets: a name is a letter and then
+  letters and digits, and a number is digits (RM
+  [§3.6](reference-manual.md#36-tokens)).
+- `COMMENTS` says how comments begin and end; these nest (RM
+  [§3.8](reference-manual.md#38-comments)).
+- `IGNORE` lists the characters skipped between tokens, here tabs and
+  line ends; blanks are always skipped (RM
+  [§3.9](reference-manual.md#39-ignore)).
+- `PRODUCTIONS` gives the syntax. `[ ... ]` is optional, `{ ... }`
+  repeats zero or more times, `|` separates alternatives, and the
+  strings, `"("`, `","` and `")"`, are tokens too, literals, which need
+  no declaration (RM [§3.10](reference-manual.md#310-productions)).
+  The first production, the one named after the grammar, is the start
+  symbol.
+
+### 2.2 Generating the scanner and parser
+
+```
+$ pococo List.ATG
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+List.ATG checking +parser +scanner generated
+0 errors detected
+```
+
+pococo checks the grammar, and writes `ListS.Mod`, the scanner, and
+`ListP.Mod`, the parser, beside it. `-o dir` writes them elsewhere
+(RM [§2.2](reference-manual.md#22-options)).
+
+### 2.3 A main module
+
+<!-- file: examples/first/ListMain.Mod -->
+```oberon
+MODULE ListMain;
+(* listmain file: says "ok" if file holds a list; if not, its errors go
+   to standard error and the status is 1 *)
+IMPORT Args, Out, Err, ListS, ListP;
+VAR name: ARRAY 256 OF CHAR; b: ListS.Buffer; p: ListP.Parser;
+BEGIN
+  Args.Get(1, name); b := ListS.OpenFile(name);
+  IF b = NIL THEN Err.String("cannot read "); Err.String(name); Err.Ln; HALT(2) END;
+  p := ListP.NewParser(ListS.NewScanner(b));
+  p.errors.fileName := ListS.NewString(name);
+  p.Parse;
+  IF p.errors.count = 0 THEN Out.String("ok"); Out.Ln ELSE HALT(1) END
+END ListMain.
+```
+
+`OpenFile` reads the whole file into a buffer, or returns `NIL` if it
+cannot. `NewScanner` makes a scanner that reads the buffer, and
+`NewParser` a parser that reads the scanner's tokens. Setting
+`p.errors.fileName` puts the file's name at the start of each message.
+`Parse` parses the input from the start symbol to its end, and
+`p.errors.count` says how many errors it found.
+
+### 2.4 Compiling and running
+
+```
+$ poc -o listmain ListMain.Mod
+$ ./listmain good.txt
+ok
+```
+
+poc compiles `ListS.Mod` and `ListP.Mod` too, as `ListMain` imports
+them. On `bad.txt`,
+
+<!-- file: examples/first/bad.txt -->
+```
+(1, (* a comment *)
+ (a b2), 42
+```
+
+the parser reports
+
+<!-- file: examples/first/expected-bad.txt -->
+```
+examples/first/bad.txt:2:5: (pos 24) ')' expected
+```
+
+at line 2, column 5, which is byte 24 of the file: after `a`, the
+list must go on with `,` or end with `)`. The other error, the missing
+`)` at the end, is not reported: after an error, the parser reports
+the next only when it has got back in step with the input, which
+chapter 6 shows how to help it do. The messages and what each means
+are in RM [§8](reference-manual.md#8-messages); a syntax error's in
+RM [§5.4](reference-manual.md#54-syntax-errors).
+
+### 2.5 What pococo checks
+
+pococo checks that the grammar is complete (each name used is defined,
+each production can be reached and can end) and that it is LL(1): that
+the parser can always choose what to do by looking at the next token
+alone. What it finds goes to standard error, as errors, which stop it
+writing the modules, or warnings, which do not (RM
+[§3.16](reference-manual.md#316-ll1-and-the-grammar-checks)). Chapter 7
+shows a grammar that is not LL(1), and what to do about it.
+
+## 3. The scanner on its own
+
+The scanner can be used without the parser, to split text into
+tokens. A grammar still needs productions, but its main module need
+not import the parser.
+
+<!-- file: examples/scanner/Lex.ATG -->
+```
+COMPILER Lex
+(* A scanner used on its own: LexMain calls LexS's Scan and prints each
+   token. The parser, which pococo generates too, is not used. *)
+CHARACTERS
+  letter = 'a' .. 'z' + 'A' .. 'Z'.
+  digit = '0' .. '9'.
+  noQuote = ANY - '"' - '\n'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit } [ "." digit { digit } ].
+  string = '"' { noQuote } '"'.
+COMMENTS FROM "(*" TO "*)" NESTED
+COMMENTS FROM "--" TO '\n'
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Lex = { ident | number | string | "+" | "-" | ":=" | "(" | ")" }.
+END Lex.
+```
+
+- `ANY - '"' - '\n'` is every character but a quote and a line end (RM
+  [§3.13](reference-manual.md#313-any)), so a string is a quote, any
+  characters on the same line, and a quote.
+- A number may have a fraction: `"."` in a token is the character
+  `.`.
+- There are two kinds of comment: `(* ... *)`, which nest, and `--` to
+  the end of the line.
+- The literals, `"+"` to `")"`, need only be used in a production to
+  become tokens.
+
+pococo warns `Lex deletable`: the start symbol can match nothing, so
+an empty input is a correct one. That is what is meant here.
+
+<!-- file: examples/scanner/LexMain.Mod -->
+```oberon
+MODULE LexMain;
+(* lexmain file: prints the tokens of file, one to a line, with their
+   line, column and kind *)
+IMPORT Args, Out, Err, LexS;
+VAR name: ARRAY 256 OF CHAR; b: LexS.Buffer; s: LexS.Scanner; t: LexS.Token;
+BEGIN
+  Args.Get(1, name); b := LexS.OpenFile(name);
+  IF b = NIL THEN Err.String("cannot read "); Err.String(name); Err.Ln; HALT(2) END;
+  s := LexS.NewScanner(b);
+  s.errors.fileName := LexS.NewString(name);
+  REPEAT
+    t := s.Scan();
+    Out.Int(t.line, 0); Out.Char(":"); Out.Int(t.col, 0); Out.Char(" ");
+    CASE t.kind OF
+    | LexS.EOFSym: Out.String("end")
+    | LexS.identSym: Out.String("name ")
+    | LexS.numberSym: Out.String("number ")
+    | LexS.stringSym: Out.String("string ")
+    | LexS.maxT: Out.String("unknown ")
+    ELSE Out.String("symbol ")
+    END;
+    Out.String(t.val^); Out.Ln
+  UNTIL t.kind = LexS.EOFSym;
+  IF s.errors.count > 0 THEN HALT(1) END
+END LexMain.
+```
+
+`Scan` returns the next token: its `kind`, a number; its `line` and
+`col`; and `val`, its text. The scanner module has a constant for each
+named token, the name with `Sym` after it, `identSym`, and `EOFSym`
+for the end of the input. Literals have kinds but no names. A
+character that begins no token gives a token of kind `maxT` (RM
+[§4.2](reference-manual.md#42-constants-and-types)). On
+
+<!-- file: examples/scanner/in.txt -->
+```
+-- a line comment
+total := (price + 2.50) - "a string" (* (* nested *) comment *)
+x1 ? y
+```
+
+it prints
+
+<!-- file: examples/scanner/expected-in.txt -->
+```
+2:1 name total
+2:7 symbol :=
+2:10 symbol (
+2:11 name price
+2:17 symbol +
+2:19 number 2.50
+2:23 symbol )
+2:25 symbol -
+2:27 string "a string"
+3:1 name x1
+3:4 unknown ?
+3:6 name y
+4:1 end
+```
+
+The scanner reports one error of its own, a comment the end of the
+input cuts off, through its `errors`:
+
+<!-- file: examples/scanner/expected-open.txt -->
+```
+1:1 name a
+examples/scanner/open.txt:1:3: (pos 2) comment not closed
+3:1 end
+```
+
+The scanner reads on as long as some token could still match, and
+takes the longest (RM
+[§4.4](reference-manual.md#44-line-ends-longest-match-comments)): `x1`
+is one name, not `x` and `1`. `Peek` and `ResetPeek` look at the
+tokens ahead without taking them (RM
+[§4.3](reference-manual.md#43-procedures)); chapter 7 uses them.
+
+## 4. Attributes and actions: a calculator
+
+### 4.1 The grammar
+
+A parser that only checks its input is seldom enough. This one
+computes: it prints the value of each expression ended by `;`.
+
+<!-- file: examples/calc/Calc.ATG -->
+```
+COMPILER Calc
+(* A calculator: each expression ended by ";" is printed. It shows the
+   parser's sections (PLAN.md D3.5): GLOBAL for module-level
+   declarations and FIELDS for the parser's own state. *)
+IMPORT Out;
+GLOBAL
+  CONST maxNumber = 1000000;
+FIELDS
+  results*: LONGINT;  (* the values printed *)
+CHARACTERS
+  digit = "0123456789".
+  eol = '\n'.
+  cr = CHR(13).
+TOKENS
+  number = digit {digit}.
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE eol + cr + '\t' + CHR(32)
+PRODUCTIONS
+  Calc                    (. VAR v: LONGINT; .)
+  =                       (. p.results := 0 .)
+    { Expr <v>            (. Out.Int(v, 0); Out.Ln; INC(p.results) .)
+      ";" }.
+  Expr <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Term <v> { "+" Term <w> (. v := v + w .) | "-" Term <w> (. v := v - w .) }.
+  Term <VAR v: LONGINT>   (. VAR w: LONGINT; .)
+  = Factor <v> { "*" Factor <w> (. v := v * w .) }.
+  Factor <VAR v: LONGINT> (. VAR i: INTEGER; .)
+  = number                (. v := 0; i := 0;
+                             WHILE t.val[i] # 0X DO v := v * 10 + ORD(t.val[i]) - ORD("0"); INC(i) END;
+                             IF v > maxNumber THEN SemErr("number too large") END .)
+  | "(" Expr <v> ")".
+END Calc.
+```
+
+### 4.2 Productions become procedures
+
+Each production becomes a procedure of the parser, and each use of a
+production a call of it:
+
+- **Attributes**, in `<...>`, are its parameters. `Expr <VAR v:
+  LONGINT>` declares a VAR parameter, through which `Expr` returns the
+  value of the expression, and `Expr <v>` passes the variable `v` (RM
+  [§3.11](reference-manual.md#311-attributes)).
+- **Semantic actions**, in `(. ... .)`, are Oberon statements, run
+  when the parser gets to them (RM
+  [§3.12](reference-manual.md#312-semantic-actions)). An action right
+  after the production's name, before the `=`, holds its local
+  declarations: `(. VAR w: LONGINT; .)`.
+- In an action, `t` is the token just recognized, and `t.val^` its
+  text: after `number`, the digits. `SemErr(msg)` reports an error at
+  `t`. The other names an action can use are in RM
+  [§5.3](reference-manual.md#53-inside-parse-what-actions-can-use).
+
+So `Expr` calls `Term` for the first operand, and then, for each `+`
+or `-`, `Term` again for the next one, adding or subtracting it.
+
+### 4.3 Oberon for the parser: IMPORT, GLOBAL, FIELDS
+
+After the grammar's name come Oberon declarations for the parser
+module (RM
+[§3.3](reference-manual.md#33-the-parsers-oberon-import-declarations-global-fields)):
+
+- `IMPORT` adds modules to the parser's imports: here `Out`, to print.
+- Declarations after it (constants, types, variables, procedures) go
+  inside `Parse`, beside the productions, where the actions can use
+  them; chapter 5 has one.
+- `GLOBAL` holds declarations for the module itself, outside `Parse`:
+  `maxNumber` here.
+- `FIELDS` adds fields to the parser's record: `results` is how many
+  values were printed, which the main module can read after `Parse`.
+  An action reaches the parser as `p`: `INC(p.results)`.
+
+### 4.4 Running it
+
+The main module, `CalcMain.Mod`, is `ListMain` with the names changed.
+On
+
+<!-- file: examples/calc/in.txt -->
+```
+1 + 2 * 3;
+(* c (* n *) *) (10 - 4) * 7;
+```
+
+it prints
+
+<!-- file: examples/calc/expected.txt -->
+```
+7
+42
+```
+
+and on `bad.txt`, which has two syntax errors,
+
+<!-- file: examples/calc/expected-bad.txt -->
+```
+examples/calc/bad.txt:1:5: (pos 4) invalid Factor
+1
+examples/calc/bad.txt:2:7: (pos 12) ')' expected
+6
+4
+```
+
+`invalid Factor` means that no alternative of `Factor` can start with
+the token found, `;`. The parser goes on after it, with `v` as it
+was, so it prints values for the lines with errors too: a compiler
+would check `p.errors.count` before using what it computed.
+
+## 5. Reporting errors your own way
+
+The parser reports errors through its `errors`, an object of type
+`XP.Errors`, which writes them to standard error as
+`file:line:col: (pos N) message`. To report them another way, extend
+the type and override `Error` and `Warning`, the two procedures every
+message goes through (RM
+[§5.2](reference-manual.md#52-constants-types-and-procedures)).
+
+This grammar reads settings, `name = value;`. A setting given twice
+is an error, reported with `SemErr`, and a value of 0 a warning, with
+`Warning`. The list of names is in the declarations after `IMPORT`,
+inside `Parse`, so each parse has its own, and `Add` can call
+`SemErr`.
+
+<!-- file: examples/errors/Conf.ATG -->
+```
+COMPILER Conf
+(* Settings, name = value; one to a line. A name given twice is an
+   error, and a value of 0 a warning. ConfMain reports them its own
+   way. *)
+IMPORT Out;
+  VAR names: ARRAY 64 OF ARRAY 32 OF CHAR; n: INTEGER;
+
+  PROCEDURE Add(name: ARRAY OF CHAR);
+    VAR i: INTEGER;
+  BEGIN
+    i := 0; WHILE (i < n) & (names[i] # name) DO INC(i) END;
+    IF i < n THEN SemErr("setting given twice")
+    ELSIF n < LEN(names) THEN COPY(name, names[n]); INC(n)
+    END
+  END Add;
+FIELDS
+  settings*: INTEGER;
+CHARACTERS
+  letter = 'a' .. 'z' + 'A' .. 'Z' + '_'.
+  digit = '0' .. '9'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit }.
+COMMENTS FROM "#" TO '\n'
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Conf =                 (. n := 0 .)
+    { Setting }          (. p.settings := n .)
+    .
+  Setting = ident        (. Add(t.val^) .)
+    "=" number           (. IF t.val^ = "0" THEN Warning("value is 0") END .)
+    ";".
+END Conf.
+```
+
+The main module reports each message on standard output as `line L,
+column C: message`, and counts the warnings, which `Errors` does not:
+
+<!-- file: examples/errors/ConfMain.Mod -->
+```oberon
+TYPE
+  Errors = POINTER TO ErrorsDesc;
+  ErrorsDesc = RECORD (ConfP.ErrorsDesc)
+    warnings: LONGINT
+  END;
+```
+
+<!-- file: examples/errors/ConfMain.Mod -->
+```oberon
+PROCEDURE (e: Errors) Error*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
+BEGIN
+  Report(line, col, "", msg); INC(e.count)
+END Error;
+
+PROCEDURE (e: Errors) Warning*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
+BEGIN
+  Report(line, col, "warning: ", msg); INC(e.warnings)
+END Warning;
+```
+
+`Error` must count the error in `count`, as the one it replaces does.
+The main module gives the parser and the scanner the new object
+before `Parse`, so the scanner's errors come to it too:
+
+<!-- file: examples/errors/ConfMain.Mod -->
+```oberon
+  p := ConfP.NewParser(ConfS.NewScanner(b));
+  NEW(e); e.count := 0; e.warnings := 0; e.fileName := NIL;
+  p.errors := e; p.scanner.errors := e;
+  p.Parse;
+```
+
+On
+
+<!-- file: examples/errors/bad.txt -->
+```
+width = 80;
+height = 0;   # a warning
+width = 72;   # an error: given twice
+depth 3;      # a syntax error
+```
+
+it prints
+
+<!-- file: examples/errors/expected-bad.txt -->
+```
+line 2, column 10: warning: value is 0
+line 3, column 1: setting given twice
+line 4, column 7: '=' expected
+3 settings, 2 errors, 1 warnings
+```
+
+The three settings are `width`, `height` and `depth`, whose name was
+read before the error. Syntax errors come through `Error` too: the
+parser's `SynErr` makes the message, `'=' expected`, and passes it on.
+
+## 6. Error recovery: SYNC and WEAK
+
+After a syntax error the parser must get back in step with the input
+before it can find the next error. Two marks in the grammar help it
+(RM [§3.14](reference-manual.md#314-error-recovery-sync-and-weak)):
+
+- `SYNC` marks a place, such as the start of a statement, where the
+  parser, if the next token cannot come there, skips tokens until one
+  that can.
+- `WEAK` marks a token that is often left out or mistyped, such as a
+  `;` between statements: if it is missing, the parser reports it and
+  goes on with what comes next.
+
+This grammar has assignments, `x = e;`, and `print e;`, and ends with
+`end`. The variables are in the declarations, as in chapter 5.
+
+<!-- file: examples/recovery/Prog.ATG -->
+```
+PRODUCTIONS
+  Prog =                       (. n := 0 .)
+    { SYNC Stat } "end".
+  Stat                         (. VAR i: INTEGER; v: LONGINT; .)
+  = ident                      (. i := Find(t.val^) .)
+    "=" Expr <v> WEAK ";"      (. IF i < n THEN values[i] := v END .)
+  | "print" Expr <v> WEAK ";"  (. Out.Int(v, 0); Out.Ln .).
+```
+
+On a program with three errors,
+
+<!-- file: examples/recovery/bad.txt -->
+```
+a = 6
+b = a + 1;
+print a + b;
+c = = 3;
+print b - 2;
+x y z;
+print a;
+end
+```
+
+it reports each of them, and runs the statements that have none:
+
+<!-- file: examples/recovery/expected-bad.txt -->
+```
+examples/recovery/bad.txt:2:1: (pos 6) ';' expected
+13
+examples/recovery/bad.txt:4:5: (pos 34) invalid Term
+5
+examples/recovery/bad.txt:6:3: (pos 54) '=' expected
+6
+```
+
+- The `;` missing after `a = 6` is weak, so the parser reports it and
+  goes on with `b`, which can start a statement: the assignment is
+  done, and `print a + b` prints 13.
+- `c = = 3;` has no expression after the first `=`. The parser reports
+  `invalid Term`, and at the `SYNC` before the next statement skips
+  to `print`, so `print b - 2` prints 5.
+- In `x y z;` the `=` is missing; the parser gets back in step at
+  `print a`.
+
+Without `SYNC` and `WEAK` the same program gives only the first two
+errors and prints only 13: after `invalid Term` the parser does not
+get back in step, and the statements after it do not run.
+
+Put `SYNC` where the language has tokens that are seldom missing and
+easy to find again, such as before a statement or a declaration, and
+`WEAK` on separators. Only tokens can be weak.
+
+## 7. LL(1) conflicts and resolvers
+
+### 7.1 The conflict
+
+pococo's parsers choose between alternatives by the next token alone.
+When two alternatives can start with the same token, the grammar is
+not LL(1), and pococo warns. This grammar has statements of three
+kinds:
+
+- `type T;` declares `T` as the name of a type;
+- `L:` is a label;
+- `x = e;` is an assignment, in which `(T) e` converts `e` to the type
+  `T`.
+
+A label and an assignment both start with a name, and a conversion
+and an expression in parentheses both start with `(`. Without help,
+pococo says:
+
+```
+Res.ATG:46:5: (pos 1363) warning: LL1 warning in Stat: ident is start of several alternatives
+Res.ATG:53:5: (pos 1623) warning: LL1 warning in Term: "(" is start of several alternatives
+```
+
+and the parser would always take the first alternative. Often the
+grammar can be rewritten so that the alternatives differ, by moving
+what they start with in front of them (RM
+[§8.2.3](reference-manual.md#82-the-grammar-analysis)). When it
+cannot, or should not, a resolver decides.
+
+### 7.2 Resolvers
+
+A resolver, `IF ( condition )` at the start of an alternative, makes
+the parser take that alternative when the condition, an Oberon
+expression, is TRUE (RM [§3.15](reference-manual.md#315-resolvers)):
+
+<!-- file: examples/resolvers/Res.ATG -->
+```
+  Stat
+  = "type" ident                  (. IF n < LEN(types) THEN COPY(t.val^, types[n]); INC(n) END .)
+    ";"
+  | IF (IsLabel())
+    ident                         (. Out.String("label "); Out.String(t.val^); Out.Ln .)
+    ":"
+  | ident                         (. Out.String("assign to "); Out.String(t.val^); Out.Ln .)
+    "=" Expr ";".
+  Expr = Term { "+" Term }.
+  Term
+  = IF (IsCast())
+    "(" ident                     (. Out.String("  convert to "); Out.String(t.val^); Out.Ln .)
+    ")" Term
+  | "(" Expr ")"
+  | ident                         (. Out.String("  name "); Out.String(t.val^); Out.Ln .)
+  | number.
+```
+
+The conditions are procedures in the grammar's declarations. In
+them, `la` is the next token, the one the parser has not yet taken,
+and `scanner.Peek()` returns the tokens after it, one at a time;
+`scanner.ResetPeek` starts again after `la`. A label is a name
+followed by `:`:
+
+<!-- file: examples/resolvers/Res.ATG -->
+```
+  PROCEDURE IsLabel(): BOOLEAN;
+    VAR x: ResS.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.kind = identSym) & (x.val^ = ":")
+  END IsLabel;
+```
+
+A conversion is `(` followed by the name of a type, which only the
+names declared so far can tell, so `IsCast` looks in them:
+
+<!-- file: examples/resolvers/Res.ATG -->
+```
+  PROCEDURE IsCast(): BOOLEAN;
+    VAR x: ResS.Token;
+  BEGIN
+    scanner.ResetPeek; x := scanner.Peek();
+    RETURN (la.val^ = "(") & (x.kind = identSym) & IsType(x.val^)
+  END IsCast;
+```
+
+On
+
+<!-- file: examples/resolvers/in.txt -->
+```
+type Real;
+start:
+x = (Real) y + (z) + 1;
+again: y = ((Real) 2);
+```
+
+the parser prints
+
+<!-- file: examples/resolvers/expected-in.txt -->
+```
+label start
+assign to x
+  convert to Real
+  name y
+  name z
+label again
+assign to y
+  convert to Real
+```
+
+`(z)` is an expression in parentheses, as `z` is no type. pococo
+checks resolvers too: one where there is no conflict, or after the
+alternative it competes with, gives a warning (RM
+[§8.2.5](reference-manual.md#82-the-grammar-analysis)).
+
+## 8. CONTEXT tokens
+
+Sometimes a token can only be told from another by what follows it.
+In this language `1..23` is a number, `..` and a number, but `4.5` is
+a real number: after digits, a `.` starts a real unless another `.`
+follows. `CONTEXT` says so (RM [§3.6](reference-manual.md#36-tokens)):
+
+<!-- file: examples/context/Ctx.ATG -->
+```
+TOKENS
+  number = digit {digit} | digit {digit} CONTEXT("..").
+  real = digit {digit} "." {digit}.
+```
+
+`digit {digit} CONTEXT("..")` is digits followed by `..`, where the
+`..` is not part of the token: the scanner looks at it, then gives
+back the digits alone. On
+
+<!-- file: examples/context/in.txt -->
+```
+1..23 4.5
+100..7
+```
+
+the parser prints
+
+<!-- file: examples/context/expected.txt -->
+```
+number 1
+..
+number 23
+real 4.5
+number 100
+..
+number 7
+```
+
+## 9. Ignoring case
+
+`IGNORECASE`, after the parser's declarations and before
+`CHARACTERS`, makes the scanner ignore case: `"begin"` matches
+`BEGIN` and `Begin`, and the set `'a' .. 'z'` matches capitals too.
+A token's text is as written (RM
+[§3.4](reference-manual.md#34-ignorecase)).
+
+<!-- file: examples/ignorecase/Case.ATG -->
+```
+IGNORECASE
+CHARACTERS
+  letter = 'a' .. 'z'.
+TOKENS
+  ident = letter { letter }.
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Case = "begin" { "print" ident (. Out.String(t.val^); Out.Ln .)
+                   ";" }
+         "end".
+```
+
+On
+
+<!-- file: examples/ignorecase/in.txt -->
+```
+BEGIN
+  print Hello;
+  PRINT World;
+  Print mIxEd;
+End
+```
+
+it prints
+
+<!-- file: examples/ignorecase/expected-in.txt -->
+```
+Hello
+World
+mIxEd
+```
+
+## 10. A parser run from an action: include files
+
+Each scanner and parser keeps its state in its own record, so a
+program can have several at once, and an action can make a new parser
+and run it (RM
+[§5.6](reference-manual.md#56-several-scanners-and-parsers-at-once)).
+This example is the calculator of chapter 4 with a statement
+`include "file";`, whose action parses the file with a parser of its
+own, to its end, and then lets the first go on.
+
+<!-- file: examples/include/Incl.ATG -->
+```
+  Include                 (. VAR name, path: ARRAY 256 OF CHAR; i: LONGINT; q: Parser; b: InclS.Buffer; .)
+  = "include" string      (. i := 1; WHILE t.val[i] # '"' DO name[i-1] := t.val[i]; INC(i) END;
+                             name[i-1] := 0X;
+                             IF p.depth >= maxDepth THEN SemErr("includes nested too deeply")
+                             ELSE
+                               Path(p.errors.fileName^, name, path);
+                               b := InclS.OpenFile(path);
+                               IF b = NIL THEN SemErr("cannot read the file")
+                               ELSE
+                                 q := NewParser(InclS.NewScanner(b));
+                                 q.errors.fileName := InclS.NewString(path);
+                                 q.depth := p.depth + 1;
+                                 q.Parse;  (* to the end of the file, while p waits at la *)
+                                 INC(p.errors.count, q.errors.count)
+                               END
+                             END .)
+    ";".
+```
+
+- The action takes the name out of the string, without its quotes,
+  and finds the file beside the one that includes it, with `Path`,
+  a procedure in `GLOBAL`.
+- `NewParser` makes the new parser, `q`; inside the parser module, its
+  procedures are named without the module.
+- `depth`, a field from `FIELDS`, stops an include of a file by
+  itself from going on for ever.
+- `q`'s errors are counted in `p`'s, so the main module sees them all.
+
+`main.txt` includes `sub.txt`, which includes `subsub.txt`:
+
+<!-- file: examples/include/main.txt -->
+```
+1 + 2;
+include "sub.txt";
+3 * 4;
+```
+
+<!-- file: examples/include/expected-main.txt -->
+```
+3
+10
+100
+end of examples/include/subsub.txt, results: 1
+20
+end of examples/include/sub.txt, results: 2
+12
+end of examples/include/main.txt, results: 2
+```
+
+## 11. A larger example: Taste
+
+Taste is the example compiler of Coco/R for C#, ported: a small
+language with integer and boolean variables, procedures, `if`,
+`while`, `read` and `write`, compiled to the code of a stack machine,
+which it then runs.
+
+<!-- file: examples/taste/Test.TAS -->
+```
+program Test {
+	int i;
+	
+	void Foo() {
+		int a, b, max;
+		read a; read b;
+		if (a > b) max = a; else max = b;
+		write max;
+	}
+```
+
+`taste prog.TAS [input]` compiles a program, lists its code, and runs
+it, its `read` statements reading `input`, or standard input. It has
+three parts: the grammar, `Taste.ATG`; the code generator and
+interpreter, `CodeGen.Mod`; and the main module, `TasteMain.Mod`.
+
+### 11.1 The symbol table, in the grammar's declarations
+
+The symbol table, which records each declared name, is in the
+declarations after `IMPORT`, so it is inside `Parse` and can report
+with `SemErr`, and each parse has a table of its own. `NewObj` enters
+a name in the current scope:
+
+<!-- file: examples/taste/Taste.ATG -->
+```
+  (* A new object in the current scope *)
+  PROCEDURE NewObj(name: TasteS.String; kind, type: INTEGER): Obj;
+    VAR p, last, obj: Obj;
+  BEGIN
+    NEW(obj); obj.name := name; obj.kind := kind; obj.type := type;
+    obj.level := curLevel;
+    p := topScope.locals; last := NIL;
+    WHILE p # NIL DO
+      IF p.name^ = name^ THEN SemErr("name declared twice") END;
+      last := p; p := p.next
+    END;
+    IF last = NIL THEN topScope.locals := obj ELSE last.next := obj END;
+    IF kind = var THEN obj.adr := topScope.nextAdr; INC(topScope.nextAdr) END;
+    RETURN obj
+  END NewObj;
+```
+
+### 11.2 The code generator, in a field
+
+The code generator is a module of its own, `CodeGen`, which the
+grammar imports. The parser is given one in a field,
+
+<!-- file: examples/taste/Taste.ATG -->
+```
+FIELDS
+  gen*: CodeGen.Generator;  (* the code generator, given by the caller *)
+```
+
+which the actions call to emit code, and which the main module keeps
+after the parse, to list the code and run it:
+
+<!-- file: examples/taste/TasteMain.Mod -->
+```oberon
+  p := TasteP.NewParser(TasteS.NewScanner(b));
+  p.errors.fileName := TasteS.NewString(name);
+  p.gen := CodeGen.New();
+  p.Parse;
+  IF p.errors.count > 0 THEN HALT(1) END;
+  p.gen.Decode;
+  IF ~p.gen.Interpret(in) THEN HALT(1) END
+```
+
+### 11.3 The productions
+
+A procedure declaration shows attributes, the symbol table and the
+code generator together. `Ident<name>` returns the name's text; the
+actions enter it, open a scope for the procedure's locals, emit its
+entry, and, at its end, patch the entry with the number of locals,
+known only then:
+
+<!-- file: examples/taste/Taste.ATG -->
+```
+ProcDecl                 (. VAR name: TasteS.String; obj: Obj; adr: INTEGER; .)
+= "void"
+  Ident<name>            (. obj := NewObj(name, proc, undef); obj.adr := p.gen.pc;
+                            IF name^ = "Main" THEN p.gen.progStart := p.gen.pc END;
+                            OpenScope .)
+  "(" ")"
+  "{"                    (. p.gen.Emit2(CodeGen.enter, 0); adr := p.gen.pc - 2 .)
+  { VarDecl | Stat }
+  "}"                    (. p.gen.Emit(CodeGen.leave); p.gen.Emit(CodeGen.ret);
+                            p.gen.Patch(adr, topScope.nextAdr);
+                            CloseScope .).
+```
+
+The start symbol opens the global scope, and at the end checks what
+can only be checked then:
+
+<!-- file: examples/taste/Taste.ATG -->
+```
+Taste                    (. VAR name: TasteS.String; .)
+= "program"              (. InitSymTab .)
+  Ident<name>            (. OpenScope .)
+  "{"
+  { VarDecl | ProcDecl }
+  "}"                    (. CloseScope;
+                            IF p.gen.progStart = -1 THEN SemErr("main function never defined") END;
+                            IF p.gen.full THEN SemErr("program too long") END .).
+```
+
+pococo warns that Taste's grammar is not LL(1), at its `if`
+statement's `else`: in `if (a) if (b) x = 1; else x = 2;` the `else`
+could belong to either `if`. The parser gives it to the nearest, as
+most languages do, so the warning is expected.
+
+### 11.4 Its errors
+
+`bad.TAS` has an error on each line, and Taste reports each of them,
+the semantic errors from the actions and the syntax error from the
+parser:
+
+<!-- file: examples/taste/expected-errors.txt -->
+```
+examples/taste/bad.TAS:3:9: (pos 82) name declared twice
+examples/taste/bad.TAS:8:11: (pos 165) incompatible types
+examples/taste/bad.TAS:9:11: (pos 213) integer type expected
+examples/taste/bad.TAS:10:8: (pos 261) boolean type expected
+examples/taste/bad.TAS:11:3: (pos 307) x is undeclared
+```
+
+## 12. Where next
+
+- Every part of the notation, and the options in the grammar, such as
+  `$module` and `$input`: RM
+  [§3](reference-manual.md#3-the-grammar-notation).
+- pococo's command line, its frames and its traces, which show the
+  automaton, the first and follow sets and more: RM
+  [§2](reference-manual.md#2-running-pococo).
+- Every message pococo gives, what it means and how to fix it: RM
+  [§8](reference-manual.md#8-messages).
+- Writing frames of your own: RM [§6](reference-manual.md#6-frames).
+- pococo as a library, `Coco.Compile`: RM
+  [§7](reference-manual.md#7-pococo-as-a-library-cococompile).

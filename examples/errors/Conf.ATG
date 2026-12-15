@@ -1,0 +1,33 @@
+COMPILER Conf
+(* Settings, name = value; one to a line. A name given twice is an
+   error, and a value of 0 a warning. ConfMain reports them its own
+   way. *)
+IMPORT Out;
+  VAR names: ARRAY 64 OF ARRAY 32 OF CHAR; n: INTEGER;
+
+  PROCEDURE Add(name: ARRAY OF CHAR);
+    VAR i: INTEGER;
+  BEGIN
+    i := 0; WHILE (i < n) & (names[i] # name) DO INC(i) END;
+    IF i < n THEN SemErr("setting given twice")
+    ELSIF n < LEN(names) THEN COPY(name, names[n]); INC(n)
+    END
+  END Add;
+FIELDS
+  settings*: INTEGER;
+CHARACTERS
+  letter = 'a' .. 'z' + 'A' .. 'Z' + '_'.
+  digit = '0' .. '9'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit }.
+COMMENTS FROM "#" TO '\n'
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Conf =                 (. n := 0 .)
+    { Setting }          (. p.settings := n .)
+    .
+  Setting = ident        (. Add(t.val^) .)
+    "=" number           (. IF t.val^ = "0" THEN Warning("value is 0") END .)
+    ";".
+END Conf.

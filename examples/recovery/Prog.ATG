@@ -1,0 +1,41 @@
+COMPILER Prog
+(* Error recovery: statements "x = e;" and "print e;". SYNC before a
+   statement and WEAK ";" let the parser go on after an error and find
+   the errors that follow, and the statements without one still run. *)
+IMPORT Out;
+  VAR names: ARRAY 32 OF ARRAY 32 OF CHAR; values: ARRAY 32 OF LONGINT;
+    n: INTEGER;
+
+  PROCEDURE Find(name: ARRAY OF CHAR): INTEGER;
+    VAR i: INTEGER;
+  BEGIN
+    i := 0; WHILE (i < n) & (names[i] # name) DO INC(i) END;
+    IF (i = n) & (n < LEN(names)) THEN
+      COPY(name, names[n]); values[n] := 0; INC(n)
+    END;
+    RETURN i
+  END Find;
+CHARACTERS
+  letter = 'a' .. 'z'.
+  digit = '0' .. '9'.
+TOKENS
+  ident = letter { letter | digit }.
+  number = digit { digit }.
+IGNORE '\t' + '\r' + '\n'
+PRODUCTIONS
+  Prog =                       (. n := 0 .)
+    { SYNC Stat } "end".
+  Stat                         (. VAR i: INTEGER; v: LONGINT; .)
+  = ident                      (. i := Find(t.val^) .)
+    "=" Expr <v> WEAK ";"      (. IF i < n THEN values[i] := v END .)
+  | "print" Expr <v> WEAK ";"  (. Out.Int(v, 0); Out.Ln .).
+  Expr <VAR v: LONGINT>        (. VAR w: LONGINT; .)
+  = Term <v> { "+" Term <w>    (. v := v + w .)
+             | "-" Term <w>    (. v := v - w .)
+             }.
+  Term <VAR v: LONGINT>        (. VAR i, k: INTEGER; .)
+  = ident                      (. i := Find(t.val^); IF i < n THEN v := values[i] ELSE v := 0 END .)
+  | number                     (. v := 0; k := 0;
+                                  WHILE t.val[k] # 0X DO v := v * 10 + ORD(t.val[k]) - ORD("0"); INC(k) END .)
+  | "(" Expr <v> ")".
+END Prog.

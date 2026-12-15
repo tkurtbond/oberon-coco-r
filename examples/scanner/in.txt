@@ -1,0 +1,3 @@
+-- a line comment
+total := (price + 2.50) - "a string" (* (* nested *) comment *)
+x1 ? y

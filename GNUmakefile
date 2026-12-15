@@ -13,9 +13,12 @@
 #                 (tests/SetTest.Mod); several grammars in one process
 #                 (tests/TwiceTest.Mod); finding the installed frames;
 #                 the man page; that the examples in examples/,
-#                 Taste among them, generate, compile and run; and that
-#                 the hand-written target in target/calc (PLAN.md D3.1)
-#                 compiles and runs
+#                 Taste and the User Manual's among them, generate,
+#                 compile and run and give the output expected; that
+#                 each code block the User Manual (docs/user-manual.md)
+#                 quotes is in the file it names (tests/quotes.awk);
+#                 and that the hand-written target in target/calc
+#                 (PLAN.md D3.1) compiles and runs
 #   make install  install pococo, its man page and the frames under
 #                 PREFIX (default ~/.local), below DESTDIR if it is set
 #   make uninstall
@@ -77,7 +80,12 @@ uninstall:
 # The grammars that must read without errors, and those whose messages
 # or traces are checked (PLAN.md D4.3-D4.5)
 GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
-	examples/include/Incl.ATG examples/taste/Taste.ATG
+	examples/include/Incl.ATG examples/taste/Taste.ATG \
+	$(foreach d,$(EXAMPLES),$(wildcard examples/$(d)/*.ATG))
+# The User Manual's examples (PLAN.md D9.5): each directory in examples/
+# has a grammar, a main module XMain.Mod, and inputs, each with the
+# output it gives, its errors and its status, in expected-input.txt
+EXAMPLES = first scanner errors recovery resolvers ignorecase
 CHECKED = open-comment sections syntax errors noprod unreach circular \
 	underiv ll1 trace dfa states parser chars badchars decls order actions \
 	open-action open-attrs open-string options after-end \
@@ -321,6 +329,20 @@ test: $(COCO) test-target
 	    "Test.TAS examples/taste/nofile.IN" nofile.TAS; do \
 	  set -- $$c; $(BUILDDIR)/taste/taste examples/taste/$$1 $$2 2>&1; echo "status $$?"; \
 	done | diff examples/taste/expected-errors.txt -
+	# the User Manual's examples
+	for d in $(EXAMPLES); do \
+	  rm -rf $(BUILDDIR)/ex-$$d && mkdir -p $(BUILDDIR)/ex-$$d && \
+	  cp examples/$$d/*.ATG examples/$$d/*Main.Mod $(BUILDDIR)/ex-$$d/ && \
+	  (cd $(BUILDDIR)/ex-$$d && ../pococo -frames ../../frames *.ATG > /dev/null && \
+	   $(POC) $(POCFLAGS) -o main *Main.Mod) || exit 1; \
+	  for f in examples/$$d/*.txt; do \
+	    case $$f in */expected-*) continue;; esac; \
+	    ($(BUILDDIR)/ex-$$d/main $$f 2>&1; echo "status $$?") \
+	      | diff examples/$$d/expected-$${f##*/} - || exit 1; \
+	  done; \
+	done
+	# the code the User Manual quotes is in the files it names
+	awk -f tests/quotes.awk docs/user-manual.md
 	@echo "all tests passed"
 
 # PLAN.md D3.1: the scanner and parser the new frames are to generate,
