@@ -3,9 +3,20 @@
    Cmd an IF chain (more than five, overlapping: an LL(1) warning); the
    ANY in "skip" leaves out the other alternatives and what follows;
    List has a WEAK separator, Expr attributes, Show attributes in <. .>
-   with a ">" in them (PLAN.md D5.3), and the pragma an action. *)
+   with a ">" in them (PLAN.md D5.3), and the pragma an action. Let
+   and Pick have resolvers (PLAN.md D6.1), in an iteration, an option
+   and alternatives, with ident at the start of each; Follows peeks. *)
 COMPILER Prog
 IMPORT Out;
+
+(* the token after la is s *)
+PROCEDURE Follows(s: ARRAY OF CHAR): BOOLEAN;
+  VAR x: ProgS.Token;
+BEGIN
+  scanner.ResetPeek; x := scanner.Peek();
+  RETURN x.val^ = s
+END Follows;
+
 CHARACTERS
   letter = "abcdefghijklmnopqrstuvwxyz".
   digit = "0123456789".
@@ -33,6 +44,8 @@ PRODUCTIONS
       ";"
     | "call" ident "(" ")" ";" (. Out.String("call"); Out.Ln .)
     | "nop" ";"             (. Out.String("nop"); Out.Ln .)
+    | Let
+    | Pick
     | Cmd
     ).
   Cmd
@@ -41,6 +54,20 @@ PRODUCTIONS
   | number ";"              (. Out.String("number"); Out.Ln .)
   | ("+" | "-" | "*")       (. Out.String(t.val^); Out.Ln .)
     ";".
+  Let
+  = "let"
+    { IF (Follows("=")) ident (. Out.String("let "); Out.String(t.val^) .)
+      "=" number            (. Out.String(" = "); Out.String(t.val^); Out.Ln .)
+    }
+    ident                   (. Out.String("let in "); Out.String(t.val^); Out.Ln .)
+    ";".
+  Pick
+  = "pick"
+    [ IF (Follows(":")) ident (. Out.String("label "); Out.String(t.val^); Out.Ln .)
+      ":" ]
+    ( IF (Follows("(")) ident "(" ")" (. Out.String("pick call"); Out.Ln .)
+    | ident                 (. Out.String("pick "); Out.String(t.val^); Out.Ln .)
+    ) ";".
   List                      (. VAR n, k: LONGINT; .)
   = "("                     (. k := 0 .)
     [ Expr <n>              (. INC(k) .)

@@ -14,8 +14,8 @@
    sections, D5.3 errors for actions and attributes the end of the
    file cuts off, D5.4 option pragmas and C#'s trace letters. Since
    D5.5 this grammar is written in that notation, so V2.2 Coco can no
-   longer build it.
-   The part of C#'s grammar still left out is resolvers. IMPORT,
+   longer build it. D6.1 adds C#'s resolvers, IF (condition), which
+   Tab and ParserGen already handled. IMPORT,
    GLOBAL, FIELDS, CHR(n) and IGNORE CASE are V2.2's, and so are
    sections in any order, which C# does not take. Sections out of
    order and IGNORE CASE give a warning (PLAN.md D5.2); CHR(n) stays
@@ -480,9 +480,12 @@ Expression <VAR g: Tab.Graph>   (. VAR g2: Tab.Graph; first: BOOLEAN; .)
                                    p.tab.MakeAlternative(g, g2) .)
   }.
 (*------------------------------------------------------------------------------------*)
-Term <VAR g: Tab.Graph>         (. VAR g2: Tab.Graph; .)
-=                               (. g := NIL .)
-( Factor <g>
+Term <VAR g: Tab.Graph>         (. VAR g2: Tab.Graph; rslv: Tab.Node; .)
+=                               (. g := NIL; rslv := NIL .)
+( [                             (. rslv := p.tab.NewNode(Tab.rslv, NIL, la.line) .)
+    Resolver <rslv.pos>         (. g := Tab.NewGraph(rslv) .)
+  ]
+  Factor <g2>                   (. IF rslv # NIL THEN p.tab.MakeSequence(g, g2) ELSE g := g2 END .)
   { Factor <g2>                 (. p.tab.MakeSequence(g, g2) .)
   }
 |                               (. g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0));
@@ -616,6 +619,22 @@ Attribs <n: Tab.Node>           (. VAR beg, col, line: LONGINT; open: CocoS.Toke
   | badString                   (. SemErr("bad string in attributes") .)
   }                             (. NotClosed(open, "attributes not closed") .)
   ".>"                          (. IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END .)
+.
+(*------------------------------------------------------------------------------------*)
+Resolver <VAR pos: Tab.Position> (. VAR beg, col, line: LONGINT; open: CocoS.Token; .)
+=
+  "IF"                          (. open := t .)
+  "("                           (. beg := la.pos; col := la.col; line := la.line .)
+  Condition <open>              (. pos := Tab.NewPosition(beg, t.pos, col, line) .)
+.
+(*------------------------------------------------------------------------------------*)
+Condition <open: CocoS.Token>
+=
+  { "(" Condition <open>
+  | ANY                         (. OpenString("bad string in resolver") .)
+  | badString                   (. SemErr("bad string in resolver") .)
+  }                             (. NotClosed(open, "resolver not closed") .)
+  ")"
 .
 (*------------------------------------------------------------------------------------*)
 SemText <VAR pos: Tab.Position> (. VAR beg, col, line: LONGINT; open: CocoS.Token; .)

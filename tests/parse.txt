@@ -10,6 +10,10 @@ nop;
 x = 5;
 42;
 +; -; *;
+let a = 1 b = 2 c;
+let c;
+pick here: f();
+pick g;
 go ;
 print 1 + ;
 list (1, 2

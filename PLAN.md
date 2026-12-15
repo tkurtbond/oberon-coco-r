@@ -877,7 +877,7 @@ Open.
 
 #### Phase D6.1: Conflict resolvers
 
-Open. `IF (condition)` at the start of an alternative, or of the body
+Done (2026-12-14). `IF (condition)` at the start of an alternative, or of the body
 of an option or iteration, makes a `rslv` node. The parser tests the
 condition, which is copied from the source, in place of the lookahead
 set. This is the C# way to parse non-LL(1) grammars, usually with
@@ -885,6 +885,17 @@ set. This is the C# way to parse non-LL(1) grammars, usually with
 LL(1) conflict" and "Misplaced resolver: no alternative", and reports
 "Resolver will never be evaluated". `Expected0` does not look through
 resolvers. (D4.3 ported `CheckResolvers` and `Expected0`.)
+
+D6.1 added the front end, Coco.ATG's `Resolver` and `Condition`, as
+C#'s; Tab and ParserGen needed no change. As with actions (D5.3), a
+string a line end cuts off in a condition is "bad string in resolver",
+and a condition the end of the file cuts off is "resolver not closed",
+reported at its `IF`. `tests/resolvers.ATG` gives the three warnings
+and `tests/open-resolver.ATG` the errors. `tests/parser.ATG`'s `Let`
+and `Pick` have resolvers in an iteration, an option and alternatives,
+which call `Follows`, a declared procedure that uses `ResetPeek` and
+`Peek`; ParseTest runs them. Until D7.3 brings token constants, a
+resolver compares `val` or token kinds by number.
 
 #### Phase D6.2: Warnings
 

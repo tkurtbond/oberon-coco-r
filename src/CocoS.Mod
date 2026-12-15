@@ -8,7 +8,7 @@ CONST
 	EOL = 0AH;  (*every line end, CR, LF or CR LF, reaches the scanner as this (PLAN.md D3.2)*)
 	CR = 0DH;
 	eofSym = 0;
-	maxT = 46; noSym = 46;
+	maxT = 47; noSym = 47;
 
 TYPE
 	String* = POINTER TO ARRAY OF CHAR;
@@ -248,7 +248,8 @@ BEGIN
 			END
 		| "G": IF s.tval^ = "GLOBAL" THEN s.t.kind := 9
 			END
-		| "I": IF s.tval^ = "IGNORE" THEN s.t.kind := 23
+		| "I": IF s.tval^ = "IF" THEN s.t.kind := 44
+			ELSIF s.tval^ = "IGNORE" THEN s.t.kind := 23
 			ELSIF s.tval^ = "IGNORECASE" THEN s.t.kind := 11
 			ELSIF s.tval^ = "IMPORT" THEN s.t.kind := 7
 			END
@@ -308,13 +309,13 @@ BEGIN
 			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN
 			ELSE t.kind := 5; EXIT
 			END
-		| 6: recLen := s.tlen; recKind := 47;
+		| 6: recLen := s.tlen; recKind := 48;
 			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
-			ELSE t.kind := 47; EXIT
-			END
-		| 7: recLen := s.tlen; recKind := 48;
-			IF ((s.ch>=ORD("-")) & (s.ch<=ORD(".")) OR (s.ch>=ORD("0")) & (s.ch<=ORD(":")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
 			ELSE t.kind := 48; EXIT
+			END
+		| 7: recLen := s.tlen; recKind := 49;
+			IF ((s.ch>=ORD("-")) & (s.ch<=ORD(".")) OR (s.ch>=ORD("0")) & (s.ch<=ORD(":")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
+			ELSE t.kind := 49; EXIT
 			END
 		| 8:
 			IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=34) OR (s.ch=ORD("\"))) THEN
@@ -330,10 +331,10 @@ BEGIN
 			ELSIF (s.ch = ORD("'")) THEN state := 3;
 			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
-		| 10: recLen := s.tlen; recKind := 47;
+		| 10: recLen := s.tlen; recKind := 48;
 			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
 			ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN state := 13;
-			ELSE t.kind := 47; EXIT
+			ELSE t.kind := 48; EXIT
 			END
 		| 11:
 			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 8;
@@ -343,11 +344,11 @@ BEGIN
 			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 9;
 			ELSE IF recKind # noSym THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
 			END
-		| 13: recLen := s.tlen; recKind := 47;
+		| 13: recLen := s.tlen; recKind := 48;
 			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
 			ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
 			ELSIF (s.ch = ORD("=")) THEN state := 7;
-			ELSE t.kind := 47; EXIT
+			ELSE t.kind := 48; EXIT
 			END
 		| 14: t.kind := 8; EXIT
 		| 15: t.kind := 13; EXIT
@@ -363,8 +364,8 @@ BEGIN
 		| 25: t.kind := 39; EXIT
 		| 26: t.kind := 40; EXIT
 		| 27: t.kind := 41; EXIT
-		| 28: t.kind := 44; EXIT
-		| 29: t.kind := 45; EXIT
+		| 28: t.kind := 45; EXIT
+		| 29: t.kind := 46; EXIT
 		| 30: recLen := s.tlen; recKind := 14;
 			IF (s.ch = ORD(".")) THEN state := 19;
 			ELSIF (s.ch = ORD(">")) THEN state := 22;

@@ -1,0 +1,20 @@
+(* Resolvers (PLAN.md D6.1) that Tab's CheckResolvers warns about: one
+   with no LL(1) conflict (x), one after an alternative that already
+   takes its symbols (y), and one that starts a production, not an
+   alternative, option or iteration (z); and resolvers in an option,
+   with nested parentheses, and with a ")" in a string. *)
+COMPILER A
+PRODUCTIONS
+A = { B | C } "end".
+B = ( IF (x) "x"
+    | "y"
+    )
+  | "p" ( "a" "b"
+        | IF (y) "a" "c"
+        )
+  | "r" [ IF (Ok(1, (2))) "e" ] "f"
+  | "s" ( IF (s = ")") "g"
+        | "h"
+        ).
+C = IF (z) "q" "d".
+END A.

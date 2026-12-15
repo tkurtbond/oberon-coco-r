@@ -18,14 +18,21 @@ number
 +
 -
 *
-error 13:4: ident expected
+let a = 1
+let b = 2
+let in c
+let in c
+label here
+pick call
+pick g
+error 17:4: ident expected
 go go
-error 14:11: invalid Term
+error 18:11: invalid Term
 print 1
-error 16:1: ',' expected
+error 20:1: ',' expected
 list of 2
 nop
-error 17:5: '=' expected
+error 21:5: '=' expected
 assign
 5 errors
 status 1

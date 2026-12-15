@@ -41,7 +41,8 @@ GOOD = src/Coco.ATG examples/calc/Calc.ATG examples/context/Ctx.ATG \
 	examples/include/Incl.ATG
 CHECKED = open-comment sections syntax errors noprod unreach circular \
 	underiv ll1 trace dfa states parser chars badchars decls order actions \
-	open-action open-attrs open-string options after-end
+	open-action open-attrs open-string options after-end \
+	resolvers open-resolver
 
 # The bootstrap: coco generates CocoS.Mod and CocoP.Mod again, byte for
 # byte, also from Coco.ATG with CR LF and with CR line ends (PLAN.md D3.2)

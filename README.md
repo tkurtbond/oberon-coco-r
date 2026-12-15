@@ -90,6 +90,15 @@ it. What it adds to V2.2's:
   attributes that a line end or the end of the file cuts off is
   reported at the string, and an action or attributes not closed by
   the end of the file where they start.
+- A resolver, `IF (condition)` at the start of an alternative, or of
+  the body of an option or iteration, makes the parser test the
+  condition, an Oberon expression, in place of the lookahead: so a
+  grammar that is not LL(1) can be parsed. It may call procedures from
+  the grammar's declarations, and use `la`, `t` and `scanner` (whose
+  `ResetPeek` and `Peek` look ahead). Coco warns of a resolver where
+  there is no LL(1) conflict, one an earlier alternative keeps from
+  being evaluated, and one not at an alternative. `tests/parser.ATG`
+  has examples. `IF` is a keyword, so it cannot name a symbol.
 - Actions are read with the same tokens, so an Oberon string holding
   a backslash, `"\"`, is not ended where Oberon ends it: write `5CX`.
 

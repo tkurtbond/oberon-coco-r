@@ -4,9 +4,9 @@ MODULE CocoP;
 IMPORT CocoS, Tab, DFA, ParserGen, CharSet, Texts, Oberon;
 
 CONST
-	maxP        = 48;
-  maxT        = 46;
-  nrSets = 22;
+	maxP        = 49;
+  maxT        = 47;
+  nrSets = 25;
 
 	minErrDist = 2;  (*tokens to read after an error before the next is reported*)
 	setSize = 32;  nSets = (maxT DIV setSize) + 1;
@@ -89,23 +89,24 @@ BEGIN
 	| 41: e.Error(line, col, pos, "'}' expected")
 	| 42: e.Error(line, col, pos, "'SYNC' expected")
 	| 43: e.Error(line, col, pos, "'CONTEXT' expected")
-	| 44: e.Error(line, col, pos, "'(.' expected")
-	| 45: e.Error(line, col, pos, "'.)' expected")
-	| 46: e.Error(line, col, pos, "??? expected")
-	| 47: e.Error(line, col, pos, "this symbol not expected in Coco")
-	| 48: e.Error(line, col, pos, "invalid Declaration")
+	| 44: e.Error(line, col, pos, "'IF' expected")
+	| 45: e.Error(line, col, pos, "'(.' expected")
+	| 46: e.Error(line, col, pos, "'.)' expected")
+	| 47: e.Error(line, col, pos, "??? expected")
+	| 48: e.Error(line, col, pos, "this symbol not expected in Coco")
 	| 49: e.Error(line, col, pos, "invalid Declaration")
 	| 50: e.Error(line, col, pos, "invalid Declaration")
-	| 51: e.Error(line, col, pos, "invalid AttrDecl")
-	| 52: e.Error(line, col, pos, "this symbol not expected in TokenDecl")
-	| 53: e.Error(line, col, pos, "invalid TokenDecl")
-	| 54: e.Error(line, col, pos, "invalid SimSet")
-	| 55: e.Error(line, col, pos, "invalid Char")
-	| 56: e.Error(line, col, pos, "invalid Sym")
-	| 57: e.Error(line, col, pos, "invalid Term")
-	| 58: e.Error(line, col, pos, "invalid Factor")
-	| 59: e.Error(line, col, pos, "invalid Attribs")
-	| 60: e.Error(line, col, pos, "invalid TokenFactor")
+	| 51: e.Error(line, col, pos, "invalid Declaration")
+	| 52: e.Error(line, col, pos, "invalid AttrDecl")
+	| 53: e.Error(line, col, pos, "this symbol not expected in TokenDecl")
+	| 54: e.Error(line, col, pos, "invalid TokenDecl")
+	| 55: e.Error(line, col, pos, "invalid SimSet")
+	| 56: e.Error(line, col, pos, "invalid Char")
+	| 57: e.Error(line, col, pos, "invalid Sym")
+	| 58: e.Error(line, col, pos, "invalid Term")
+	| 59: e.Error(line, col, pos, "invalid Factor")
+	| 60: e.Error(line, col, pos, "invalid Attribs")
+	| 61: e.Error(line, col, pos, "invalid TokenFactor")
 	ELSE e.Error(line, col, pos, "syntax error")
 	END
 END SynErr;
@@ -369,10 +370,10 @@ END NodeAt;
 		LOOP
 			t := la; la := scanner.Scan();
 			IF la.kind <= maxT THEN INC(errDist); EXIT END;
-      IF la.kind = 47 THEN
+      IF la.kind = 48 THEN
          Switches(la.val^) 
       END ;
-      IF la.kind = 48 THEN
+      IF la.kind = 49 THEN
          Option(la.val^) 
       END ;
 			la := t
@@ -424,10 +425,12 @@ END NodeAt;
   PROCEDURE ^Char(VAR n: LONGINT);
   PROCEDURE ^Sym(VAR name: CocoS.String; VAR kind: INTEGER);
   PROCEDURE ^Term(VAR g: Tab.Graph);
+  PROCEDURE ^Resolver(VAR pos: Tab.Position);
   PROCEDURE ^Factor(VAR g: Tab.Graph);
   PROCEDURE ^Attribs(n: Tab.Node);
   PROCEDURE ^TokenTerm(VAR g: Tab.Graph);
   PROCEDURE ^TokenFactor(VAR g: Tab.Graph);
+  PROCEDURE ^Condition(open: CocoS.Token);
 
   PROCEDURE Coco;
     VAR sym: Tab.Symbol; g: Tab.Graph; gramName: CocoS.String;
@@ -483,7 +486,7 @@ END NodeAt;
     WHILE StartOf(3)  DO
       Declaration;
     END ;
-    WHILE ~( (la.kind = 0) OR (la.kind = 12)) DO SynErr(47); Get END ;
+    WHILE ~( (la.kind = 0) OR (la.kind = 12)) DO SynErr(48); Get END ;
     Expect(12);
     IF genScanner THEN p.dfa.MakeDeterministic END;
     p.tab.DeleteNodes ;
@@ -511,7 +514,7 @@ END NodeAt;
       IF ~undef & (noAttrs # (sym.attrPos = NIL)) THEN
         SemErr("attribute mismatch between declaration and use of this symbol")
       END ;
-      IF (la.kind = 44) THEN
+      IF (la.kind = 45) THEN
         SemText(sym.semPos);
       END ;
       ExpectWeak(13, 4);
@@ -592,7 +595,7 @@ END NodeAt;
         nested := TRUE ;
       ELSIF StartOf(6)  THEN
         nested := FALSE ;
-      ELSE SynErr(48)
+      ELSE SynErr(49)
       END ;
       p.dfa.NewComment(g1.l, g2.l, nested) ;
     ELSIF (la.kind = 23) THEN
@@ -608,9 +611,9 @@ END NodeAt;
         Section(5) ;
         Set(s);
         p.tab.ignored.Or(s) ;
-      ELSE SynErr(49)
+      ELSE SynErr(50)
       END ;
-    ELSE SynErr(50)
+    ELSE SynErr(51)
     END ;
   END Declaration;
 
@@ -647,14 +650,14 @@ END NodeAt;
       NotClosed(open, "attributes not closed") ;
       Expect(35);
       IF t.pos > beg THEN sym.attrPos := Tab.NewPosition(beg, t.pos, col, line) END ;
-    ELSE SynErr(51)
+    ELSE SynErr(52)
     END ;
   END AttrDecl;
 
   PROCEDURE SemText(VAR pos: Tab.Position);
     VAR beg, col, line: LONGINT; open: CocoS.Token;  
   BEGIN
-    Expect(44);
+    Expect(45);
     open := t; beg := la.pos; col := la.col; line := la.line ;
     WHILE StartOf(12)  DO
       IF StartOf(13)  THEN
@@ -669,7 +672,7 @@ END NodeAt;
       END ;
     END ;
     NotClosed(open, "semantic action not closed") ;
-    Expect(45);
+    Expect(46);
     pos := Tab.NewPosition(beg, t.pos, col, line) ;
   END SemText;
 
@@ -711,7 +714,7 @@ END NodeAt;
       sym.tokenKind := Tab.fixedToken
     END;
     tokenString := NIL ;
-    WHILE ~( StartOf(16) ) DO SynErr(52); Get END ;
+    WHILE ~( StartOf(16) ) DO SynErr(53); Get END ;
     IF (la.kind = 13) THEN
       Get;
       TokenExpr(g);
@@ -731,9 +734,9 @@ END NodeAt;
       IF kind = id THEN genScanner := FALSE
       ELSE p.dfa.MatchLiteral(sym.name^, sym)
       END ;
-    ELSE SynErr(53)
+    ELSE SynErr(54)
     END ;
-    IF (la.kind = 44) THEN
+    IF (la.kind = 45) THEN
       SemText(sym.semPos);
       IF typ # Tab.pr THEN SemErr("semantic action not allowed here") END ;
     END ;
@@ -801,7 +804,7 @@ END NodeAt;
     ELSIF (la.kind = 31) THEN
       Get;
       s.Fill ;
-    ELSE SynErr(54)
+    ELSE SynErr(55)
     END ;
   END SimSet;
 
@@ -821,7 +824,7 @@ END NodeAt;
       Expect(5);
       n := Lower(Number()) ;
       Expect(29);
-    ELSE SynErr(55)
+    ELSE SynErr(56)
     END ;
   END Char;
 
@@ -837,29 +840,46 @@ END NodeAt;
     ELSIF (la.kind = 3) THEN
       Get;
       kind := str; name := Literal(TRUE) ;
-    ELSE SynErr(56)
+    ELSE SynErr(57)
     END ;
   END Sym;
 
   PROCEDURE Term(VAR g: Tab.Graph);
-    VAR g2: Tab.Graph;  
+    VAR g2: Tab.Graph; rslv: Tab.Node;  
   BEGIN
-    g := NIL ;
+    g := NIL; rslv := NIL ;
     IF StartOf(20)  THEN
-      Factor(g);
-      WHILE StartOf(20)  DO
+      IF (la.kind = 44) THEN
+        rslv := p.tab.NewNode(Tab.rslv, NIL, la.line) ;
+        Resolver(rslv.pos);
+        g := Tab.NewGraph(rslv) ;
+      END ;
+      Factor(g2);
+      IF rslv # NIL THEN p.tab.MakeSequence(g, g2) ELSE g := g2 END ;
+      WHILE StartOf(21)  DO
         Factor(g2);
         p.tab.MakeSequence(g, g2) ;
       END ;
-    ELSIF StartOf(21)  THEN
+    ELSIF StartOf(22)  THEN
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0));
       NodeAt(g.l, la)  (* an empty alternative: where it ends *) ;
-    ELSE SynErr(57)
+    ELSE SynErr(58)
     END ;
     IF g = NIL THEN  (* invalid start of Term *)
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
     END ;
   END Term;
+
+  PROCEDURE Resolver(VAR pos: Tab.Position);
+    VAR beg, col, line: LONGINT; open: CocoS.Token;  
+  BEGIN
+    Expect(44);
+    open := t ;
+    Expect(28);
+    beg := la.pos; col := la.col; line := la.line ;
+    Condition(open);
+    pos := Tab.NewPosition(beg, t.pos, col, line) ;
+  END Resolver;
 
   PROCEDURE Factor(VAR g: Tab.Graph);
     VAR name: CocoS.String; kind, typ: INTEGER; pos: Tab.Position;
@@ -920,7 +940,7 @@ END NodeAt;
       Expression(g);
       Expect(41);
       p.tab.MakeIteration(g); NodeAt(g.l, tok) ;
-    | 44:       tok := la ;
+    | 45:       tok := la ;
       SemText(pos);
       n := p.tab.NewNode(Tab.sem, NIL, 0); NodeAt(n, tok);
       n.pos := pos;
@@ -931,7 +951,7 @@ END NodeAt;
     | 42:       Get;
       n := p.tab.NewNode(Tab.sync, NIL, 0); NodeAt(n, t);
       g := Tab.NewGraph(n) ;
-    ELSE SynErr(58)
+    ELSE SynErr(59)
     END ;
     IF g = NIL THEN  (* invalid start of Factor *)
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
@@ -971,7 +991,7 @@ END NodeAt;
       NotClosed(open, "attributes not closed") ;
       Expect(35);
       IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END ;
-    ELSE SynErr(59)
+    ELSE SynErr(60)
     END ;
   END Attribs;
 
@@ -1034,12 +1054,30 @@ END NodeAt;
       TokenExpr(g);
       Expect(41);
       p.tab.MakeIteration(g); NodeAt(g.l, tok); tokenString := noString ;
-    ELSE SynErr(60)
+    ELSE SynErr(61)
     END ;
     IF g = NIL THEN  (* invalid start of TokenFactor *)
       g := Tab.NewGraph(p.tab.NewNode(Tab.eps, NIL, 0))
     END ;
   END TokenFactor;
+
+  PROCEDURE Condition(open: CocoS.Token);
+  BEGIN
+    WHILE StartOf(23)  DO
+      IF (la.kind = 28) THEN
+        Get;
+        Condition(open);
+      ELSIF StartOf(24)  THEN
+        Get;
+        OpenString("bad string in resolver") ;
+      ELSE
+        Get;
+        SemErr("bad string in resolver") ;
+      END ;
+    END ;
+    NotClosed(open, "resolver not closed") ;
+    Expect(29);
+  END Condition;
 
 
 BEGIN
@@ -1054,49 +1092,55 @@ END Parse;
 PROCEDURE InitSets;
 BEGIN
   symSet[0, 0] := {0,1,2,3,12,13,16,17,18,19,23};
-  symSet[0, 1] := {12};
+  symSet[0, 1] := {13};
   symSet[1, 0] := {1,2,3,4,5,6,7,8,13,14,15,20,21,22,24,25,26,27,28,29,30,31};
-  symSet[1, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14};
+  symSet[1, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
   symSet[2, 0] := {1,2,3,4,5,6,7,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[2, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14};
+  symSet[2, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
   symSet[3, 0] := {16,17,18,19,23};
   symSet[3, 1] := {};
   symSet[4, 0] := {0,1,2,3,12,13,14,16,17,18,19,23,28,31};
-  symSet[4, 1] := {4,5,6,8,10,12};
+  symSet[4, 1] := {4,5,6,8,10,12,13};
   symSet[5, 0] := {0,1,2,3,12,13,15,16,17,18,19,23};
-  symSet[5, 1] := {12};
+  symSet[5, 1] := {13};
   symSet[6, 0] := {12,16,17,18,19,23};
   symSet[6, 1] := {};
   symSet[7, 0] := {1,2,3,27,31};
   symSet[7, 1] := {};
   symSet[8, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[8, 1] := {0,2,3,4,5,6,7,8,9,10,11,12,13,14};
+  symSet[8, 1] := {0,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
   symSet[9, 0] := {1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[9, 1] := {0,2,3,4,5,6,7,8,9,10,11,12,13,14};
+  symSet[9, 1] := {0,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
   symSet[10, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[10, 1] := {0,1,2,4,5,6,7,8,9,10,11,12,13,14};
+  symSet[10, 1] := {0,1,2,4,5,6,7,8,9,10,11,12,13,14,15};
   symSet[11, 0] := {1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[11, 1] := {0,1,2,4,5,6,7,8,9,10,11,12,13,14};
+  symSet[11, 1] := {0,1,2,4,5,6,7,8,9,10,11,12,13,14,15};
   symSet[12, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[12, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,14};
+  symSet[12, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13,15};
   symSet[13, 0] := {1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31};
-  symSet[13, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,14};
+  symSet[13, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,15};
   symSet[14, 0] := {1,2,3,14,28,29,31};
-  symSet[14, 1] := {4,5,6,7,8,9,10,12};
+  symSet[14, 1] := {4,5,6,7,8,9,10,12,13};
   symSet[15, 0] := {14,29};
   symSet[15, 1] := {7,9};
   symSet[16, 0] := {0,1,2,3,12,13,16,17,18,19,23};
-  symSet[16, 1] := {12};
+  symSet[16, 1] := {13};
   symSet[17, 0] := {1,2,3,12,16,17,18,19,23};
-  symSet[17, 1] := {12};
+  symSet[17, 1] := {13};
   symSet[18, 0] := {1,2,3,28};
   symSet[18, 1] := {6,8};
   symSet[19, 0] := {12,14,16,17,18,19,21,22,23,29};
   symSet[19, 1] := {7,9};
   symSet[20, 0] := {1,2,3,28,31};
-  symSet[20, 1] := {5,6,8,10,12};
-  symSet[21, 0] := {14,29};
-  symSet[21, 1] := {4,7,9};
+  symSet[20, 1] := {5,6,8,10,12,13};
+  symSet[21, 0] := {1,2,3,28,31};
+  symSet[21, 1] := {5,6,8,10,13};
+  symSet[22, 0] := {14,29};
+  symSet[22, 1] := {4,7,9};
+  symSet[23, 0] := {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,30,31};
+  symSet[23, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
+  symSet[24, 0] := {1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,30,31};
+  symSet[24, 1] := {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
 
 END InitSets;
 

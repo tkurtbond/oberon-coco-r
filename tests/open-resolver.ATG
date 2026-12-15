@@ -1,0 +1,11 @@
+(* A string a line end cuts off in a resolver is reported at the
+   string, and a resolver the end of the file cuts off at its IF
+   (PLAN.md D6.1). *)
+COMPILER A
+PRODUCTIONS
+A = ( IF (s = "abc
+      ) "g"
+    | "h"
+    ) B.
+B = IF (Ok((1) "a".
+END A.
