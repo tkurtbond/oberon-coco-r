@@ -973,6 +973,17 @@ setting: a byte scanner lowers only `A .. Z` (D5.2); one that reads
 code points can lower every letter, as C#'s `char.ToLower` does. The
 parser is the same whichever setting is used.
 
+The library is pounicode (`~/Repos/Oberon/pounicode`), installed in
+`~/.local/lib/poc` and used with `poc -library-path ~/.local/lib/poc`:
+`Utf8.Decode` reads code points (invalid bytes become U+FFFD),
+`Utf8Files.SkipBom` finds the byte order mark for detect, and
+`Unicode.ToLower`, simple case mapping one code point to one as C#'s
+`char.ToLower`, lowers for IGNORECASE (`Unicode.Fold` if folding
+suits better). Only scanners generated with the UTF-8 or detect
+setting import it, and coco itself if it reads UTF-8 grammars; a byte
+scanner imports nothing more than now. `make test` will then need
+pounicode installed.
+
 ### Development D9: Examples, tests and documentation
 
 Open.

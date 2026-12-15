@@ -123,3 +123,8 @@ make clean
   its comments are `/* */`, and IGNORE comes last among the
   declarations. Plain grammars written with strings and no actions read
   the same in both.
+- **pounicode** (`~/Repos/Oberon/pounicode`) is the Unicode library
+  for poc: `Utf8` (runes, decoding and encoding), `Unicode` (properties,
+  `ToLower`, `Fold`), `Utf8Strings`, and `Utf8Files` (`SkipBom`). D8's
+  UTF-8 and detect scanners are to use it (PLAN.md D8); it installs in
+  `~/.local/lib/poc`, used with `poc -library-path ~/.local/lib/poc`.
