@@ -231,6 +231,14 @@ TYPE
     w: Texts.Writer  (* traces *)
   END;
 
+  Ints = POINTER TO ARRAY OF LONGINT;
+  (* a graph whose nodes are the nonterminals, by number: the edges from
+     i are to[k] for k = first[i], next[k], ... up to -1 (PLAN.md E19) *)
+  NtGraph = RECORD
+    first, next, to: Ints;
+    count: LONGINT  (* the edges *)
+  END;
+
 (* ---------- Lists ---------- *)
 
 PROCEDURE NewSymbolList* (): SymbolList;
@@ -994,6 +1002,26 @@ BEGIN
   Texts.WriteLn(tab.w); Flush(tab)
 END WriteCharClasses;
 
+(* ---------- Graphs on the nonterminals ---------- *)
+
+PROCEDURE InitGraph (VAR g: NtGraph; n: LONGINT);
+  VAR i: LONGINT;
+BEGIN
+  NEW(g.first, n + 1); FOR i := 0 TO n DO g.first[i] := -1 END;
+  NEW(g.next, 64); NEW(g.to, 64); g.count := 0
+END InitGraph;
+
+PROCEDURE AddEdge (VAR g: NtGraph; from, to: LONGINT);
+  VAR next, newTo: Ints; i: LONGINT;
+BEGIN
+  IF g.count = LEN(g.to^) THEN
+    NEW(next, 2 * g.count); NEW(newTo, 2 * g.count);
+    FOR i := 0 TO g.count - 1 DO next[i] := g.next[i]; newTo[i] := g.to[i] END;
+    g.next := next; g.to := newTo
+  END;
+  g.to[g.count] := to; g.next[g.count] := g.first[from]; g.first[from] := g.count; INC(g.count)
+END AddEdge;
+
 (* ---------- Symbol sets ---------- *)
 
 (* the first set of the graph from p; mark holds the nodes seen *)
@@ -1049,7 +1077,10 @@ BEGIN
   END
 END CompFirstSets;
 
-PROCEDURE (tab: Tab) CompFollow (p: Node);
+(* the direct successors of the nonterminals in the graph from p, in
+   curSy's production; an edge in g from each one that can end it to
+   curSy, whose followers are its too *)
+PROCEDURE (tab: Tab) CompFollow (p: Node; VAR g: NtGraph);
   VAR s: BitSet.Set;
 BEGIN
   WHILE (p # NIL) & ~tab.visited.Get(p.n) DO
@@ -1057,32 +1088,70 @@ BEGIN
     IF p.typ = nt THEN
       s := tab.First(p.next);
       p.sym.follow.Or(s);
-      IF DelGraph(p.next) THEN p.sym.nts.Set(tab.curSy.n, TRUE) END
-    ELSIF (p.typ = opt) OR (p.typ = iter) THEN tab.CompFollow(p.sub)
-    ELSIF p.typ = alt THEN tab.CompFollow(p.sub); tab.CompFollow(p.down)
+      IF DelGraph(p.next) & ~p.sym.nts.Get(tab.curSy.n) THEN
+        p.sym.nts.Set(tab.curSy.n, TRUE); AddEdge(g, p.sym.n, tab.curSy.n)
+      END
+    ELSIF (p.typ = opt) OR (p.typ = iter) THEN tab.CompFollow(p.sub, g)
+    ELSIF p.typ = alt THEN tab.CompFollow(p.sub, g); tab.CompFollow(p.down, g)
     END;
     p := p.next
   END
 END CompFollow;
 
-PROCEDURE (tab: Tab) Complete (sym: Symbol);
-  VAR i: LONGINT; s: Symbol;
+(* add to each nonterminal's followers those of the nonterminals g leads
+   to from it, and so on. The nonterminals of a component of g that is
+   strongly connected have the same followers, so each component is
+   done once, after those it leads to, which Tarjan's algorithm finds
+   in that order: linear in the edges, where C#'s Complete walks g
+   from each nonterminal, and searches every nonterminal at each step,
+   for the same sets (PLAN.md E19) *)
+PROCEDURE (tab: Tab) CloseFollow (VAR g: NtGraph);
+  VAR n, i, j, m, k, v, w, top, sp, index: LONGINT; num, low, stack, path, edge: Ints;
+    done: BitSet.Set; s: BitSet.Set;
 BEGIN
-  IF ~tab.visited.Get(sym.n) THEN
-    tab.visited.Set(sym.n, TRUE);
-    FOR i := 0 TO tab.nonterminals.count - 1 DO
-      s := tab.nonterminals.elem[i];
-      IF sym.nts.Get(s.n) THEN
-        tab.Complete(s);
-        sym.follow.Or(s.follow);
-        IF sym = tab.curSy THEN sym.nts.Set(s.n, FALSE) END
+  n := tab.nonterminals.count;
+  NEW(num, n + 1); NEW(low, n + 1); NEW(stack, n + 1); NEW(path, n + 1); NEW(edge, n + 1);
+  done := BitSet.New(n);  (* the nonterminals whose followers are complete *)
+  FOR i := 0 TO n - 1 DO num[i] := 0 END;
+  index := 0; sp := 0;
+  FOR i := 0 TO n - 1 DO
+    IF num[i] = 0 THEN
+      top := 0; path[0] := i;
+      INC(index); num[i] := index; low[i] := index; stack[sp] := i; INC(sp); edge[i] := g.first[i];
+      WHILE top >= 0 DO
+        v := path[top]; k := edge[v];
+        IF k >= 0 THEN  (* the next edge from v *)
+          edge[v] := g.next[k]; w := g.to[k];
+          IF num[w] = 0 THEN
+            INC(index); num[w] := index; low[w] := index; stack[sp] := w; INC(sp); edge[w] := g.first[w];
+            INC(top); path[top] := w
+          ELSIF ~done.Get(w) & (num[w] < low[v]) THEN low[v] := num[w]
+          END
+        ELSE  (* v is finished *)
+          DEC(top);
+          IF (top >= 0) & (low[v] < low[path[top]]) THEN low[path[top]] := low[v] END;
+          IF low[v] = num[v] THEN  (* v's component is stack[j .. sp-1] *)
+            j := sp; REPEAT DEC(j) UNTIL stack[j] = v;
+            s := BitSet.New(tab.terminals.count);
+            FOR m := j TO sp - 1 DO
+              s.Or(tab.nonterminals.elem[stack[m]].follow);
+              k := g.first[stack[m]];
+              WHILE k >= 0 DO
+                IF done.Get(g.to[k]) THEN s.Or(tab.nonterminals.elem[g.to[k]].follow) END;
+                k := g.next[k]
+              END
+            END;
+            FOR m := j TO sp - 1 DO tab.nonterminals.elem[stack[m]].follow.Or(s); done.Set(stack[m], TRUE) END;
+            sp := j
+          END
+        END
       END
     END
   END
-END Complete;
+END CloseFollow;
 
 PROCEDURE (tab: Tab) CompFollowSets;
-  VAR i: LONGINT; sym: Symbol;
+  VAR i: LONGINT; sym: Symbol; g: NtGraph;
 BEGIN
   FOR i := 0 TO tab.nonterminals.count - 1 DO
     sym := tab.nonterminals.elem[i];
@@ -1091,14 +1160,14 @@ BEGIN
   END;
   tab.gramSy.follow.Set(tab.eofSy.n, TRUE);
   tab.visited := BitSet.New(tab.nodes.count);
+  InitGraph(g, tab.nonterminals.count);
   FOR i := 0 TO tab.nonterminals.count - 1 DO  (* the direct successors of the nonterminals *)
     sym := tab.nonterminals.elem[i];
-    tab.curSy := sym; tab.CompFollow(sym.graph)
+    tab.curSy := sym; tab.CompFollow(sym.graph, g)
   END;
-  FOR i := 0 TO tab.nonterminals.count - 1 DO  (* add the indirect successors *)
-    sym := tab.nonterminals.elem[i];
-    tab.visited := BitSet.New(tab.nonterminals.count);
-    tab.curSy := sym; tab.Complete(sym)
+  tab.CloseFollow(g);  (* add the indirect successors *)
+  FOR i := 0 TO tab.nonterminals.count - 1 DO  (* as C#'s Complete leaves them *)
+    tab.nonterminals.elem[i].nts.Clear
   END
 END CompFollowSets;
 
@@ -1538,21 +1607,48 @@ BEGIN
   RETURN TRUE
 END IsTerm;
 
-(* whether every nonterminal derives a string of terminals *)
-PROCEDURE (tab: Tab) AllNtToTerm* (): BOOLEAN;
-  VAR i: LONGINT; sym: Symbol; changed, ok: BOOLEAN; mark: BitSet.Set;
+(* an edge in g to user from each nonterminal the graph from p uses;
+   visited holds the nodes seen *)
+PROCEDURE AddUses (p: Node; user: LONGINT; VAR g: NtGraph; visited: BitSet.Set);
 BEGIN
-  ok := TRUE;
-  mark := BitSet.New(tab.nonterminals.count);  (* the nonterminals that derive terminals *)
-  REPEAT
-    changed := FALSE;
-    FOR i := 0 TO tab.nonterminals.count - 1 DO
-      sym := tab.nonterminals.elem[i];
-      IF ~mark.Get(sym.n) & IsTerm(sym.graph, mark) THEN
-        mark.Set(sym.n, TRUE); changed := TRUE
+  WHILE (p # NIL) & ~visited.Get(p.n) DO
+    visited.Set(p.n, TRUE);
+    IF p.typ = nt THEN AddEdge(g, p.sym.n, user)
+    ELSIF (p.typ = opt) OR (p.typ = iter) THEN AddUses(p.sub, user, g, visited)
+    ELSIF p.typ = alt THEN AddUses(p.sub, user, g, visited); AddUses(p.down, user, g, visited)
+    END;
+    p := p.next
+  END
+END AddUses;
+
+(* whether every nonterminal derives a string of terminals. C#'s checks
+   every nonterminal again until none is new; once one is found to, this
+   checks again only those that use it, for the same answer (PLAN.md
+   E19) *)
+PROCEDURE (tab: Tab) AllNtToTerm* (): BOOLEAN;
+  VAR i, n, k, v, w, sp: LONGINT; sym: Symbol; ok: BOOLEAN; mark, queued: BitSet.Set;
+    g: NtGraph; stack: Ints;
+BEGIN
+  ok := TRUE; n := tab.nonterminals.count;
+  mark := BitSet.New(n);  (* the nonterminals that derive terminals *)
+  InitGraph(g, n);
+  queued := BitSet.New(tab.nodes.count);
+  FOR i := 0 TO n - 1 DO AddUses(tab.nonterminals.elem[i].graph, i, g, queued) END;
+  NEW(stack, n + 1); sp := 0;  (* those to check, each once *)
+  queued := BitSet.New(n);
+  FOR i := n - 1 TO 0 BY -1 DO stack[sp] := i; INC(sp); queued.Set(i, TRUE) END;
+  WHILE sp > 0 DO
+    DEC(sp); v := stack[sp]; queued.Set(v, FALSE);
+    IF ~mark.Get(v) & IsTerm(tab.nonterminals.elem[v].graph, mark) THEN
+      mark.Set(v, TRUE);
+      k := g.first[v];
+      WHILE k >= 0 DO
+        w := g.to[k];
+        IF ~mark.Get(w) & ~queued.Get(w) THEN stack[sp] := w; INC(sp); queued.Set(w, TRUE) END;
+        k := g.next[k]
       END
     END
-  UNTIL ~changed;
+  END;
   FOR i := 0 TO tab.nonterminals.count - 1 DO
     sym := tab.nonterminals.elem[i];
     IF ~mark.Get(sym.n) THEN

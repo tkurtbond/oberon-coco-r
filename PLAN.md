@@ -1976,7 +1976,7 @@ the outsized grammars of E16, both profiled with `perf` (2026-12-15):
 - **Not changed**: `AllNtToTerm` and `CompFollowSets` repeat over all
   the nonterminals, as C#'s do, so 33,000 productions take 12 seconds
   and 33,000 with two alternatives each 20. The repo's grammars each
-  take under 10 milliseconds.
+  take under 10 milliseconds. (E19 later made both linear.)
 
 ### Enhancement E18: poc's messages about the grammar's code: -lines and -map
 
@@ -2002,6 +2002,40 @@ have, so poc's messages about an action named the parser's line (RM
   mistakes in its actions and checks the mapped messages
   (`tests/expected-lines.txt`), and that without `-lines` they come
   through unchanged.
+
+### Enhancement E19: Linear-time follow sets and derivability
+
+Done. E17 left `AllNtToTerm` and `CompFollowSets` repeating over all
+the nonterminals until nothing changed, as C#'s do; on large grammars
+that is quadratic or worse. Both now run in time linear in the
+grammar, and their results, traces and messages are unchanged.
+
+- **`CompFollowSets`**: `CompFollow` records each "the follow set of
+  A includes that of B" as an edge B → A of a graph on the
+  nonterminals (`NtGraph`), instead of in each symbol's `nts` set
+  for `Complete` to close by repeated passes. `CloseFollow` finds the
+  graph's strongly connected components with an iterative Tarjan
+  search; every member of a component gets the union of the
+  component's follow sets and those of the components it reaches.
+  The `nts` sets are cleared at the end, as C# leaves them.
+- **`AllNtToTerm`**: a worklist. `AddUses` records which nonterminals
+  each nonterminal's productions use; when a nonterminal is found to
+  derive a terminal string, only the unmarked ones that use it are
+  tried again. The error messages come out in the same order.
+- **Checks**: the old and new builds' traces (`-trace FS`, which
+  shows the follow sets) and generated modules are identical for the
+  49 grammars in the repo and for 600 generated grammars, random
+  ones and ones where some nonterminals derive nothing (121 of them
+  with "cannot be derived" errors), and for large chains, cycles and
+  two-alternative grammars.
+- **Timings**: two alternatives per production, 4,000 productions:
+  38 seconds before, 0.18 after; 33,000: 12 seconds, about 90% of
+  it in poc's garbage collector. A chain of 8,000 productions: 0.52
+  seconds before, 0.26 after.
+- **Not changed**: `MakeAlternative` walks to the end of the
+  alternatives already built for each one it adds, as C#'s does, so
+  one production of n alternatives takes time in n²: 2,000 take 30
+  seconds. The repo's grammars are unaffected.
 
 ## Bug Fixes
 
