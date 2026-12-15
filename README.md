@@ -187,6 +187,24 @@ main module, and the input it is tested on. `examples/include/` adds an
 `include "file"` statement, whose action parses the file with a parser
 of its own.
 
+## Not carried over
+
+Some features of Coco/R for C# and C++ have no counterpart here, on
+purpose (PLAN.md D7.7):
+
+- `-lines`: C# and C++ write `#line` directives into the generated
+  code, so that the compiler's messages for an action name the line in
+  the grammar. poc has no such directive, so there is no `-lines`, and
+  a message about an action names the line in the generated parser.
+- Header files and include guards: C++'s `-->headerdef` frame marker,
+  its namespace guards and its `COCO_` macros exist because C++ splits
+  a class into a header and its code. An Oberon module is one file,
+  and its exported names are its interface.
+- `Init` and `Destroy`: C++'s generated parser calls methods of these
+  names before and after parsing, if the grammar declares them. In
+  Oberon, put the code in an action at the start and at the end of the
+  start symbol's production, which does the same.
+
 ## Layout
 
 - `Coco.Cod`: the original distribution, an Oberon `AsciiCoder`

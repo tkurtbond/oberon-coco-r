@@ -942,7 +942,7 @@ Decided:
 
 ### Development D7: Generated-code features
 
-Open.
+Done (2026-12-14).
 
 #### Phase D7.1: checkEOF
 
@@ -1087,20 +1087,21 @@ sets, statistics, the symbol table and the cross-reference. Decided:
 
 #### Phase D7.7: Not carried over
 
-Open. Record these in the README and do not implement them:
+Done (2026-12-14). Recorded in the README, under "Not carried over",
+and not implemented:
 
 ##### D7.7a: -lines
 
-Open. C# and C++ write `#line` directives. poc has no such directive.
+Done. C# and C++ write `#line` directives. poc has no such directive.
 
 ##### D7.7b: Header and include guards
 
-Open. C++'s `-->headerdef`, namespace guards and `COCO_` macros have no
+Done. C++'s `-->headerdef`, namespace guards and `COCO_` macros have no
 counterpart in Oberon.
 
 ##### D7.7c: Init and Destroy
 
-Open. C++'s generated parser calls `Init` and `Destroy` if the grammar
+Done. C++'s generated parser calls `Init` and `Destroy` if the grammar
 declares them. In Oberon, code at the start and end of the start
 symbol's production does the same, so there is no counterpart.
 
