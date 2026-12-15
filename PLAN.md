@@ -1985,6 +1985,17 @@ the outsized grammars of E16, both profiled with `perf` (2026-12-15):
   and 33,000 with two alternatives each 20. The repo's grammars each
   take under 10 milliseconds. (E19 later made both linear.)
 
+Repeated with call graphs (2026-12-15): the Java parser reads 6.7 MB
+in 0.12 seconds and the C parser 6.3 MB in 0.20, as before, but
+allocation and collection take 58% and 66% of their time, mostly in
+poc's `TakeFromFreeList`. Each token costs two allocations, its
+`Token` and its `val` (`Scanner.FRM`). An experiment that shared one
+`val` among all tokens was at most 20% faster, and breaks semantic
+actions that keep `t.val`; sharing it only for keywords and operators
+would gain perhaps half that and still change what `t.val` is. Not
+changed: parsing at 35 to 55 MB/s is seldom the bottleneck, and the
+rest is poc's allocator.
+
 ### Enhancement E18: poc's messages about the grammar's code: -lines and -map
 
 Done. C#'s `-lines` writes `#line` directives, which Oberon does not
