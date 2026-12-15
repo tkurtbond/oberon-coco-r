@@ -55,6 +55,7 @@ chapter here points to its sections, written "RM §3.14".
   - [14.2 Entering the names](#142-entering-the-names)
   - [14.3 Resolvers that do not loop](#143-resolvers-that-do-not-loop)
   - [14.4 Its output and its tests](#144-its-output-and-its-tests)
+  - [14.5 Error recovery](#145-error-recovery)
 - [15. Resolvers that only peek: Java](#15-resolvers-that-only-peek-java)
   - [15.1 Peeking](#151-peeking)
   - [15.2 Casts](#152-casts)
@@ -703,6 +704,8 @@ get back in step, and the statements after it do not run.
 Put `SYNC` where the language has tokens that are seldom missing and
 easy to find again, such as before a statement or a declaration, and
 `WEAK` on separators. Only tokens can be weak.
+
+§14.5 puts `SYNC` in a larger grammar, C's, and shows where it skips.
 
 ## 7. LL(1) conflicts and resolvers
 
@@ -1529,8 +1532,79 @@ void blocks(void)
 
 `make test` checks the whole of it, and the files `bad*.c`, each with a
 syntax error that made C.atg's parser loop for ever: `c` reports the
-error and ends. C.atg has no `SYNC` or `WEAK` (chapter 6), so the
-first error ends the parse.
+error and ends. §14.5 says how `c` goes on after an error.
+
+### 14.5 Error recovery
+
+A failed `Expect` reports the token missing and goes on, so `c` gets
+past many an error without help. But where the next token can come
+nowhere near, it stops for good: in `int k = 3 3;` the second `3`
+cannot start a declaration, so the loop of external declarations
+ends there, the parser expects the end of the file, and the errors
+after it are not found. Two `SYNC`s (chapter 6) get it back in step,
+one after each external declaration and one after each declaration
+or statement in a block:
+
+<!-- file: examples/c/C.ATG -->
+```
+C =                               (. scope := NIL; params := NIL; OpenScope .)
+  ExternalDecl SYNC {(ExternalDecl | StrayBlock) SYNC}.
+```
+
+A `SYNC` skips tokens until one that can come after it: at the end
+of an iteration's body, one that can start the body again or follow
+the iteration. Here that is a token that can start a declaration, or
+the end of the file; in a block, one that can start a declaration or
+a statement, or the `}`, so that the block's end is not skipped. A
+`SYNC` at the start of an iteration's body, `{SYNC X}`, would never
+skip: the parser enters the body only at a token that can start `X`.
+
+When an error in a function's declarator loses its body's `{`, the
+`SYNC` skipped the `{`, stopped at each name in the body and took it
+for the start of a declaration, with an error each time. So a block
+where a declaration should be is parsed as a block:
+
+<!-- file: examples/c/C.ATG -->
+```
+StrayBlock
+=                                 (. Error("block outside a function"); OpenScope .)
+  '{' {(IF(IsDecl()) Decl | Stat) SYNC} '}' (. CloseScope .).
+```
+
+`Error` reports at `la`, the `{`. Its `{` is also a token the `SYNC`
+before it stops at. Just after a syntax error, the message is not
+given (RM [§3.14](reference-manual.md#314-error-recovery-sync-and-weak)).
+
+`recover.c` has an error in most of its declarations, and `c` finds
+each:
+
+<!-- file: examples/c/expected-errors.txt -->
+```
+examples/c/recover.c:5:1: (pos 164) semicolon expected
+examples/c/recover.c:9:11: (pos 212) invalid CastExpr
+examples/c/recover.c:10:13: (pos 226) rpar expected
+examples/c/recover.c:12:3: (pos 255) semicolon expected
+examples/c/recover.c:13:12: (pos 299) semicolon expected
+examples/c/recover.c:16:25: (pos 351) semicolon expected
+examples/c/recover.c:17:38: (pos 394) semicolon expected
+examples/c/recover.c:18:11: (pos 406) semicolon expected
+examples/c/recover.c:19:14: (pos 422) block outside a function
+examples/c/recover.c:19:32: (pos 440) invalid CastExpr
+```
+
+Without the `SYNC`s it stops after line 18. With them, on C files
+with two errors in different declarations, it found the second error
+in every one of 263; without them, in 159. The price is more
+messages: on 2,120 files with one token deleted, doubled or replaced,
+it gave 3,468 where it gave 2,167. Those with the most come after a
+misplaced `}`, which leaves the rest of a function's body outside it.
+
+C.ATG has no `WEAK`. `WEAK ";"` changed nothing here, as a `WEAK`
+token skips until a token that can follow it or one that a `SYNC`
+stops at, and in a block a `SYNC` already stops at nearly every
+token. `WEAK ","` made the messages worse: in `int a = 1` with its
+`;` missing, the parser, seeing `int` where it hoped for another
+declarator, reported a comma missing.
 
 ## 15. Resolvers that only peek: Java
 

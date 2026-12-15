@@ -401,7 +401,7 @@ test: $(COCO) test-target
 	cd $(BUILDDIR)/c && ../pococo -frames ../../frames C.ATG > /dev/null
 	cd $(BUILDDIR)/c && $(POC) $(POCFLAGS) -o c CMain.Mod
 	$(BUILDDIR)/c/c -d examples/c/types.c | diff examples/c/expected.txt -
-	for c in types.c badparams.c badinit.c badcast.c badspec.c nofile.c ""; do \
+	for c in types.c badparams.c badinit.c badcast.c badspec.c recover.c nofile.c ""; do \
 	  $(BUILDDIR)/c/c $${c:+examples/c/$$c} 2>&1; echo "status $$?"; \
 	done | diff examples/c/expected-errors.txt -
 	# Java 1.4, whose resolvers only peek at the tokens ahead (PLAN.md

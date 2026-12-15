@@ -99,7 +99,8 @@ traces and the exit status. Errors and warnings are reported as
   its resolvers ask whether a name is a type's, so the actions keep a
   table of the names in scope, entering those `typedef` declares; with
   `-d` it prints them. C.atg's resolvers that made its parser loop for
-  ever are fixed.
+  ever are fixed, and `SYNC`s let it go on after a syntax error and
+  find the errors after it (E14).
 - `examples/java/`: Coco/R's Java 1.4 grammar (E13), `javaparse [-d]
   file ...`: its resolvers peek at the tokens ahead to tell
   declarations from statements and casts from expressions, and its

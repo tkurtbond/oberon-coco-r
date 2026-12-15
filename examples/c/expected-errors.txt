@@ -7,6 +7,17 @@ examples/c/badcast.c:3:21: (pos 83) invalid CastExpr
 status 1
 examples/c/badspec.c:3:12: (pos 128) invalid ExternalDecl
 status 1
+examples/c/recover.c:5:1: (pos 164) semicolon expected
+examples/c/recover.c:9:11: (pos 212) invalid CastExpr
+examples/c/recover.c:10:13: (pos 226) rpar expected
+examples/c/recover.c:12:3: (pos 255) semicolon expected
+examples/c/recover.c:13:12: (pos 299) semicolon expected
+examples/c/recover.c:16:25: (pos 351) semicolon expected
+examples/c/recover.c:17:38: (pos 394) semicolon expected
+examples/c/recover.c:18:11: (pos 406) semicolon expected
+examples/c/recover.c:19:14: (pos 422) block outside a function
+examples/c/recover.c:19:32: (pos 440) invalid CastExpr
+status 1
 cannot read examples/c/nofile.c
 status 2
 usage: c [-d] file ...

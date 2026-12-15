@@ -20,7 +20,11 @@ COMPILER C
    - Continued is true only at a comma not followed by "}", where C.atg's
      was true at any other token, and "{1, 2}" made it loop for ever;
    - IsAbstractDecl takes a type's name for a declarator's but after "(";
-   - "float" starts a type, which it did not in C.atg's sets. *)
+   - "float" starts a type, which it did not in C.atg's sets;
+   - SYNC after each external declaration and after each declaration or
+     statement in a block, and StrayBlock, a block where a declaration
+     should be, so that the parser gets back in step after a syntax
+     error and finds the errors after it (PLAN.md E14). *)
 IMPORT Out;
 
   TYPE
@@ -59,6 +63,13 @@ IMPORT Out;
       Out.String(x.val^); Out.Ln
     END
   END Declare;
+
+  (* a semantic error at la, where SemErr reports at t *)
+  PROCEDURE Error(msg: ARRAY OF CHAR);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SemErr(la.line, la.col, la.pos, msg) END;
+    errDist := 0
+  END Error;
 
   (* x is a name that, in the innermost scope that has it, is a type's *)
   PROCEDURE IsTypeName(x: CS.Token): BOOLEAN;
@@ -246,7 +257,7 @@ PRODUCTIONS
 (*---------- Compilation unit ----------*)
 
 C =                               (. scope := NIL; params := NIL; OpenScope .)
-  ExternalDecl {ExternalDecl}.
+  ExternalDecl SYNC {(ExternalDecl | StrayBlock) SYNC}.
 
 ExternalDecl                      (. VAR typedef: BOOLEAN; .)
 = DeclSpecifierList<typedef>
@@ -254,11 +265,17 @@ ExternalDecl                      (. VAR typedef: BOOLEAN; .)
     Declarator<TRUE, typedef>
     (                             (. (* a function's body sees its parameters *)
                                      IF params = NIL THEN OpenScope ELSE scope := params END .)
-      {Decl} '{' {IF(IsDecl()) Decl | Stat} '}'   (. CloseScope .)
+      {Decl} '{' {(IF(IsDecl()) Decl | Stat) SYNC} '}'   (. CloseScope .)
     | ['=' Initializer] {',' InitDeclarator<typedef>} ';'
     )
   | ';'
   ).
+
+(* a block where a declaration should be: after an error in a
+   function's declarator, its body; its "{" stops the SYNC above *)
+StrayBlock
+=                                 (. Error("block outside a function"); OpenScope .)
+  '{' {(IF(IsDecl()) Decl | Stat) SYNC} '}' (. CloseScope .).
 
 (*---------- Declarations ----------*)
 
@@ -406,7 +423,7 @@ Stat =
     IF(IsLabel()) (ident | "case" ConstExpr | "default") ':' Stat
   | Expr ';'
   | '{'                           (. OpenScope .)
-    {IF(IsDecl()) Decl | Stat} '}' (. CloseScope .)
+    {(IF(IsDecl()) Decl | Stat) SYNC} '}' (. CloseScope .)
   | "if" '(' Expr ')' Stat ["else" Stat]
   | "switch" '(' Expr ')' Stat
   | "while" '(' Expr ')' Stat

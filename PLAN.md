@@ -1857,6 +1857,38 @@ Java.ATG's are. Not changed: an interface's methods are checked
 against the modifiers an interface may have, as in Java.ATG, so
 `private void f();` in an interface is not reported.
 
+### Enhancement E14: Error recovery for the C grammar
+
+Done. `examples/c` had no `SYNC` or `WEAK`: its parser went on after
+an error only while `Expect`'s reports kept it in step, and stopped at
+a token no declaration can start, as in `int k = 3 3;`. Decided
+(2026-12-15):
+
+- **Two `SYNC`s**: after each external declaration, `ExternalDecl SYNC
+  {(ExternalDecl | StrayBlock) SYNC}`, and after each declaration or
+  statement in a block, `{(IF(IsDecl()) Decl | Stat) SYNC}`. A `SYNC`
+  at the start of an iteration's body never skips, as the body is
+  entered only at a token that starts it.
+- **`StrayBlock`**: a block where a declaration should be is parsed as
+  a block, with "block outside a function" (reported at `la` by a new
+  `Error`). Its `{` is in the top-level sync set; without it, an error
+  in a function's declarator that lost the body's `{` gave an error at
+  each name in the body.
+- **No `WEAK`**: measured, `WEAK ";"` gained nothing, as the sync sets
+  in a block take in nearly every token, and `WEAK ","` reported a
+  comma missing where a `;` or `)` was.
+- **Measured** with a scratch script, on a 70-line C file and
+  `types.c`: 2,120 inputs with one token deleted, doubled or replaced,
+  and 263 with two errors in different declarations, each reported
+  alone. The second error was found in 263 of the 263 (159 before);
+  the single errors gave 3,468 messages (2,167 before, when the parse
+  often stopped at the first). SYNC alone gave 4,785, SYNC and `WEAK
+  ";"` 4,338. No input made the parser loop or trap.
+- **Tests**: `examples/c/recover.c`, with ten errors, each reported.
+  The `bad*.c` files and `types.c` give what they gave.
+- **Documentation**: User Manual §14.5, "Error recovery", linked from
+  chapter 6.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path
