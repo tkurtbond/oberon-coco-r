@@ -12,101 +12,101 @@ MODULE CocoS;
 IMPORT Files, Err, Utf8;
 
 CONST
-	EOF* = -1;  (*ch at the end of the input, and what Buffer.Read returns there*)
-	EOL = 0AH;  (*every line end, CR, LF or CR LF, reaches the scanner as this (PLAN.md D3.2)*)
-	CR = 0DH;
-	EOFSym* = 0;
-	identSym* = 1;
-	stringSym* = 2;
-	charSym* = 3;
-	badStringSym* = 4;
-	numberSym* = 5;
-	ddtSym* = 48;
-	optionSym* = 49;
-	maxT* = 47; noKind = 47;
+  EOF* = -1;  (*ch at the end of the input, and what Buffer.Read returns there*)
+  EOL = 0AH;  (*every line end, CR, LF or CR LF, reaches the scanner as this (PLAN.md D3.2)*)
+  CR = 0DH;
+  EOFSym* = 0;
+  identSym* = 1;
+  stringSym* = 2;
+  charSym* = 3;
+  badStringSym* = 4;
+  numberSym* = 5;
+  ddtSym* = 48;
+  optionSym* = 49;
+  maxT* = 47; noKind = 47;
 
 TYPE
-	String* = POINTER TO ARRAY OF CHAR;
-	Char* = Utf8.Rune;  (*a character read: a code point or a byte, or EOF*)
+  String* = POINTER TO ARRAY OF CHAR;
+  Char* = Utf8.Rune;  (*a character read: a code point or a byte, or EOF*)
 
-	(*A token (PLAN.md D3.3)*)
-	Token* = POINTER TO TokenDesc;
-	TokenDesc* = RECORD
-		kind*: INTEGER;  (*token kind*)
-		pos*: LONGINT;  (*position of the token's first byte in the input, from 0*)
-		col*: LONGINT;  (*column, from 1*)
-		line*: LONGINT;  (*line, from 1*)
-		val*: String;  (*the token's text*)
-		next*: Token  (*tokens are kept in a list, for Peek*)
-	END;
+  (*A token (PLAN.md D3.3)*)
+  Token* = POINTER TO TokenDesc;
+  TokenDesc* = RECORD
+    kind*: INTEGER;  (*token kind*)
+    pos*: LONGINT;  (*position of the token's first byte in the input, from 0*)
+    col*: LONGINT;  (*column, from 1*)
+    line*: LONGINT;  (*line, from 1*)
+    val*: String;  (*the token's text*)
+    next*: Token  (*tokens are kept in a list, for Peek*)
+  END;
 
-	(*The input, all of it in memory (PLAN.md D3.2)*)
-	Buffer* = POINTER TO BufferDesc;
-	BufferDesc* = RECORD
-		buf: String;
-		len: LONGINT;  (*bytes in buf*)
-		pos: LONGINT;  (*position of the next byte to read*)
-		utf8-: BOOLEAN  (*whether buf is read as UTF-8, or as Latin-1 bytes*)
-	END;
+  (*The input, all of it in memory (PLAN.md D3.2)*)
+  Buffer* = POINTER TO BufferDesc;
+  BufferDesc* = RECORD
+    buf: String;
+    len: LONGINT;  (*bytes in buf*)
+    pos: LONGINT;  (*position of the next byte to read*)
+    utf8-: BOOLEAN  (*whether buf is read as UTF-8, or as Latin-1 bytes*)
+  END;
 
-	(*Reports errors on standard error as file:line:col: (pos N) message. Extend it
-	  and override Error and Warning to report them some other way.*)
-	Errors* = POINTER TO ErrorsDesc;
-	ErrorsDesc* = RECORD
-		count*: LONGINT;  (*errors reported; warnings are not counted*)
-		fileName*: String  (*NIL or the input's name, to begin each message*)
-	END;
+  (*Reports errors on standard error as file:line:col: (pos N) message. Extend it
+    and override Error and Warning to report them some other way.*)
+  Errors* = POINTER TO ErrorsDesc;
+  ErrorsDesc* = RECORD
+    count*: LONGINT;  (*errors reported; warnings are not counted*)
+    fileName*: String  (*NIL or the input's name, to begin each message*)
+  END;
 
-	Scanner* = POINTER TO ScannerDesc;
-	ScannerDesc* = RECORD
-		buffer*: Buffer;
-		errors*: Errors;  (*where the scanner reports a comment left open*)
-		t: Token;  (*the token being scanned*)
-		ch: Char;  (*current input character, or EOF*)
-		pos: LONGINT;  (*position of ch*)
-		col: LONGINT;  (*column of ch*)
-		line: LONGINT;  (*line of ch*)
-		oldEols: LONGINT;  (*line ends in a comment, still to be delivered*)
-		tokens: Token;  (*tokens already peeked at; the first is a dummy*)
-		pt: Token;  (*the current peek token*)
-		tval: String;  (*text of the current token, grown as needed*)
-		tlen: LONGINT  (*its length*)
-	END;
+  Scanner* = POINTER TO ScannerDesc;
+  ScannerDesc* = RECORD
+    buffer*: Buffer;
+    errors*: Errors;  (*where the scanner reports a comment left open*)
+    t: Token;  (*the token being scanned*)
+    ch: Char;  (*current input character, or EOF*)
+    pos: LONGINT;  (*position of ch*)
+    col: LONGINT;  (*column of ch*)
+    line: LONGINT;  (*line of ch*)
+    oldEols: LONGINT;  (*line ends in a comment, still to be delivered*)
+    tokens: Token;  (*tokens already peeked at; the first is a dummy*)
+    pt: Token;  (*the current peek token*)
+    tval: String;  (*text of the current token, grown as needed*)
+    tlen: LONGINT  (*its length*)
+  END;
 
 VAR
-	start: ARRAY 256 OF INTEGER;  (*the start state for each character; read only*)
+  start: ARRAY 256 OF INTEGER;  (*the start state for each character; read only*)
 
 (* ---------- Buffer ---------- *)
 
 (*A new string holding s*)
 PROCEDURE NewString*(s: ARRAY OF CHAR): String;
-	VAR r: String; i: LONGINT;
+  VAR r: String; i: LONGINT;
 BEGIN
-	i := 0; WHILE (i < LEN(s)) & (s[i] # 0X) DO INC(i) END;
-	NEW(r, i + 1); r[i] := 0X;
-	WHILE i > 0 DO DEC(i); r[i] := s[i] END;
-	RETURN r
+  i := 0; WHILE (i < LEN(s)) & (s[i] # 0X) DO INC(i) END;
+  NEW(r, i + 1); r[i] := 0X;
+  WHILE i > 0 DO DEC(i); r[i] := s[i] END;
+  RETURN r
 END NewString;
 
 (*The code point at pos, moving pos past it; invalid UTF-8 is U+FFFD*)
 PROCEDURE (b: Buffer) Decode(VAR pos: LONGINT): Char;
-	VAR r: Utf8.Rune; ok: BOOLEAN;
+  VAR r: Utf8.Rune; ok: BOOLEAN;
 BEGIN ok := Utf8.Decode(b.buf^, pos, r); RETURN r
 END Decode;
 
 (*The code point at b.pos, not moving past it*)
 PROCEDURE (b: Buffer) PeekDecode(): Char;
-	VAR pos: LONGINT;
+  VAR pos: LONGINT;
 BEGIN pos := b.pos; RETURN b.Decode(pos)
 END PeekDecode;
 
 (*Set b up to be read: as UTF-8 past a byte order mark if there is one, as Latin-1 bytes if not*)
 PROCEDURE (b: Buffer) Start;
 BEGIN
-	b.utf8 := FALSE;
-	IF (b.len >= 3) & (b.buf[0] = 0EFX) & (b.buf[1] = 0BBX) & (b.buf[2] = 0BFX) THEN
-		b.pos := 3; b.utf8 := TRUE
-	END
+  b.utf8 := FALSE;
+  IF (b.len >= 3) & (b.buf[0] = 0EFX) & (b.buf[1] = 0BBX) & (b.buf[2] = 0BFX) THEN
+    b.pos := 3; b.utf8 := TRUE
+  END
 END Start;
 
 (*Read b from now on as UTF-8 if on, as Latin-1 bytes if not*)
@@ -116,48 +116,48 @@ END SetUtf8;
 
 (*A buffer holding the file name, or NIL if it cannot be read*)
 PROCEDURE OpenFile*(name: ARRAY OF CHAR): Buffer;
-	VAR f: Files.File; r: Files.Rider; b: Buffer;
+  VAR f: Files.File; r: Files.Rider; b: Buffer;
 BEGIN
-	f := Files.Old(name);
-	IF f = NIL THEN RETURN NIL END;
-	NEW(b); b.len := Files.Length(f); b.pos := 0;
-	NEW(b.buf, b.len + 1);
-	Files.Set(r, f, 0); Files.ReadBytes(r, b.buf^, b.len);
-	Files.Close(f);
-	IF r.res # 0 THEN RETURN NIL END;
-	b.Start;
-	RETURN b
+  f := Files.Old(name);
+  IF f = NIL THEN RETURN NIL END;
+  NEW(b); b.len := Files.Length(f); b.pos := 0;
+  NEW(b.buf, b.len + 1);
+  Files.Set(r, f, 0); Files.ReadBytes(r, b.buf^, b.len);
+  Files.Close(f);
+  IF r.res # 0 THEN RETURN NIL END;
+  b.Start;
+  RETURN b
 END OpenFile;
 
 (*A buffer holding s, up to its 0X*)
 PROCEDURE OpenString*(s: ARRAY OF CHAR): Buffer;
-	VAR b: Buffer;
+  VAR b: Buffer;
 BEGIN
-	NEW(b); b.buf := NewString(s); b.len := LEN(b.buf^) - 1; b.pos := 0;
-	b.Start;
-	RETURN b
+  NEW(b); b.buf := NewString(s); b.len := LEN(b.buf^) - 1; b.pos := 0;
+  b.Start;
+  RETURN b
 END OpenString;
 
 (*The next character, or EOF*)
 PROCEDURE (b: Buffer) Read*(): Char;
-	VAR ch: Char;
+  VAR ch: Char;
 BEGIN
-	IF b.pos >= b.len THEN ch := EOF
-	ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.Decode(b.pos)
-	ELSE ch := ORD(b.buf[b.pos]); INC(b.pos)
-	END;
-	RETURN ch
+  IF b.pos >= b.len THEN ch := EOF
+  ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.Decode(b.pos)
+  ELSE ch := ORD(b.buf[b.pos]); INC(b.pos)
+  END;
+  RETURN ch
 END Read;
 
 (*The next character, or EOF, without moving past it*)
 PROCEDURE (b: Buffer) Peek*(): Char;
-	VAR ch: Char;
+  VAR ch: Char;
 BEGIN
-	IF b.pos >= b.len THEN ch := EOF
-	ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.PeekDecode()
-	ELSE ch := ORD(b.buf[b.pos])
-	END;
-	RETURN ch
+  IF b.pos >= b.len THEN ch := EOF
+  ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.PeekDecode()
+  ELSE ch := ORD(b.buf[b.pos])
+  END;
+  RETURN ch
 END Peek;
 
 PROCEDURE (b: Buffer) Pos*(): LONGINT;
@@ -166,21 +166,21 @@ END Pos;
 
 PROCEDURE (b: Buffer) SetPos*(pos: LONGINT);
 BEGIN
-	IF pos < 0 THEN pos := 0 ELSIF pos > b.len THEN pos := b.len END;
-	b.pos := pos
+  IF pos < 0 THEN pos := 0 ELSIF pos > b.len THEN pos := b.len END;
+  b.pos := pos
 END SetPos;
 
 (*The text from position beg up to, not including, end*)
 PROCEDURE (b: Buffer) GetString*(beg, end: LONGINT): String;
-	VAR s: String; i: LONGINT;
+  VAR s: String; i: LONGINT;
 BEGIN
-	IF beg < 0 THEN beg := 0 END;
-	IF end > b.len THEN end := b.len END;
-	IF end < beg THEN end := beg END;
-	NEW(s, end - beg + 1);
-	i := 0; WHILE beg + i < end DO s[i] := b.buf[beg + i]; INC(i) END;
-	s[i] := 0X;
-	RETURN s
+  IF beg < 0 THEN beg := 0 END;
+  IF end > b.len THEN end := b.len END;
+  IF end < beg THEN end := beg END;
+  NEW(s, end - beg + 1);
+  i := 0; WHILE beg + i < end DO s[i] := b.buf[beg + i]; INC(i) END;
+  s[i] := 0X;
+  RETURN s
 END GetString;
 
 
@@ -190,27 +190,27 @@ END GetString;
   given: fileName NIL, line 0, pos < 0 (PLAN.md E6)*)
 PROCEDURE (e: Errors) WritePos*(line, col, pos: LONGINT);
 BEGIN
-	IF e.fileName # NIL THEN Err.String(e.fileName^); Err.Char(":") END;
-	IF line > 0 THEN Err.Int(line, 0); Err.Char(":"); Err.Int(col, 0); Err.Char(":") END;
-	IF (e.fileName # NIL) OR (line > 0) THEN Err.Char(" ") END;
-	IF (line > 0) & (pos >= 0) THEN Err.String("(pos "); Err.Int(pos, 0); Err.String(") ") END
+  IF e.fileName # NIL THEN Err.String(e.fileName^); Err.Char(":") END;
+  IF line > 0 THEN Err.Int(line, 0); Err.Char(":"); Err.Int(col, 0); Err.Char(":") END;
+  IF (e.fileName # NIL) OR (line > 0) THEN Err.Char(" ") END;
+  IF (line > 0) & (pos >= 0) THEN Err.String("(pos "); Err.Int(pos, 0); Err.String(") ") END
 END WritePos;
 
 (*An error at line, column and byte position pos (none if line is 0)*)
 PROCEDURE (e: Errors) Error*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	e.WritePos(line, col, pos); Err.String(msg); Err.Ln;
-	INC(e.count)
+  e.WritePos(line, col, pos); Err.String(msg); Err.Ln;
+  INC(e.count)
 END Error;
 
 (*A warning at line, column and pos (none if line is 0); not counted*)
 PROCEDURE (e: Errors) Warning*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	e.WritePos(line, col, pos); Err.String("warning: "); Err.String(msg); Err.Ln
+  e.WritePos(line, col, pos); Err.String("warning: "); Err.String(msg); Err.Ln
 END Warning;
 
 PROCEDURE NewErrors*(): Errors;
-	VAR e: Errors;
+  VAR e: Errors;
 BEGIN NEW(e); e.count := 0; e.fileName := NIL; RETURN e
 END NewErrors;
 
@@ -218,244 +218,244 @@ END NewErrors;
 
 PROCEDURE (s: Scanner) NextCh;
 BEGIN
-	IF s.oldEols > 0 THEN s.ch := EOL; DEC(s.oldEols)
-	ELSE
-		s.pos := s.buffer.pos; s.ch := s.buffer.Read(); INC(s.col);
-		(*a CR not followed by an LF is a line end too*)
-		IF (s.ch = CR) & (s.buffer.Peek() # EOL) THEN s.ch := EOL END;
-		IF s.ch = EOL THEN INC(s.line); s.col := 0 END
-	END;
+  IF s.oldEols > 0 THEN s.ch := EOL; DEC(s.oldEols)
+  ELSE
+    s.pos := s.buffer.pos; s.ch := s.buffer.Read(); INC(s.col);
+    (*a CR not followed by an LF is a line end too*)
+    IF (s.ch = CR) & (s.buffer.Peek() # EOL) THEN s.ch := EOL END;
+    IF s.ch = EOL THEN INC(s.line); s.col := 0 END
+  END;
 END NextCh;
 
 PROCEDURE (s: Scanner) AddCh;
-	VAR new: String; i: LONGINT;
+  VAR new: String; i: LONGINT;
 BEGIN
-	IF s.tlen >= LEN(s.tval^) - 4 THEN  (*room for a character's UTF-8 bytes and a 0X*)
-		NEW(new, 2 * LEN(s.tval^));
-		i := 0; WHILE i < s.tlen DO new[i] := s.tval[i]; INC(i) END;
-		s.tval := new
-	END;
-	IF s.ch # EOF THEN
-		IF ~Utf8.Encode(s.ch, s.tval^, s.tlen) THEN s.tval[s.tlen] := "?"; INC(s.tlen) END;
-		s.NextCh
-	END
+  IF s.tlen >= LEN(s.tval^) - 4 THEN  (*room for a character's UTF-8 bytes and a 0X*)
+    NEW(new, 2 * LEN(s.tval^));
+    i := 0; WHILE i < s.tlen DO new[i] := s.tval[i]; INC(i) END;
+    s.tval := new
+  END;
+  IF s.ch # EOF THEN
+    IF ~Utf8.Encode(s.ch, s.tval^, s.tlen) THEN s.tval[s.tlen] := "?"; INC(s.tlen) END;
+    s.NextCh
+  END
 END AddCh;
 
 (*Report a comment that starts at pos, line and col and is not closed*)
 PROCEDURE (s: Scanner) CommentNotClosed(pos, line, col: LONGINT);
 BEGIN
-	IF s.errors # NIL THEN s.errors.Error(line, col, pos, "comment not closed") END
+  IF s.errors # NIL THEN s.errors.Error(line, col, pos, "comment not closed") END
 END CommentNotClosed;
 
 PROCEDURE (s: Scanner) Comment0(): BOOLEAN;
-	VAR level, pos0, line0, col0: LONGINT;
+  VAR level, pos0, line0, col0: LONGINT;
 BEGIN
-	level := 1; pos0 := s.pos; line0 := s.line; col0 := s.col;
-	s.NextCh;
-	IF (s.ch = ORD("*")) THEN
-		s.NextCh;
-		LOOP
-			IF (s.ch = ORD("*")) THEN
-				s.NextCh;
-				IF (s.ch = ORD(")")) THEN
-					DEC(level);
-					IF level = 0 THEN s.oldEols := s.line - line0; s.NextCh; RETURN TRUE END;
-					s.NextCh
-				END
-			ELSIF (s.ch = ORD("(")) THEN
-				s.NextCh;
-				IF (s.ch = ORD("*")) THEN INC(level); s.NextCh END
-			ELSIF s.ch = EOF THEN s.CommentNotClosed(pos0, line0, col0); RETURN TRUE
-			ELSE s.NextCh
-			END
-		END
-	ELSE
-		s.buffer.SetPos(pos0); s.NextCh; s.line := line0; s.col := col0;
-		RETURN FALSE
-	END
+  level := 1; pos0 := s.pos; line0 := s.line; col0 := s.col;
+  s.NextCh;
+  IF (s.ch = ORD("*")) THEN
+    s.NextCh;
+    LOOP
+      IF (s.ch = ORD("*")) THEN
+        s.NextCh;
+        IF (s.ch = ORD(")")) THEN
+          DEC(level);
+          IF level = 0 THEN s.oldEols := s.line - line0; s.NextCh; RETURN TRUE END;
+          s.NextCh
+        END
+      ELSIF (s.ch = ORD("(")) THEN
+        s.NextCh;
+        IF (s.ch = ORD("*")) THEN INC(level); s.NextCh END
+      ELSIF s.ch = EOF THEN s.CommentNotClosed(pos0, line0, col0); RETURN TRUE
+      ELSE s.NextCh
+      END
+    END
+  ELSE
+    s.buffer.SetPos(pos0); s.NextCh; s.line := line0; s.col := col0;
+    RETURN FALSE
+  END
 END Comment0;
 
 
 PROCEDURE (s: Scanner) CheckLiteral;
 BEGIN
-	s.tval[s.tlen] := 0X;
-	IF (s.tval[0] >= "A") & (s.tval[0] <= "W") THEN
-		CASE s.tval[0] OF
-		| "A": IF s.tval^ = "ANY" THEN s.t.kind := 31
-			END
-		| "C": IF s.tval^ = "CASE" THEN s.t.kind := 24
-			ELSIF s.tval^ = "CHARACTERS" THEN s.t.kind := 16
-			ELSIF s.tval^ = "CHR" THEN s.t.kind := 27
-			ELSIF s.tval^ = "COMMENTS" THEN s.t.kind := 19
-			ELSIF s.tval^ = "COMPILER" THEN s.t.kind := 6
-			ELSIF s.tval^ = "CONTEXT" THEN s.t.kind := 43
-			END
-		| "E": IF s.tval^ = "END" THEN s.t.kind := 15
-			END
-		| "F": IF s.tval^ = "FIELDS" THEN s.t.kind := 10
-			ELSIF s.tval^ = "FROM" THEN s.t.kind := 20
-			END
-		| "G": IF s.tval^ = "GLOBAL" THEN s.t.kind := 9
-			END
-		| "I": IF s.tval^ = "IF" THEN s.t.kind := 44
-			ELSIF s.tval^ = "IGNORE" THEN s.t.kind := 23
-			ELSIF s.tval^ = "IGNORECASE" THEN s.t.kind := 11
-			ELSIF s.tval^ = "IMPORT" THEN s.t.kind := 7
-			END
-		| "N": IF s.tval^ = "NESTED" THEN s.t.kind := 22
-			END
-		| "P": IF s.tval^ = "PRAGMAS" THEN s.t.kind := 18
-			ELSIF s.tval^ = "PRODUCTIONS" THEN s.t.kind := 12
-			END
-		| "S": IF s.tval^ = "SYNC" THEN s.t.kind := 42
-			END
-		| "T": IF s.tval^ = "TO" THEN s.t.kind := 21
-			ELSIF s.tval^ = "TOKENS" THEN s.t.kind := 17
-			END
-		| "W": IF s.tval^ = "WEAK" THEN s.t.kind := 37
-			END
-		ELSE
-		END
-	END
+  s.tval[s.tlen] := 0X;
+  IF (s.tval[0] >= "A") & (s.tval[0] <= "W") THEN
+    CASE s.tval[0] OF
+    | "A": IF s.tval^ = "ANY" THEN s.t.kind := 31
+      END
+    | "C": IF s.tval^ = "CASE" THEN s.t.kind := 24
+      ELSIF s.tval^ = "CHARACTERS" THEN s.t.kind := 16
+      ELSIF s.tval^ = "CHR" THEN s.t.kind := 27
+      ELSIF s.tval^ = "COMMENTS" THEN s.t.kind := 19
+      ELSIF s.tval^ = "COMPILER" THEN s.t.kind := 6
+      ELSIF s.tval^ = "CONTEXT" THEN s.t.kind := 43
+      END
+    | "E": IF s.tval^ = "END" THEN s.t.kind := 15
+      END
+    | "F": IF s.tval^ = "FIELDS" THEN s.t.kind := 10
+      ELSIF s.tval^ = "FROM" THEN s.t.kind := 20
+      END
+    | "G": IF s.tval^ = "GLOBAL" THEN s.t.kind := 9
+      END
+    | "I": IF s.tval^ = "IF" THEN s.t.kind := 44
+      ELSIF s.tval^ = "IGNORE" THEN s.t.kind := 23
+      ELSIF s.tval^ = "IGNORECASE" THEN s.t.kind := 11
+      ELSIF s.tval^ = "IMPORT" THEN s.t.kind := 7
+      END
+    | "N": IF s.tval^ = "NESTED" THEN s.t.kind := 22
+      END
+    | "P": IF s.tval^ = "PRAGMAS" THEN s.t.kind := 18
+      ELSIF s.tval^ = "PRODUCTIONS" THEN s.t.kind := 12
+      END
+    | "S": IF s.tval^ = "SYNC" THEN s.t.kind := 42
+      END
+    | "T": IF s.tval^ = "TO" THEN s.t.kind := 21
+      ELSIF s.tval^ = "TOKENS" THEN s.t.kind := 17
+      END
+    | "W": IF s.tval^ = "WEAK" THEN s.t.kind := 37
+      END
+    ELSE
+    END
+  END
 END CheckLiteral;
 
 (*Set the scanner back to just after the first s.tlen bytes of s.t's text*)
 PROCEDURE (s: Scanner) SetScannerBehindT;
-	VAR i: LONGINT;
+  VAR i: LONGINT;
 BEGIN
-	s.buffer.SetPos(s.t.pos); s.NextCh;
-	s.line := s.t.line; s.col := s.t.col;
-	i := 0; WHILE (i < s.tlen) & (s.ch # EOF) DO INC(i, Utf8.Size(s.ch)); s.NextCh END
+  s.buffer.SetPos(s.t.pos); s.NextCh;
+  s.line := s.t.line; s.col := s.t.col;
+  i := 0; WHILE (i < s.tlen) & (s.ch # EOF) DO INC(i, Utf8.Size(s.ch)); s.NextCh END
 END SetScannerBehindT;
 
 PROCEDURE (s: Scanner) NextToken(): Token;
-	VAR t: Token; state, recKind: INTEGER; apx, i, recLen: LONGINT;
-		(*recKind, recLen: the longest token seen so far, to go back to (PLAN.md D4.4)*)
+  VAR t: Token; state, recKind: INTEGER; apx, i, recLen: LONGINT;
+    (*recKind, recLen: the longest token seen so far, to go back to (PLAN.md D4.4)*)
 BEGIN
-	LOOP
-		WHILE (s.ch = 32) OR ((s.ch>=9) & (s.ch<=10) OR (s.ch=13)) DO s.NextCh END;
-		IF ~(((s.ch = ORD("(")) & s.Comment0())) THEN EXIT END
-	END;
-	NEW(t); t.pos := s.pos; t.col := s.col; t.line := s.line; s.t := t;
-	IF s.ch = EOF THEN state := -1
-	ELSIF s.ch < LEN(start) THEN state := start[s.ch]
-	ELSE state := 0
-	END;
-	s.tlen := 0; apx := 0; recKind := noKind; recLen := 0;
-	LOOP
-		s.AddCh;
-		CASE state OF
-		| -1: t.kind := EOFSym; EXIT
-		| 0: t.kind := noKind; EXIT
-		| 1: recLen := s.tlen; recKind := 1;
-			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
-			ELSE t.kind := 1; s.CheckLiteral; EXIT
-			END
-		| 2: t.kind := 2; EXIT
-		| 3: t.kind := 3; EXIT
-		| 4: t.kind := 4; EXIT
-		| 5: recLen := s.tlen; recKind := 5;
-			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN
-			ELSE t.kind := 5; EXIT
-			END
-		| 6: recLen := s.tlen; recKind := 48;
-			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
-			ELSE t.kind := 48; EXIT
-			END
-		| 7: recLen := s.tlen; recKind := 49;
-			IF ((s.ch>=ORD("-")) & (s.ch<=ORD(".")) OR (s.ch>=ORD("0")) & (s.ch<=ORD(":")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
-			ELSE t.kind := 49; EXIT
-			END
-		| 8:
-			IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=34) OR (s.ch=ORD("\"))) THEN
-			ELSIF (s.ch = ORD("\")) THEN state := 11;
-			ELSIF (s.ch = 10) THEN state := 4;
-			ELSIF (s.ch = 34) THEN state := 2;
-			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
-			END
-		| 9:
-			IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=ORD("'")) OR (s.ch=ORD("\"))) THEN
-			ELSIF (s.ch = ORD("\")) THEN state := 12;
-			ELSIF (s.ch = 10) THEN state := 4;
-			ELSIF (s.ch = ORD("'")) THEN state := 3;
-			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
-			END
-		| 10: recLen := s.tlen; recKind := 48;
-			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
-			ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN state := 13;
-			ELSE t.kind := 48; EXIT
-			END
-		| 11:
-			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 8;
-			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
-			END
-		| 12:
-			IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 9;
-			ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
-			END
-		| 13: recLen := s.tlen; recKind := 48;
-			IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
-			ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
-			ELSIF (s.ch = ORD("=")) THEN state := 7;
-			ELSE t.kind := 48; EXIT
-			END
-		| 14: t.kind := 8; EXIT
-		| 15: t.kind := 13; EXIT
-		| 16: t.kind := 25; EXIT
-		| 17: t.kind := 26; EXIT
-		| 18: t.kind := 29; EXIT
-		| 19: t.kind := 30; EXIT
-		| 20: t.kind := 33; EXIT
-		| 21: t.kind := 34; EXIT
-		| 22: t.kind := 35; EXIT
-		| 23: t.kind := 36; EXIT
-		| 24: t.kind := 38; EXIT
-		| 25: t.kind := 39; EXIT
-		| 26: t.kind := 40; EXIT
-		| 27: t.kind := 41; EXIT
-		| 28: t.kind := 45; EXIT
-		| 29: t.kind := 46; EXIT
-		| 30: recLen := s.tlen; recKind := 14;
-			IF (s.ch = ORD(".")) THEN state := 19;
-			ELSIF (s.ch = ORD(">")) THEN state := 22;
-			ELSIF (s.ch = ORD(")")) THEN state := 29;
-			ELSE t.kind := 14; EXIT
-			END
-		| 31: recLen := s.tlen; recKind := 28;
-			IF (s.ch = ORD(".")) THEN state := 28;
-			ELSE t.kind := 28; EXIT
-			END
-		| 32: recLen := s.tlen; recKind := 32;
-			IF (s.ch = ORD(".")) THEN state := 21;
-			ELSE t.kind := 32; EXIT
-			END
-		END
-	END;
-	NEW(t.val, s.tlen + 1);
-	i := 0; WHILE i < s.tlen DO t.val[i] := s.tval[i]; INC(i) END;
-	t.val[i] := 0X;
-	RETURN t
+  LOOP
+    WHILE (s.ch = 32) OR ((s.ch>=9) & (s.ch<=10) OR (s.ch=13)) DO s.NextCh END;
+    IF ~(((s.ch = ORD("(")) & s.Comment0())) THEN EXIT END
+  END;
+  NEW(t); t.pos := s.pos; t.col := s.col; t.line := s.line; s.t := t;
+  IF s.ch = EOF THEN state := -1
+  ELSIF s.ch < LEN(start) THEN state := start[s.ch]
+  ELSE state := 0
+  END;
+  s.tlen := 0; apx := 0; recKind := noKind; recLen := 0;
+  LOOP
+    s.AddCh;
+    CASE state OF
+    | -1: t.kind := EOFSym; EXIT
+    | 0: t.kind := noKind; EXIT
+    | 1: recLen := s.tlen; recKind := 1;
+      IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
+      ELSE t.kind := 1; s.CheckLiteral; EXIT
+      END
+    | 2: t.kind := 2; EXIT
+    | 3: t.kind := 3; EXIT
+    | 4: t.kind := 4; EXIT
+    | 5: recLen := s.tlen; recKind := 5;
+      IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN
+      ELSE t.kind := 5; EXIT
+      END
+    | 6: recLen := s.tlen; recKind := 48;
+      IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
+      ELSE t.kind := 48; EXIT
+      END
+    | 7: recLen := s.tlen; recKind := 49;
+      IF ((s.ch>=ORD("-")) & (s.ch<=ORD(".")) OR (s.ch>=ORD("0")) & (s.ch<=ORD(":")) OR (s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
+      ELSE t.kind := 49; EXIT
+      END
+    | 8:
+      IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=34) OR (s.ch=ORD("\"))) THEN
+      ELSIF (s.ch = ORD("\")) THEN state := 11;
+      ELSIF (s.ch = 10) THEN state := 4;
+      ELSIF (s.ch = 34) THEN state := 2;
+      ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+      END
+    | 9:
+      IF (s.ch # EOF) & ~((s.ch=10) OR (s.ch=ORD("'")) OR (s.ch=ORD("\"))) THEN
+      ELSIF (s.ch = ORD("\")) THEN state := 12;
+      ELSIF (s.ch = 10) THEN state := 4;
+      ELSIF (s.ch = ORD("'")) THEN state := 3;
+      ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+      END
+    | 10: recLen := s.tlen; recKind := 48;
+      IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
+      ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN state := 13;
+      ELSE t.kind := 48; EXIT
+      END
+    | 11:
+      IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 8;
+      ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+      END
+    | 12:
+      IF ((s.ch>=ORD(" ")) & (s.ch<=ORD("~"))) THEN state := 9;
+      ELSE IF recKind # noKind THEN s.tlen := recLen; s.SetScannerBehindT END; t.kind := recKind; EXIT
+      END
+    | 13: recLen := s.tlen; recKind := 48;
+      IF ((s.ch>=ORD("0")) & (s.ch<=ORD("9"))) THEN state := 6;
+      ELSIF ((s.ch>=ORD("A")) & (s.ch<=ORD("Z")) OR (s.ch=ORD("_")) OR (s.ch>=ORD("a")) & (s.ch<=ORD("z"))) THEN
+      ELSIF (s.ch = ORD("=")) THEN state := 7;
+      ELSE t.kind := 48; EXIT
+      END
+    | 14: t.kind := 8; EXIT
+    | 15: t.kind := 13; EXIT
+    | 16: t.kind := 25; EXIT
+    | 17: t.kind := 26; EXIT
+    | 18: t.kind := 29; EXIT
+    | 19: t.kind := 30; EXIT
+    | 20: t.kind := 33; EXIT
+    | 21: t.kind := 34; EXIT
+    | 22: t.kind := 35; EXIT
+    | 23: t.kind := 36; EXIT
+    | 24: t.kind := 38; EXIT
+    | 25: t.kind := 39; EXIT
+    | 26: t.kind := 40; EXIT
+    | 27: t.kind := 41; EXIT
+    | 28: t.kind := 45; EXIT
+    | 29: t.kind := 46; EXIT
+    | 30: recLen := s.tlen; recKind := 14;
+      IF (s.ch = ORD(".")) THEN state := 19;
+      ELSIF (s.ch = ORD(">")) THEN state := 22;
+      ELSIF (s.ch = ORD(")")) THEN state := 29;
+      ELSE t.kind := 14; EXIT
+      END
+    | 31: recLen := s.tlen; recKind := 28;
+      IF (s.ch = ORD(".")) THEN state := 28;
+      ELSE t.kind := 28; EXIT
+      END
+    | 32: recLen := s.tlen; recKind := 32;
+      IF (s.ch = ORD(".")) THEN state := 21;
+      ELSE t.kind := 32; EXIT
+      END
+    END
+  END;
+  NEW(t.val, s.tlen + 1);
+  i := 0; WHILE i < s.tlen DO t.val[i] := s.tval[i]; INC(i) END;
+  t.val[i] := 0X;
+  RETURN t
 END NextToken;
 
 (*The next token, which may be one already seen through Peek*)
 PROCEDURE (s: Scanner) Scan*(): Token;
-	VAR t: Token;
+  VAR t: Token;
 BEGIN
-	IF s.tokens.next = NIL THEN t := s.NextToken()
-	ELSE s.tokens := s.tokens.next; s.pt := s.tokens; t := s.tokens
-	END;
-	RETURN t
+  IF s.tokens.next = NIL THEN t := s.NextToken()
+  ELSE s.tokens := s.tokens.next; s.pt := s.tokens; t := s.tokens
+  END;
+  RETURN t
 END Scan;
 
 (*The token after the last one Peek returned, or after the last one Scan
   returned if Peek has not been called since; pragmas are skipped*)
 PROCEDURE (s: Scanner) Peek*(): Token;
 BEGIN
-	REPEAT
-		IF s.pt.next = NIL THEN s.pt.next := s.NextToken() END;
-		s.pt := s.pt.next
-	UNTIL s.pt.kind <= maxT;
-	RETURN s.pt
+  REPEAT
+    IF s.pt.next = NIL THEN s.pt.next := s.NextToken() END;
+    s.pt := s.pt.next
+  UNTIL s.pt.kind <= maxT;
+  RETURN s.pt
 END Peek;
 
 (*Make Peek start again at the token after the last one Scan returned*)
@@ -465,44 +465,44 @@ END ResetPeek;
 
 (*A scanner reading b, reporting errors to a new Errors*)
 PROCEDURE NewScanner*(b: Buffer): Scanner;
-	VAR s: Scanner;
+  VAR s: Scanner;
 BEGIN
-	NEW(s); s.buffer := b; s.errors := NewErrors();
-	s.pos := -1; s.line := 1; s.col := 0; s.oldEols := 0;
-	NEW(s.tval, 128); s.tlen := 0;
-	s.NextCh;
-	NEW(s.tokens); s.pt := s.tokens;  (*the first token is a dummy*)
-	RETURN s
+  NEW(s); s.buffer := b; s.errors := NewErrors();
+  s.pos := -1; s.line := 1; s.col := 0; s.oldEols := 0;
+  NEW(s.tval, 128); s.tlen := 0;
+  s.NextCh;
+  NEW(s.tokens); s.pt := s.tokens;  (*the first token is a dummy*)
+  RETURN s
 END NewScanner;
 
 PROCEDURE InitStart;
-	VAR i: INTEGER;
+  VAR i: INTEGER;
 BEGIN
-	i := 128; WHILE i < LEN(start) DO start[i] := 0; INC(i) END;
-	FOR i := 0 TO 127 DO start[i] := 0 END;
-	FOR i := 65 TO 90 DO start[i] := 1 END;
-	start[95] := 1;
-	FOR i := 97 TO 122 DO start[i] := 1 END;
-	FOR i := 48 TO 57 DO start[i] := 5 END;
-	start[34] := 8;
-	start[39] := 9;
-	start[36] := 10;
-	start[59] := 14;
-	start[61] := 15;
-	start[46] := 30;
-	start[43] := 16;
-	start[45] := 17;
-	start[40] := 31;
-	start[41] := 18;
-	start[60] := 32;
-	start[62] := 20;
-	start[124] := 23;
-	start[91] := 24;
-	start[93] := 25;
-	start[123] := 26;
-	start[125] := 27;
+  i := 128; WHILE i < LEN(start) DO start[i] := 0; INC(i) END;
+  FOR i := 0 TO 127 DO start[i] := 0 END;
+  FOR i := 65 TO 90 DO start[i] := 1 END;
+  start[95] := 1;
+  FOR i := 97 TO 122 DO start[i] := 1 END;
+  FOR i := 48 TO 57 DO start[i] := 5 END;
+  start[34] := 8;
+  start[39] := 9;
+  start[36] := 10;
+  start[59] := 14;
+  start[61] := 15;
+  start[46] := 30;
+  start[43] := 16;
+  start[45] := 17;
+  start[40] := 31;
+  start[41] := 18;
+  start[60] := 32;
+  start[62] := 20;
+  start[124] := 23;
+  start[91] := 24;
+  start[93] := 25;
+  start[123] := 26;
+  start[125] := 27;
 END InitStart;
 
 BEGIN
-	InitStart
+  InitStart
 END CocoS.

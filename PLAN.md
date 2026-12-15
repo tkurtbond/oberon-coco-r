@@ -1707,6 +1707,22 @@ they cannot work as they stand: add those actions, with a table of
 the type names in scope. Decided (2026-12-14), when E8 chose the AST
 example.
 
+### Enhancement E11: Indent by two spaces
+
+Done. The hand-written modules and the frames indented with one tab
+for each level, as the V2.2 sources they came from did, and the
+grammars, the examples and the productions ParserGen writes with two
+spaces. Decided (2026-12-15): two spaces everywhere. Every tab in
+`src/*.Mod` (but `CocoS.Mod` and `CocoP.Mod`, which are generated),
+`frames/*.FRM`, `target/calc/*.Mod` and `tests/*.Mod` is now two
+spaces: the indentation, the tabs in the strings DFA and ParserGen
+write as code, and those after a frame's `-->` markers. ParserGen's
+error table and the symbol constants Tab writes are indented
+with two spaces, not `9X`. So the modules
+pococo generates indent with two spaces too, and `CocoS.Mod` and
+`CocoP.Mod` were generated again. `GNUmakefile`, `oberon-text/`,
+`tests/testsuite/` and the Taste programs keep their tabs.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path

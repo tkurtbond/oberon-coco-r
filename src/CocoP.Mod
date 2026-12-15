@@ -12,43 +12,43 @@ MODULE CocoP;
 IMPORT CocoS, Tab, DFA, ParserGen, CharSet, Texts, Oberon, Unicode, Utf8;
 
 CONST
-	EOFSym* = 0;
-	identSym* = 1;
-	stringSym* = 2;
-	charSym* = 3;
-	badStringSym* = 4;
-	numberSym* = 5;
-	ddtSym* = 48;
-	optionSym* = 49;
-	maxT* = 47;
-	maxP = 49;
-	nrSets = 25;
+  EOFSym* = 0;
+  identSym* = 1;
+  stringSym* = 2;
+  charSym* = 3;
+  badStringSym* = 4;
+  numberSym* = 5;
+  ddtSym* = 48;
+  optionSym* = 49;
+  maxT* = 47;
+  maxP = 49;
+  nrSets = 25;
 
-	minErrDist = 2;  (*tokens to read after an error before the next is reported*)
-	setSize = 32;  nSets = (maxT DIV setSize) + 1;
-
-TYPE
-	SymbolSet = ARRAY nSets OF SET;
-
-	(*The scanner module's Errors, with the parser's messages (PLAN.md
-	  D3.4). Extend it and override Error and Warning to report them
-	  some other way.*)
-	Errors* = POINTER TO ErrorsDesc;
-	ErrorsDesc* = RECORD (CocoS.ErrorsDesc) END;
+  minErrDist = 2;  (*tokens to read after an error before the next is reported*)
+  setSize = 32;  nSets = (maxT DIV setSize) + 1;
 
 TYPE
-	(*A parser (PLAN.md D3.5)*)
-	Parser* = POINTER TO ParserDesc;
-	ParserDesc* = RECORD
-		scanner*: CocoS.Scanner;
-		errors*: Errors;
+  SymbolSet = ARRAY nSets OF SET;
+
+  (*The scanner module's Errors, with the parser's messages (PLAN.md
+    D3.4). Extend it and override Error and Warning to report them
+    some other way.*)
+  Errors* = POINTER TO ErrorsDesc;
+  ErrorsDesc* = RECORD (CocoS.ErrorsDesc) END;
+
+TYPE
+  (*A parser (PLAN.md D3.5)*)
+  Parser* = POINTER TO ParserDesc;
+  ParserDesc* = RECORD
+    scanner*: CocoS.Scanner;
+    errors*: Errors;
     tab*: Tab.Tab;
     dfa*: DFA.DFA;
     pgen*: ParserGen.ParserGen;
-	END;
+  END;
 
 VAR
-	symSet: ARRAY nrSets OF SymbolSet;  (*read only*)
+  symSet: ARRAY nrSets OF SymbolSet;  (*read only*)
 
 (* ---------- Errors ---------- *)
 
@@ -60,75 +60,75 @@ END SemErr;
 (*Syntax error n at line, col and pos, with the message Coco made for it*)
 PROCEDURE (e: Errors) SynErr*(line, col, pos: LONGINT; n: INTEGER);
 BEGIN
-	CASE n OF
-	| 0: e.Error(line, col, pos, "EOF expected")
-	| 1: e.Error(line, col, pos, "ident expected")
-	| 2: e.Error(line, col, pos, "string expected")
-	| 3: e.Error(line, col, pos, "char expected")
-	| 4: e.Error(line, col, pos, "badString expected")
-	| 5: e.Error(line, col, pos, "number expected")
-	| 6: e.Error(line, col, pos, "'COMPILER' expected")
-	| 7: e.Error(line, col, pos, "'IMPORT' expected")
-	| 8: e.Error(line, col, pos, "';' expected")
-	| 9: e.Error(line, col, pos, "'GLOBAL' expected")
-	| 10: e.Error(line, col, pos, "'FIELDS' expected")
-	| 11: e.Error(line, col, pos, "'IGNORECASE' expected")
-	| 12: e.Error(line, col, pos, "'PRODUCTIONS' expected")
-	| 13: e.Error(line, col, pos, "'=' expected")
-	| 14: e.Error(line, col, pos, "'.' expected")
-	| 15: e.Error(line, col, pos, "'END' expected")
-	| 16: e.Error(line, col, pos, "'CHARACTERS' expected")
-	| 17: e.Error(line, col, pos, "'TOKENS' expected")
-	| 18: e.Error(line, col, pos, "'PRAGMAS' expected")
-	| 19: e.Error(line, col, pos, "'COMMENTS' expected")
-	| 20: e.Error(line, col, pos, "'FROM' expected")
-	| 21: e.Error(line, col, pos, "'TO' expected")
-	| 22: e.Error(line, col, pos, "'NESTED' expected")
-	| 23: e.Error(line, col, pos, "'IGNORE' expected")
-	| 24: e.Error(line, col, pos, "'CASE' expected")
-	| 25: e.Error(line, col, pos, "'+' expected")
-	| 26: e.Error(line, col, pos, "'-' expected")
-	| 27: e.Error(line, col, pos, "'CHR' expected")
-	| 28: e.Error(line, col, pos, "'(' expected")
-	| 29: e.Error(line, col, pos, "')' expected")
-	| 30: e.Error(line, col, pos, "'..' expected")
-	| 31: e.Error(line, col, pos, "'ANY' expected")
-	| 32: e.Error(line, col, pos, "'<' expected")
-	| 33: e.Error(line, col, pos, "'>' expected")
-	| 34: e.Error(line, col, pos, "'<.' expected")
-	| 35: e.Error(line, col, pos, "'.>' expected")
-	| 36: e.Error(line, col, pos, "'|' expected")
-	| 37: e.Error(line, col, pos, "'WEAK' expected")
-	| 38: e.Error(line, col, pos, "'[' expected")
-	| 39: e.Error(line, col, pos, "']' expected")
-	| 40: e.Error(line, col, pos, "'{' expected")
-	| 41: e.Error(line, col, pos, "'}' expected")
-	| 42: e.Error(line, col, pos, "'SYNC' expected")
-	| 43: e.Error(line, col, pos, "'CONTEXT' expected")
-	| 44: e.Error(line, col, pos, "'IF' expected")
-	| 45: e.Error(line, col, pos, "'(.' expected")
-	| 46: e.Error(line, col, pos, "'.)' expected")
-	| 47: e.Error(line, col, pos, "??? expected")
-	| 48: e.Error(line, col, pos, "this symbol not expected in Coco")
-	| 49: e.Error(line, col, pos, "invalid Declaration")
-	| 50: e.Error(line, col, pos, "invalid Declaration")
-	| 51: e.Error(line, col, pos, "invalid Declaration")
-	| 52: e.Error(line, col, pos, "invalid AttrDecl")
-	| 53: e.Error(line, col, pos, "this symbol not expected in TokenDecl")
-	| 54: e.Error(line, col, pos, "invalid TokenDecl")
-	| 55: e.Error(line, col, pos, "invalid SimSet")
-	| 56: e.Error(line, col, pos, "invalid Char")
-	| 57: e.Error(line, col, pos, "invalid Sym")
-	| 58: e.Error(line, col, pos, "invalid Term")
-	| 59: e.Error(line, col, pos, "invalid Factor")
-	| 60: e.Error(line, col, pos, "invalid Attribs")
-	| 61: e.Error(line, col, pos, "invalid TokenFactor")
-	ELSE e.Error(line, col, pos, "syntax error")
-	END
+  CASE n OF
+  | 0: e.Error(line, col, pos, "EOF expected")
+  | 1: e.Error(line, col, pos, "ident expected")
+  | 2: e.Error(line, col, pos, "string expected")
+  | 3: e.Error(line, col, pos, "char expected")
+  | 4: e.Error(line, col, pos, "badString expected")
+  | 5: e.Error(line, col, pos, "number expected")
+  | 6: e.Error(line, col, pos, "'COMPILER' expected")
+  | 7: e.Error(line, col, pos, "'IMPORT' expected")
+  | 8: e.Error(line, col, pos, "';' expected")
+  | 9: e.Error(line, col, pos, "'GLOBAL' expected")
+  | 10: e.Error(line, col, pos, "'FIELDS' expected")
+  | 11: e.Error(line, col, pos, "'IGNORECASE' expected")
+  | 12: e.Error(line, col, pos, "'PRODUCTIONS' expected")
+  | 13: e.Error(line, col, pos, "'=' expected")
+  | 14: e.Error(line, col, pos, "'.' expected")
+  | 15: e.Error(line, col, pos, "'END' expected")
+  | 16: e.Error(line, col, pos, "'CHARACTERS' expected")
+  | 17: e.Error(line, col, pos, "'TOKENS' expected")
+  | 18: e.Error(line, col, pos, "'PRAGMAS' expected")
+  | 19: e.Error(line, col, pos, "'COMMENTS' expected")
+  | 20: e.Error(line, col, pos, "'FROM' expected")
+  | 21: e.Error(line, col, pos, "'TO' expected")
+  | 22: e.Error(line, col, pos, "'NESTED' expected")
+  | 23: e.Error(line, col, pos, "'IGNORE' expected")
+  | 24: e.Error(line, col, pos, "'CASE' expected")
+  | 25: e.Error(line, col, pos, "'+' expected")
+  | 26: e.Error(line, col, pos, "'-' expected")
+  | 27: e.Error(line, col, pos, "'CHR' expected")
+  | 28: e.Error(line, col, pos, "'(' expected")
+  | 29: e.Error(line, col, pos, "')' expected")
+  | 30: e.Error(line, col, pos, "'..' expected")
+  | 31: e.Error(line, col, pos, "'ANY' expected")
+  | 32: e.Error(line, col, pos, "'<' expected")
+  | 33: e.Error(line, col, pos, "'>' expected")
+  | 34: e.Error(line, col, pos, "'<.' expected")
+  | 35: e.Error(line, col, pos, "'.>' expected")
+  | 36: e.Error(line, col, pos, "'|' expected")
+  | 37: e.Error(line, col, pos, "'WEAK' expected")
+  | 38: e.Error(line, col, pos, "'[' expected")
+  | 39: e.Error(line, col, pos, "']' expected")
+  | 40: e.Error(line, col, pos, "'{' expected")
+  | 41: e.Error(line, col, pos, "'}' expected")
+  | 42: e.Error(line, col, pos, "'SYNC' expected")
+  | 43: e.Error(line, col, pos, "'CONTEXT' expected")
+  | 44: e.Error(line, col, pos, "'IF' expected")
+  | 45: e.Error(line, col, pos, "'(.' expected")
+  | 46: e.Error(line, col, pos, "'.)' expected")
+  | 47: e.Error(line, col, pos, "??? expected")
+  | 48: e.Error(line, col, pos, "this symbol not expected in Coco")
+  | 49: e.Error(line, col, pos, "invalid Declaration")
+  | 50: e.Error(line, col, pos, "invalid Declaration")
+  | 51: e.Error(line, col, pos, "invalid Declaration")
+  | 52: e.Error(line, col, pos, "invalid AttrDecl")
+  | 53: e.Error(line, col, pos, "this symbol not expected in TokenDecl")
+  | 54: e.Error(line, col, pos, "invalid TokenDecl")
+  | 55: e.Error(line, col, pos, "invalid SimSet")
+  | 56: e.Error(line, col, pos, "invalid Char")
+  | 57: e.Error(line, col, pos, "invalid Sym")
+  | 58: e.Error(line, col, pos, "invalid Term")
+  | 59: e.Error(line, col, pos, "invalid Factor")
+  | 60: e.Error(line, col, pos, "invalid Attribs")
+  | 61: e.Error(line, col, pos, "invalid TokenFactor")
+  ELSE e.Error(line, col, pos, "syntax error")
+  END
 END SynErr;
 
 PROCEDURE NewErrors*(): Errors;
-	VAR e: Errors;
+  VAR e: Errors;
 BEGIN NEW(e); e.count := 0; e.fileName := NIL; RETURN e
 END NewErrors;
 
@@ -138,40 +138,40 @@ END NewErrors;
   Errors. It comes before Parse, so that the grammar's actions can make
   a parser of their own (PLAN.md D3.7).*)
 PROCEDURE NewParser*(s: CocoS.Scanner): Parser;
-	VAR p: Parser;
+  VAR p: Parser;
 BEGIN
-	NEW(p); p.scanner := s; p.errors := NewErrors();
-	s.errors := p.errors;  (*one count for the scanner's errors and the parser's*)
-	RETURN p
+  NEW(p); p.scanner := s; p.errors := NewErrors();
+  s.errors := p.errors;  (*one count for the scanner's errors and the parser's*)
+  RETURN p
 END NewParser;
 
 (*Parse the input. The grammar's declarations and productions are
   nested in Parse, and its actions use t, la, SemErr and p.*)
 PROCEDURE (p: Parser) Parse*;
-	VAR
-		t: CocoS.Token;  (*the token last recognized*)
-		la: CocoS.Token;  (*the lookahead token*)
-		errDist: INTEGER;
-		scanner: CocoS.Scanner;
+  VAR
+    t: CocoS.Token;  (*the token last recognized*)
+    la: CocoS.Token;  (*the lookahead token*)
+    errDist: INTEGER;
+    scanner: CocoS.Scanner;
 
-	(*A syntax error at la*)
-	PROCEDURE SynErr(n: INTEGER);
-	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
-		errDist := 0
-	END SynErr;
+  (*A syntax error at la*)
+  PROCEDURE SynErr(n: INTEGER);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
+    errDist := 0
+  END SynErr;
 
-	(*A semantic error at t*)
-	PROCEDURE SemErr(msg: ARRAY OF CHAR);
-	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
-		errDist := 0
-	END SemErr;
+  (*A semantic error at t*)
+  PROCEDURE SemErr(msg: ARRAY OF CHAR);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
+    errDist := 0
+  END SemErr;
 
-	(*A warning at t*)
-	PROCEDURE Warning(msg: ARRAY OF CHAR);
-	BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
-	END Warning;
+  (*A warning at t*)
+  PROCEDURE Warning(msg: ARRAY OF CHAR);
+  BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
+  END Warning;
 
 CONST
   id = 0; str = 1;  (* symbol kind *)
@@ -450,52 +450,52 @@ END NodeAt;
 
 
 
-	PROCEDURE Get;
-	BEGIN
-		LOOP
-			t := la; la := scanner.Scan();
-			IF la.kind <= maxT THEN INC(errDist); EXIT END;
+  PROCEDURE Get;
+  BEGIN
+    LOOP
+      t := la; la := scanner.Scan();
+      IF la.kind <= maxT THEN INC(errDist); EXIT END;
       IF la.kind = 48 THEN
          Switches(la.val^) 
       END ;
       IF la.kind = 49 THEN
          Option(la.val^) 
       END ;
-			la := t
-		END
-	END Get;
+      la := t
+    END
+  END Get;
 
-	PROCEDURE Expect(n: INTEGER);
-	BEGIN IF la.kind = n THEN Get ELSE SynErr(n) END
-	END Expect;
+  PROCEDURE Expect(n: INTEGER);
+  BEGIN IF la.kind = n THEN Get ELSE SynErr(n) END
+  END Expect;
 
-	PROCEDURE StartOf(s: INTEGER): BOOLEAN;
-	BEGIN RETURN (la.kind MOD setSize) IN symSet[s, la.kind DIV setSize]
-	END StartOf;
+  PROCEDURE StartOf(s: INTEGER): BOOLEAN;
+  BEGIN RETURN (la.kind MOD setSize) IN symSet[s, la.kind DIV setSize]
+  END StartOf;
 
-	PROCEDURE ExpectWeak(n, follow: INTEGER);
-	BEGIN
-		IF la.kind = n THEN Get
-		ELSE SynErr(n); WHILE ~StartOf(follow) DO Get END
-		END
-	END ExpectWeak;
+  PROCEDURE ExpectWeak(n, follow: INTEGER);
+  BEGIN
+    IF la.kind = n THEN Get
+    ELSE SynErr(n); WHILE ~StartOf(follow) DO Get END
+    END
+  END ExpectWeak;
 
-	PROCEDURE WeakSeparator(n, syFol, repFol: INTEGER): BOOLEAN;
-		VAR kind: INTEGER;
-	BEGIN
-		kind := la.kind;
-		IF kind = n THEN Get; RETURN TRUE
-		ELSIF StartOf(repFol) THEN RETURN FALSE
-		ELSE
-			SynErr(n);
-			WHILE ~(((kind MOD setSize) IN symSet[syFol, kind DIV setSize])
-				OR ((kind MOD setSize) IN symSet[repFol, kind DIV setSize])
-				OR ((kind MOD setSize) IN symSet[0, kind DIV setSize])) DO
-				Get; kind := la.kind
-			END;
-			RETURN StartOf(syFol)
-		END
-	END WeakSeparator;
+  PROCEDURE WeakSeparator(n, syFol, repFol: INTEGER): BOOLEAN;
+    VAR kind: INTEGER;
+  BEGIN
+    kind := la.kind;
+    IF kind = n THEN Get; RETURN TRUE
+    ELSIF StartOf(repFol) THEN RETURN FALSE
+    ELSE
+      SynErr(n);
+      WHILE ~(((kind MOD setSize) IN symSet[syFol, kind DIV setSize])
+        OR ((kind MOD setSize) IN symSet[repFol, kind DIV setSize])
+        OR ((kind MOD setSize) IN symSet[0, kind DIV setSize])) DO
+        Get; kind := la.kind
+      END;
+      RETURN StartOf(syFol)
+    END
+  END WeakSeparator;
 
   PROCEDURE ^Coco;
   PROCEDURE ^Declaration;
@@ -1171,9 +1171,9 @@ END NodeAt;
 
 
 BEGIN
-	scanner := p.scanner; errDist := minErrDist;
-	NEW(la); NEW(la.val, 1); la.val[0] := 0X;
-	Get;
+  scanner := p.scanner; errDist := minErrDist;
+  NEW(la); NEW(la.val, 1); la.val[0] := 0X;
+  Get;
   Coco;
   Expect(0);
 
@@ -1235,5 +1235,5 @@ BEGIN
 END InitSets;
 
 BEGIN
-	InitSets
+  InitSets
 END CocoP.

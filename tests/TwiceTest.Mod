@@ -11,28 +11,28 @@ MODULE TwiceTest;
 IMPORT Args, Oberon, Texts, Coco, Tab;
 
 VAR
-	w: Texts.Writer;
-	dir: ARRAY 256 OF CHAR;
+  w: Texts.Writer;
+  dir: ARRAY 256 OF CHAR;
 
 PROCEDURE Run (srcName, frameDir, sub: ARRAY OF CHAR);
-	VAR out: ARRAY 256 OF CHAR; ok: BOOLEAN;
+  VAR out: ARRAY 256 OF CHAR; ok: BOOLEAN;
 BEGIN
-	COPY(dir, out); Tab.Append(out, "/"); Tab.Append(out, sub);
-	Texts.WriteString(w, "-- "); Texts.WriteString(w, srcName); Texts.WriteLn(w);
-	Texts.Append(Oberon.Log, w.buf);
-	ok := Coco.Compile(srcName, frameDir, "", out, "", "", "", "", NIL);
-	Tab.BeginLine(w, Oberon.Log);
-	IF ok THEN Texts.WriteString(w, "ok") ELSE Texts.WriteString(w, "failed") END;
-	Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
+  COPY(dir, out); Tab.Append(out, "/"); Tab.Append(out, sub);
+  Texts.WriteString(w, "-- "); Texts.WriteString(w, srcName); Texts.WriteLn(w);
+  Texts.Append(Oberon.Log, w.buf);
+  ok := Coco.Compile(srcName, frameDir, "", out, "", "", "", "", NIL);
+  Tab.BeginLine(w, Oberon.Log);
+  IF ok THEN Texts.WriteString(w, "ok") ELSE Texts.WriteString(w, "failed") END;
+  Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf)
 END Run;
 
 BEGIN
-	Texts.OpenWriter(w);
-	Args.Get(1, dir);
-	Run("examples/calc/Calc.ATG", "frames", "1");
-	Run("tests/syntax.ATG", "frames", "2");
-	Run("tests/parser.ATG", "tests/nowhere", "2");
-	Run("tests/nowhere.ATG", "frames", "2");
-	Run("src/Coco.ATG", "frames", "2");
-	Run("examples/calc/Calc.ATG", "frames", "2")
+  Texts.OpenWriter(w);
+  Args.Get(1, dir);
+  Run("examples/calc/Calc.ATG", "frames", "1");
+  Run("tests/syntax.ATG", "frames", "2");
+  Run("tests/parser.ATG", "tests/nowhere", "2");
+  Run("tests/nowhere.ATG", "frames", "2");
+  Run("src/Coco.ATG", "frames", "2");
+  Run("examples/calc/Calc.ATG", "frames", "2")
 END TwiceTest.

@@ -32,83 +32,83 @@ MODULE CocoMain;
 IMPORT Args, Oberon, Texts, Err, Tab, Coco, CRF, PococoConfig;
 
 VAR
-	w: Texts.Writer;
+  w: Texts.Writer;
 
 CONST usage = "usage: pococo [-x] [-s] [-trace letters] [-frames dir] [-o dir] [-module prefix] [-input bytes|utf8|detect] [-encoding latin1|utf8] grammar.ATG";
 
 PROCEDURE Fail (s1, s2: ARRAY OF CHAR);
 BEGIN
-	Err.String("pococo: "); Err.String(s1); Err.String(s2); Err.Ln;
-	Err.String(usage); Err.Ln; HALT(2)
+  Err.String("pococo: "); Err.String(s1); Err.String(s2); Err.Ln;
+  Err.String(usage); Err.Ln; HALT(2)
 END Fail;
 
 PROCEDURE Run;
-	VAR i, j, in: INTEGER; arg, srcName, frameDir, outDir, module: ARRAY CRF.pathLength OF CHAR;
-		ddt, input, encoding, lastFrameDir: ARRAY CRF.pathLength OF CHAR; letter: ARRAY 2 OF CHAR;
-		e: Coco.Errors; ok: BOOLEAN;
+  VAR i, j, in: INTEGER; arg, srcName, frameDir, outDir, module: ARRAY CRF.pathLength OF CHAR;
+    ddt, input, encoding, lastFrameDir: ARRAY CRF.pathLength OF CHAR; letter: ARRAY 2 OF CHAR;
+    e: Coco.Errors; ok: BOOLEAN;
 BEGIN
-	srcName := ""; frameDir := ""; outDir := ""; module := ""; ddt := ""; letter := " ";
-	input := ""; encoding := "";
-	i := 1;
-	WHILE i < Args.argc DO
-		Args.Get(i, arg);
-		IF (arg = "-h") OR (arg = "-help") OR (arg = "--help") THEN
-			Texts.WriteString(w, usage); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf); RETURN
-		ELSIF arg = "-frames" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-frames needs a directory", "") END;
-			Args.Get(i, frameDir)
-		ELSIF arg = "-o" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-o needs a directory", "") END;
-			Args.Get(i, outDir)
-		ELSIF arg = "-trace" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-trace needs letters", "") END;
-			Args.Get(i, arg); j := 0;
-			WHILE arg[j] # 0X DO
-				CASE CAP(arg[j]) OF
-				"0" .. "9", "A", "F", "G", "I", "J", "P", "S", "X": letter[0] := arg[j]; Tab.Append(ddt, letter)
-				ELSE Fail("unknown trace letter in -trace ", arg)
-				END;
-				INC(j)
-			END
-		ELSIF arg = "-module" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-module needs a prefix", "") END;
-			Args.Get(i, module)
-		ELSIF arg = "-input" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-input needs bytes, utf8 or detect", "") END;
-			Args.Get(i, input);
-			IF ~Tab.InputSetting(input, in) THEN Fail("-input takes bytes, utf8 or detect: ", input) END
-		ELSIF arg = "-encoding" THEN
-			INC(i); IF i >= Args.argc THEN Fail("-encoding needs latin1 or utf8", "") END;
-			Args.Get(i, encoding);
-			IF (encoding # "latin1") & (encoding # "utf8") THEN Fail("-encoding takes latin1 or utf8: ", encoding) END
-		ELSIF (arg[0] = "-") & (arg[1] # 0X) THEN
-			j := 1;
-			WHILE arg[j] # 0X DO
-				IF CAP(arg[j]) = "X" THEN Tab.Append(ddt, "X")
-				ELSIF CAP(arg[j]) = "S" THEN Tab.Append(ddt, "F")
-				ELSE Fail("unknown option ", arg)
-				END;
-				INC(j)
-			END
-		ELSIF srcName # "" THEN Fail("more than one grammar: ", arg)
-		ELSE COPY(arg, srcName)
-		END;
-		INC(i)
-	END;
-	IF srcName = "" THEN Fail("no grammar given", "") END;
-	Texts.WriteString(w, "Coco/R - Compiler-Compiler (Oberon, after the C# version)"); Texts.WriteLn(w);
-	Texts.Append(Oberon.Log, w.buf);
-	IF ~Args.getEnv("POCOCO_FRAMES", lastFrameDir) THEN COPY(PococoConfig.framesDir, lastFrameDir) END;
-	e := Coco.NewErrors(srcName);
-	ok := Coco.Compile(srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding, e);
-	Coco.EndLogLine;
-	Err.Int(e.count, 0);
-	IF e.count = 1 THEN Err.String(" error detected") ELSE Err.String(" errors detected") END;
-	Err.Ln;
-	IF ~ok THEN HALT(1) END
+  srcName := ""; frameDir := ""; outDir := ""; module := ""; ddt := ""; letter := " ";
+  input := ""; encoding := "";
+  i := 1;
+  WHILE i < Args.argc DO
+    Args.Get(i, arg);
+    IF (arg = "-h") OR (arg = "-help") OR (arg = "--help") THEN
+      Texts.WriteString(w, usage); Texts.WriteLn(w); Texts.Append(Oberon.Log, w.buf); RETURN
+    ELSIF arg = "-frames" THEN
+      INC(i); IF i >= Args.argc THEN Fail("-frames needs a directory", "") END;
+      Args.Get(i, frameDir)
+    ELSIF arg = "-o" THEN
+      INC(i); IF i >= Args.argc THEN Fail("-o needs a directory", "") END;
+      Args.Get(i, outDir)
+    ELSIF arg = "-trace" THEN
+      INC(i); IF i >= Args.argc THEN Fail("-trace needs letters", "") END;
+      Args.Get(i, arg); j := 0;
+      WHILE arg[j] # 0X DO
+        CASE CAP(arg[j]) OF
+        "0" .. "9", "A", "F", "G", "I", "J", "P", "S", "X": letter[0] := arg[j]; Tab.Append(ddt, letter)
+        ELSE Fail("unknown trace letter in -trace ", arg)
+        END;
+        INC(j)
+      END
+    ELSIF arg = "-module" THEN
+      INC(i); IF i >= Args.argc THEN Fail("-module needs a prefix", "") END;
+      Args.Get(i, module)
+    ELSIF arg = "-input" THEN
+      INC(i); IF i >= Args.argc THEN Fail("-input needs bytes, utf8 or detect", "") END;
+      Args.Get(i, input);
+      IF ~Tab.InputSetting(input, in) THEN Fail("-input takes bytes, utf8 or detect: ", input) END
+    ELSIF arg = "-encoding" THEN
+      INC(i); IF i >= Args.argc THEN Fail("-encoding needs latin1 or utf8", "") END;
+      Args.Get(i, encoding);
+      IF (encoding # "latin1") & (encoding # "utf8") THEN Fail("-encoding takes latin1 or utf8: ", encoding) END
+    ELSIF (arg[0] = "-") & (arg[1] # 0X) THEN
+      j := 1;
+      WHILE arg[j] # 0X DO
+        IF CAP(arg[j]) = "X" THEN Tab.Append(ddt, "X")
+        ELSIF CAP(arg[j]) = "S" THEN Tab.Append(ddt, "F")
+        ELSE Fail("unknown option ", arg)
+        END;
+        INC(j)
+      END
+    ELSIF srcName # "" THEN Fail("more than one grammar: ", arg)
+    ELSE COPY(arg, srcName)
+    END;
+    INC(i)
+  END;
+  IF srcName = "" THEN Fail("no grammar given", "") END;
+  Texts.WriteString(w, "Coco/R - Compiler-Compiler (Oberon, after the C# version)"); Texts.WriteLn(w);
+  Texts.Append(Oberon.Log, w.buf);
+  IF ~Args.getEnv("POCOCO_FRAMES", lastFrameDir) THEN COPY(PococoConfig.framesDir, lastFrameDir) END;
+  e := Coco.NewErrors(srcName);
+  ok := Coco.Compile(srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding, e);
+  Coco.EndLogLine;
+  Err.Int(e.count, 0);
+  IF e.count = 1 THEN Err.String(" error detected") ELSE Err.String(" errors detected") END;
+  Err.Ln;
+  IF ~ok THEN HALT(1) END
 END Run;
 
 BEGIN
-	Texts.OpenWriter(w);
-	Run
+  Texts.OpenWriter(w);
+  Run
 END CocoMain.

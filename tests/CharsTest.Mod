@@ -9,19 +9,19 @@ MODULE CharsTest;
 IMPORT Out, Args, CharsS;
 
 PROCEDURE Run;
-	VAR b: CharsS.Buffer; s: CharsS.Scanner; t: CharsS.Token; name: ARRAY 256 OF CHAR;
+  VAR b: CharsS.Buffer; s: CharsS.Scanner; t: CharsS.Token; name: ARRAY 256 OF CHAR;
 BEGIN
-	Args.Get(1, name);
-	b := CharsS.OpenFile(name);
-	IF b = NIL THEN Out.String("cannot read "); Out.String(name); Out.Ln; HALT(1) END;
-	s := CharsS.NewScanner(b);
-	REPEAT
-		t := s.Scan();
-		Out.Int(t.line, 3); Out.Char(":"); Out.Int(t.col, 0); Out.Char(" ");
-		Out.Int(t.kind, 2); Out.String(" ["); Out.String(t.val^); Out.Char("]"); Out.Ln
-	UNTIL t.kind = CharsS.EOFSym
+  Args.Get(1, name);
+  b := CharsS.OpenFile(name);
+  IF b = NIL THEN Out.String("cannot read "); Out.String(name); Out.Ln; HALT(1) END;
+  s := CharsS.NewScanner(b);
+  REPEAT
+    t := s.Scan();
+    Out.Int(t.line, 3); Out.Char(":"); Out.Int(t.col, 0); Out.Char(" ");
+    Out.Int(t.kind, 2); Out.String(" ["); Out.String(t.val^); Out.Char("]"); Out.Ln
+  UNTIL t.kind = CharsS.EOFSym
 END Run;
 
 BEGIN
-	Run
+  Run
 END CharsTest.

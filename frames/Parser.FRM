@@ -17,30 +17,30 @@ IMPORT -->scanner;
 
 CONST
 -->constants
-	minErrDist = 2;  (*tokens to read after an error before the next is reported*)
-	setSize = 32;  nSets = (maxT DIV setSize) + 1;
+  minErrDist = 2;  (*tokens to read after an error before the next is reported*)
+  setSize = 32;  nSets = (maxT DIV setSize) + 1;
 
 TYPE
-	SymbolSet = ARRAY nSets OF SET;
+  SymbolSet = ARRAY nSets OF SET;
 
-	(*The scanner module's Errors, with the parser's messages (PLAN.md
-	  D3.4). Extend it and override Error and Warning to report them
-	  some other way.*)
-	Errors* = POINTER TO ErrorsDesc;
-	ErrorsDesc* = RECORD (-->scanner.ErrorsDesc) END;
+  (*The scanner module's Errors, with the parser's messages (PLAN.md
+    D3.4). Extend it and override Error and Warning to report them
+    some other way.*)
+  Errors* = POINTER TO ErrorsDesc;
+  ErrorsDesc* = RECORD (-->scanner.ErrorsDesc) END;
 -->globals
 
 TYPE
-	(*A parser (PLAN.md D3.5)*)
-	Parser* = POINTER TO ParserDesc;
-	ParserDesc* = RECORD
-		scanner*: -->scanner.Scanner;
-		errors*: Errors;
+  (*A parser (PLAN.md D3.5)*)
+  Parser* = POINTER TO ParserDesc;
+  ParserDesc* = RECORD
+    scanner*: -->scanner.Scanner;
+    errors*: Errors;
 -->fields
-	END;
+  END;
 
 VAR
-	symSet: ARRAY nrSets OF SymbolSet;  (*read only*)
+  symSet: ARRAY nrSets OF SymbolSet;  (*read only*)
 
 (* ---------- Errors ---------- *)
 
@@ -52,14 +52,14 @@ END SemErr;
 (*Syntax error n at line, col and pos, with the message Coco made for it*)
 PROCEDURE (e: Errors) SynErr*(line, col, pos: LONGINT; n: INTEGER);
 BEGIN
-	CASE n OF
+  CASE n OF
 -->messages
-	ELSE e.Error(line, col, pos, "syntax error")
-	END
+  ELSE e.Error(line, col, pos, "syntax error")
+  END
 END SynErr;
 
 PROCEDURE NewErrors*(): Errors;
-	VAR e: Errors;
+  VAR e: Errors;
 BEGIN NEW(e); e.count := 0; e.fileName := NIL; RETURN e
 END NewErrors;
 
@@ -69,89 +69,89 @@ END NewErrors;
   Errors. It comes before Parse, so that the grammar's actions can make
   a parser of their own (PLAN.md D3.7).*)
 PROCEDURE NewParser*(s: -->scanner.Scanner): Parser;
-	VAR p: Parser;
+  VAR p: Parser;
 BEGIN
-	NEW(p); p.scanner := s; p.errors := NewErrors();
-	s.errors := p.errors;  (*one count for the scanner's errors and the parser's*)
-	RETURN p
+  NEW(p); p.scanner := s; p.errors := NewErrors();
+  s.errors := p.errors;  (*one count for the scanner's errors and the parser's*)
+  RETURN p
 END NewParser;
 
 (*Parse the input. The grammar's declarations and productions are
   nested in Parse, and its actions use t, la, SemErr and p.*)
 PROCEDURE (p: Parser) Parse*;
-	VAR
-		t: -->scanner.Token;  (*the token last recognized*)
-		la: -->scanner.Token;  (*the lookahead token*)
-		errDist: INTEGER;
-		scanner: -->scanner.Scanner;
+  VAR
+    t: -->scanner.Token;  (*the token last recognized*)
+    la: -->scanner.Token;  (*the lookahead token*)
+    errDist: INTEGER;
+    scanner: -->scanner.Scanner;
 
-	(*A syntax error at la*)
-	PROCEDURE SynErr(n: INTEGER);
-	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
-		errDist := 0
-	END SynErr;
+  (*A syntax error at la*)
+  PROCEDURE SynErr(n: INTEGER);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
+    errDist := 0
+  END SynErr;
 
-	(*A semantic error at t*)
-	PROCEDURE SemErr(msg: ARRAY OF CHAR);
-	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
-		errDist := 0
-	END SemErr;
+  (*A semantic error at t*)
+  PROCEDURE SemErr(msg: ARRAY OF CHAR);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
+    errDist := 0
+  END SemErr;
 
-	(*A warning at t*)
-	PROCEDURE Warning(msg: ARRAY OF CHAR);
-	BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
-	END Warning;
+  (*A warning at t*)
+  PROCEDURE Warning(msg: ARRAY OF CHAR);
+  BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
+  END Warning;
 
 -->declarations
 
-	PROCEDURE Get;
-	BEGIN
-		LOOP
-			t := la; la := scanner.Scan();
-			IF la.kind <= maxT THEN INC(errDist); EXIT END;
--->pragmas			la := t
-		END
-	END Get;
+  PROCEDURE Get;
+  BEGIN
+    LOOP
+      t := la; la := scanner.Scan();
+      IF la.kind <= maxT THEN INC(errDist); EXIT END;
+-->pragmas      la := t
+    END
+  END Get;
 
-	PROCEDURE Expect(n: INTEGER);
-	BEGIN IF la.kind = n THEN Get ELSE SynErr(n) END
-	END Expect;
+  PROCEDURE Expect(n: INTEGER);
+  BEGIN IF la.kind = n THEN Get ELSE SynErr(n) END
+  END Expect;
 
-	PROCEDURE StartOf(s: INTEGER): BOOLEAN;
-	BEGIN RETURN (la.kind MOD setSize) IN symSet[s, la.kind DIV setSize]
-	END StartOf;
+  PROCEDURE StartOf(s: INTEGER): BOOLEAN;
+  BEGIN RETURN (la.kind MOD setSize) IN symSet[s, la.kind DIV setSize]
+  END StartOf;
 
-	PROCEDURE ExpectWeak(n, follow: INTEGER);
-	BEGIN
-		IF la.kind = n THEN Get
-		ELSE SynErr(n); WHILE ~StartOf(follow) DO Get END
-		END
-	END ExpectWeak;
+  PROCEDURE ExpectWeak(n, follow: INTEGER);
+  BEGIN
+    IF la.kind = n THEN Get
+    ELSE SynErr(n); WHILE ~StartOf(follow) DO Get END
+    END
+  END ExpectWeak;
 
-	PROCEDURE WeakSeparator(n, syFol, repFol: INTEGER): BOOLEAN;
-		VAR kind: INTEGER;
-	BEGIN
-		kind := la.kind;
-		IF kind = n THEN Get; RETURN TRUE
-		ELSIF StartOf(repFol) THEN RETURN FALSE
-		ELSE
-			SynErr(n);
-			WHILE ~(((kind MOD setSize) IN symSet[syFol, kind DIV setSize])
-				OR ((kind MOD setSize) IN symSet[repFol, kind DIV setSize])
-				OR ((kind MOD setSize) IN symSet[0, kind DIV setSize])) DO
-				Get; kind := la.kind
-			END;
-			RETURN StartOf(syFol)
-		END
-	END WeakSeparator;
+  PROCEDURE WeakSeparator(n, syFol, repFol: INTEGER): BOOLEAN;
+    VAR kind: INTEGER;
+  BEGIN
+    kind := la.kind;
+    IF kind = n THEN Get; RETURN TRUE
+    ELSIF StartOf(repFol) THEN RETURN FALSE
+    ELSE
+      SynErr(n);
+      WHILE ~(((kind MOD setSize) IN symSet[syFol, kind DIV setSize])
+        OR ((kind MOD setSize) IN symSet[repFol, kind DIV setSize])
+        OR ((kind MOD setSize) IN symSet[0, kind DIV setSize])) DO
+        Get; kind := la.kind
+      END;
+      RETURN StartOf(syFol)
+    END
+  END WeakSeparator;
 
 -->productions
 BEGIN
-	scanner := p.scanner; errDist := minErrDist;
-	NEW(la); NEW(la.val, 1); la.val[0] := 0X;
-	Get;
+  scanner := p.scanner; errDist := minErrDist;
+  NEW(la); NEW(la.val, 1); la.val[0] := 0X;
+  Get;
 -->parseRoot
 END Parse;
 
@@ -161,5 +161,5 @@ BEGIN
 END InitSets;
 
 BEGIN
-	InitSets
+  InitSets
 END -->modulename.

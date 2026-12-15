@@ -145,6 +145,10 @@ make clean
 
 ## Things to know
 
+- **Indent with two spaces, never tabs** (PLAN.md E11): the modules,
+  the frames, and the code DFA, ParserGen and Tab write into the
+  generated modules. Only `GNUmakefile`, `oberon-text/`,
+  `tests/testsuite/` and the Taste programs keep tabs.
 - **CocoS.Mod and CocoP.Mod are generated** from `Coco.ATG` with
   `frames/Scanner.FRM`, `frames/Parser.FRM` and `src/Copyright.frame`.
   Change the grammar or the frames, then regenerate them

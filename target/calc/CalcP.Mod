@@ -5,38 +5,38 @@
 MODULE CalcP;
 
 IMPORT CalcS,
-	(* grammar: the grammar's IMPORT list *)
-	Out;
+  (* grammar: the grammar's IMPORT list *)
+  Out;
 
 CONST
-	(* grammar: token kinds, and maxT *)
-	EOFSym* = 0; numberSym* = 1;
-	maxT* = 8;
+  (* grammar: token kinds, and maxT *)
+  EOFSym* = 0; numberSym* = 1;
+  maxT* = 8;
 
-	minErrDist = 2;  (* tokens to read after an error before the next is reported *)
-	setSize = 32; nSets = maxT DIV setSize + 1;
-	(* grammar: *)
-	nrSets = 1;
+  minErrDist = 2;  (* tokens to read after an error before the next is reported *)
+  setSize = 32; nSets = maxT DIV setSize + 1;
+  (* grammar: *)
+  nrSets = 1;
 
 TYPE
-	SymbolSet = ARRAY nSets OF SET;
+  SymbolSet = ARRAY nSets OF SET;
 
-	(* CalcS.Errors, which reports errors, with the parser's messages
-	   (PLAN.md D3.3). Extend it and override Error and Warning to report
-	   them some other way. *)
-	Errors* = POINTER TO ErrorsDesc;
-	ErrorsDesc* = RECORD (CalcS.ErrorsDesc) END;
+  (* CalcS.Errors, which reports errors, with the parser's messages
+     (PLAN.md D3.3). Extend it and override Error and Warning to report
+     them some other way. *)
+  Errors* = POINTER TO ErrorsDesc;
+  ErrorsDesc* = RECORD (CalcS.ErrorsDesc) END;
 
-	Parser* = POINTER TO ParserDesc;
-	ParserDesc* = RECORD
-		scanner*: CalcS.Scanner;
-		errors*: Errors;
-		(* grammar: the fields the grammar declares *)
-		results*: LONGINT
-	END;
+  Parser* = POINTER TO ParserDesc;
+  ParserDesc* = RECORD
+    scanner*: CalcS.Scanner;
+    errors*: Errors;
+    (* grammar: the fields the grammar declares *)
+    results*: LONGINT
+  END;
 
 VAR
-	symSet: ARRAY nrSets OF SymbolSet;  (* read only *)
+  symSet: ARRAY nrSets OF SymbolSet;  (* read only *)
 
 (* grammar: the grammar's declarations *)
 
@@ -49,183 +49,183 @@ END SemErr;
 (* Syntax error n, with the message Coco made for it. *)
 PROCEDURE (e: Errors) SynErr*(line, col, pos: LONGINT; n: INTEGER);
 BEGIN
-	CASE n OF
-	(* grammar: *)
-	| 0: e.Error(line, col, pos, "EOF expected")
-	| 1: e.Error(line, col, pos, "number expected")
-	| 2: e.Error(line, col, pos, "';' expected")
-	| 3: e.Error(line, col, pos, "'+' expected")
-	| 4: e.Error(line, col, pos, "'-' expected")
-	| 5: e.Error(line, col, pos, "'*' expected")
-	| 6: e.Error(line, col, pos, "'(' expected")
-	| 7: e.Error(line, col, pos, "')' expected")
-	| 8: e.Error(line, col, pos, "??? expected")
-	| 9: e.Error(line, col, pos, "invalid Factor")
-	ELSE e.Error(line, col, pos, "syntax error")
-	END
+  CASE n OF
+  (* grammar: *)
+  | 0: e.Error(line, col, pos, "EOF expected")
+  | 1: e.Error(line, col, pos, "number expected")
+  | 2: e.Error(line, col, pos, "';' expected")
+  | 3: e.Error(line, col, pos, "'+' expected")
+  | 4: e.Error(line, col, pos, "'-' expected")
+  | 5: e.Error(line, col, pos, "'*' expected")
+  | 6: e.Error(line, col, pos, "'(' expected")
+  | 7: e.Error(line, col, pos, "')' expected")
+  | 8: e.Error(line, col, pos, "??? expected")
+  | 9: e.Error(line, col, pos, "invalid Factor")
+  ELSE e.Error(line, col, pos, "syntax error")
+  END
 END SynErr;
 
 PROCEDURE NewErrors*(): Errors;
-	VAR e: Errors;
+  VAR e: Errors;
 BEGIN NEW(e); e.count := 0; e.fileName := NIL; RETURN e
 END NewErrors;
 
 (* ---------- Parser ---------- *)
 
 PROCEDURE (p: Parser) Parse*;
-	VAR
-		t: CalcS.Token;   (* the token last recognized *)
-		la: CalcS.Token;  (* the lookahead token *)
-		errDist: INTEGER;
-		scanner: CalcS.Scanner;
+  VAR
+    t: CalcS.Token;   (* the token last recognized *)
+    la: CalcS.Token;  (* the lookahead token *)
+    errDist: INTEGER;
+    scanner: CalcS.Scanner;
 
-	(* A syntax error at la. *)
-	PROCEDURE SynErr(n: INTEGER);
-	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
-		errDist := 0
-	END SynErr;
+  (* A syntax error at la. *)
+  PROCEDURE SynErr(n: INTEGER);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SynErr(la.line, la.col, la.pos, n) END;
+    errDist := 0
+  END SynErr;
 
-	(* A semantic error at t. *)
-	PROCEDURE SemErr(msg: ARRAY OF CHAR);
-	BEGIN
-		IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
-		errDist := 0
-	END SemErr;
+  (* A semantic error at t. *)
+  PROCEDURE SemErr(msg: ARRAY OF CHAR);
+  BEGIN
+    IF errDist >= minErrDist THEN p.errors.SemErr(t.line, t.col, t.pos, msg) END;
+    errDist := 0
+  END SemErr;
 
-	(* A warning at t. *)
-	PROCEDURE Warning(msg: ARRAY OF CHAR);
-	BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
-	END Warning;
+  (* A warning at t. *)
+  PROCEDURE Warning(msg: ARRAY OF CHAR);
+  BEGIN p.errors.Warning(t.line, t.col, t.pos, msg)
+  END Warning;
 
-	PROCEDURE Get;
-	BEGIN
-		LOOP
-			t := la; la := scanner.Scan();
-			IF la.kind <= maxT THEN INC(errDist); EXIT END;
-			(* grammar: the pragmas' actions *)
-			la := t
-		END
-	END Get;
+  PROCEDURE Get;
+  BEGIN
+    LOOP
+      t := la; la := scanner.Scan();
+      IF la.kind <= maxT THEN INC(errDist); EXIT END;
+      (* grammar: the pragmas' actions *)
+      la := t
+    END
+  END Get;
 
-	PROCEDURE Expect(n: INTEGER);
-	BEGIN IF la.kind = n THEN Get ELSE SynErr(n) END
-	END Expect;
+  PROCEDURE Expect(n: INTEGER);
+  BEGIN IF la.kind = n THEN Get ELSE SynErr(n) END
+  END Expect;
 
-	PROCEDURE StartOf(s: INTEGER): BOOLEAN;
-	BEGIN RETURN (la.kind MOD setSize) IN symSet[s, la.kind DIV setSize]
-	END StartOf;
+  PROCEDURE StartOf(s: INTEGER): BOOLEAN;
+  BEGIN RETURN (la.kind MOD setSize) IN symSet[s, la.kind DIV setSize]
+  END StartOf;
 
-	PROCEDURE ExpectWeak(n, follow: INTEGER);
-	BEGIN
-		IF la.kind = n THEN Get
-		ELSE SynErr(n); WHILE ~StartOf(follow) DO Get END
-		END
-	END ExpectWeak;
+  PROCEDURE ExpectWeak(n, follow: INTEGER);
+  BEGIN
+    IF la.kind = n THEN Get
+    ELSE SynErr(n); WHILE ~StartOf(follow) DO Get END
+    END
+  END ExpectWeak;
 
-	PROCEDURE WeakSeparator(n, syFol, repFol: INTEGER): BOOLEAN;
-		VAR kind: INTEGER;
-	BEGIN
-		kind := la.kind;
-		IF kind = n THEN Get; RETURN TRUE
-		ELSIF StartOf(repFol) THEN RETURN FALSE
-		ELSE
-			SynErr(n);
-			WHILE ~(((kind MOD setSize) IN symSet[syFol, kind DIV setSize])
-				OR ((kind MOD setSize) IN symSet[repFol, kind DIV setSize])
-				OR ((kind MOD setSize) IN symSet[0, kind DIV setSize])) DO
-				Get; kind := la.kind
-			END;
-			RETURN StartOf(syFol)
-		END
-	END WeakSeparator;
+  PROCEDURE WeakSeparator(n, syFol, repFol: INTEGER): BOOLEAN;
+    VAR kind: INTEGER;
+  BEGIN
+    kind := la.kind;
+    IF kind = n THEN Get; RETURN TRUE
+    ELSIF StartOf(repFol) THEN RETURN FALSE
+    ELSE
+      SynErr(n);
+      WHILE ~(((kind MOD setSize) IN symSet[syFol, kind DIV setSize])
+        OR ((kind MOD setSize) IN symSet[repFol, kind DIV setSize])
+        OR ((kind MOD setSize) IN symSet[0, kind DIV setSize])) DO
+        Get; kind := la.kind
+      END;
+      RETURN StartOf(syFol)
+    END
+  END WeakSeparator;
 
-	(* grammar: the productions *)
-	PROCEDURE ^Calc;
-	PROCEDURE ^Expr(VAR v: LONGINT);
-	PROCEDURE ^Term(VAR v: LONGINT);
-	PROCEDURE ^Factor(VAR v: LONGINT);
+  (* grammar: the productions *)
+  PROCEDURE ^Calc;
+  PROCEDURE ^Expr(VAR v: LONGINT);
+  PROCEDURE ^Term(VAR v: LONGINT);
+  PROCEDURE ^Factor(VAR v: LONGINT);
 
-	PROCEDURE Calc;
-		VAR v: LONGINT;
-	BEGIN
-		p.results := 0;
-		WHILE (la.kind = 1) OR (la.kind = 6) DO
-			Expr(v);
-			Out.Int(v, 0); Out.Ln; INC(p.results);
-			Expect(2)
-		END
-	END Calc;
+  PROCEDURE Calc;
+    VAR v: LONGINT;
+  BEGIN
+    p.results := 0;
+    WHILE (la.kind = 1) OR (la.kind = 6) DO
+      Expr(v);
+      Out.Int(v, 0); Out.Ln; INC(p.results);
+      Expect(2)
+    END
+  END Calc;
 
-	PROCEDURE Expr(VAR v: LONGINT);
-		VAR w: LONGINT;
-	BEGIN
-		Term(v);
-		WHILE (la.kind = 3) OR (la.kind = 4) DO
-			IF la.kind = 3 THEN
-				Get;
-				Term(w);
-				v := v + w
-			ELSE
-				Get;
-				Term(w);
-				v := v - w
-			END
-		END
-	END Expr;
+  PROCEDURE Expr(VAR v: LONGINT);
+    VAR w: LONGINT;
+  BEGIN
+    Term(v);
+    WHILE (la.kind = 3) OR (la.kind = 4) DO
+      IF la.kind = 3 THEN
+        Get;
+        Term(w);
+        v := v + w
+      ELSE
+        Get;
+        Term(w);
+        v := v - w
+      END
+    END
+  END Expr;
 
-	PROCEDURE Term(VAR v: LONGINT);
-		VAR w: LONGINT;
-	BEGIN
-		Factor(v);
-		WHILE la.kind = 5 DO
-			Get;
-			Factor(w);
-			v := v * w
-		END
-	END Term;
+  PROCEDURE Term(VAR v: LONGINT);
+    VAR w: LONGINT;
+  BEGIN
+    Factor(v);
+    WHILE la.kind = 5 DO
+      Get;
+      Factor(w);
+      v := v * w
+    END
+  END Term;
 
-	PROCEDURE Factor(VAR v: LONGINT);
-		VAR i: INTEGER;
-	BEGIN
-		IF la.kind = 1 THEN
-			Get;
-			v := 0; i := 0;
-			WHILE t.val[i] # 0X DO v := v * 10 + ORD(t.val[i]) - ORD("0"); INC(i) END;
-			IF v > 1000000 THEN SemErr("number too large") END
-		ELSIF la.kind = 6 THEN
-			Get;
-			Expr(v);
-			Expect(7)
-		ELSE SynErr(9)
-		END
-	END Factor;
+  PROCEDURE Factor(VAR v: LONGINT);
+    VAR i: INTEGER;
+  BEGIN
+    IF la.kind = 1 THEN
+      Get;
+      v := 0; i := 0;
+      WHILE t.val[i] # 0X DO v := v * 10 + ORD(t.val[i]) - ORD("0"); INC(i) END;
+      IF v > 1000000 THEN SemErr("number too large") END
+    ELSIF la.kind = 6 THEN
+      Get;
+      Expr(v);
+      Expect(7)
+    ELSE SynErr(9)
+    END
+  END Factor;
 
 BEGIN
-	scanner := p.scanner; errDist := minErrDist;
-	NEW(la); la.val := CalcS.NewString("");
-	Get;
-	(* grammar: the start symbol, then (checkEOF) the end of the input *)
-	Calc;
-	Expect(0)
+  scanner := p.scanner; errDist := minErrDist;
+  NEW(la); la.val := CalcS.NewString("");
+  Get;
+  (* grammar: the start symbol, then (checkEOF) the end of the input *)
+  Calc;
+  Expect(0)
 END Parse;
 
 (* A parser reading from s, reporting its errors and s's with a new Errors. *)
 PROCEDURE NewParser*(s: CalcS.Scanner): Parser;
-	VAR p: Parser;
+  VAR p: Parser;
 BEGIN
-	NEW(p); p.scanner := s; p.errors := NewErrors();
-	s.errors := p.errors;  (* one count for the scanner's errors and the parser's *)
-	(* the grammar's fields are set by the start symbol's first action *)
-	RETURN p
+  NEW(p); p.scanner := s; p.errors := NewErrors();
+  s.errors := p.errors;  (* one count for the scanner's errors and the parser's *)
+  (* the grammar's fields are set by the start symbol's first action *)
+  RETURN p
 END NewParser;
 
 PROCEDURE InitSets;
 BEGIN
-	(* grammar: *)
-	symSet[0, 0] := {0}
+  (* grammar: *)
+  symSet[0, 0] := {0}
 END InitSets;
 
 BEGIN
-	InitSets
+  InitSets
 END CalcP.

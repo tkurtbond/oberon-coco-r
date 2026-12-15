@@ -19,17 +19,17 @@ MODULE Coco;
 IMPORT Oberon, Texts, Err, CocoS, CocoP, Tab, DFA, ParserGen, CRF;
 
 TYPE
-	(* reports the scanner's, parser's and checks' errors to standard error *)
-	Errors* = POINTER TO ErrorsDesc;
-	ErrorsDesc* = RECORD (CocoP.ErrorsDesc)
-		name: ARRAY CRF.pathLength OF CHAR  (* the grammar's file *)
-	END;
+  (* reports the scanner's, parser's and checks' errors to standard error *)
+  Errors* = POINTER TO ErrorsDesc;
+  ErrorsDesc* = RECORD (CocoP.ErrorsDesc)
+    name: ARRAY CRF.pathLength OF CHAR  (* the grammar's file *)
+  END;
 
 (* end the line on Oberon.Log, if it is not at the start of one *)
 PROCEDURE EndLogLine*;
-	VAR w: Texts.Writer;
+  VAR w: Texts.Writer;
 BEGIN
-	Texts.OpenWriter(w); Tab.BeginLine(w, Oberon.Log); Texts.Append(Oberon.Log, w.buf)
+  Texts.OpenWriter(w); Tab.BeginLine(w, Oberon.Log); Texts.Append(Oberon.Log, w.buf)
 END EndLogLine;
 
 (* write msg, as file:line:col: (pos N) msg, or alone if line is 0 (a
@@ -38,32 +38,32 @@ END EndLogLine;
    start of one, so that the two read in order when they are merged *)
 PROCEDURE (e: Errors) Report (line, col, pos: LONGINT; warning: BOOLEAN; msg: ARRAY OF CHAR);
 BEGIN
-	EndLogLine;  (* after the grammar's name, or a trace *)
-	IF line > 0 THEN
-		Err.String(e.name); Err.Char(":");
-		Err.Int(line, 0); Err.Char(":");
-		Err.Int(col, 0); Err.String(": (pos ");
-		Err.Int(pos, 0); Err.String(") ")
-	END;
-	IF warning THEN Err.String("warning: ") END;
-	Err.String(msg); Err.Ln
+  EndLogLine;  (* after the grammar's name, or a trace *)
+  IF line > 0 THEN
+    Err.String(e.name); Err.Char(":");
+    Err.Int(line, 0); Err.Char(":");
+    Err.Int(col, 0); Err.String(": (pos ");
+    Err.Int(pos, 0); Err.String(") ")
+  END;
+  IF warning THEN Err.String("warning: ") END;
+  Err.String(msg); Err.Ln
 END Report;
 
 PROCEDURE (e: Errors) Error* (line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	INC(e.count); e.Report(line, col, pos, FALSE, msg)
+  INC(e.count); e.Report(line, col, pos, FALSE, msg)
 END Error;
 
 PROCEDURE (e: Errors) Warning* (line, col, pos: LONGINT; msg: ARRAY OF CHAR);
 BEGIN
-	e.Report(line, col, pos, TRUE, msg)
+  e.Report(line, col, pos, TRUE, msg)
 END Warning;
 
 (* errors that report to standard error, naming the grammar's file srcName *)
 PROCEDURE NewErrors* (srcName: ARRAY OF CHAR): Errors;
-	VAR e: Errors;
+  VAR e: Errors;
 BEGIN
-	NEW(e); e.count := 0; e.fileName := NIL; COPY(srcName, e.name); RETURN e
+  NEW(e); e.count := 0; e.fileName := NIL; COPY(srcName, e.name); RETURN e
 END NewErrors;
 
 (* Compile the grammar in the file srcName: write the parser and the
@@ -82,47 +82,47 @@ END NewErrors;
    order mark and as Latin-1 otherwise (PLAN.md D8.4).
    TRUE if there were no errors, and the modules were written. *)
 PROCEDURE Compile* (srcName, frameDir, lastFrameDir, outDir, module, ddt, input, encoding: ARRAY OF CHAR;
-		e: CocoP.Errors): BOOLEAN;
-	VAR src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; w: Texts.Writer;
-		msg: ARRAY 2 * CRF.pathLength OF CHAR; i: LONGINT; in: INTEGER;
+    e: CocoP.Errors): BOOLEAN;
+  VAR src: CocoS.Buffer; s: CocoS.Scanner; p: CocoP.Parser; w: Texts.Writer;
+    msg: ARRAY 2 * CRF.pathLength OF CHAR; i: LONGINT; in: INTEGER;
 BEGIN
-	IF e = NIL THEN e := NewErrors(srcName) END;
-	e.count := 0;
-	i := 0; WHILE (i < LEN(module)) & (module[i] # 0X) DO INC(i) END;
-	IF (i > 0) & ((i >= CRF.pathLength) OR ~Tab.IsIdent(module)) THEN
-		msg := "-module needs an identifier: "; Tab.Append(msg, module); e.Error(0, 0, -1, msg);
-		RETURN FALSE
-	END;
-	IF (input # "") & ~Tab.InputSetting(input, in) THEN
-		msg := "-input takes bytes, utf8 or detect: "; Tab.Append(msg, input); e.Error(0, 0, -1, msg);
-		RETURN FALSE
-	END;
-	IF (encoding # "") & (encoding # "latin1") & (encoding # "utf8") THEN
-		msg := "-encoding takes latin1 or utf8: "; Tab.Append(msg, encoding); e.Error(0, 0, -1, msg);
-		RETURN FALSE
-	END;
-	src := CocoS.OpenFile(srcName);
-	IF src = NIL THEN
-		msg := "cannot read "; Tab.Append(msg, srcName); e.Error(0, 0, -1, msg);
-		RETURN FALSE
-	END;
-	IF encoding # "" THEN src.SetUtf8(encoding = "utf8") END;  (* PLAN.md D8.4 *)
-	Texts.OpenWriter(w); Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
-	s := CocoS.NewScanner(src); p := CocoP.NewParser(s);
-	p.errors := e; s.errors := e;
-	p.tab := Tab.New(e);
-	COPY(srcName, p.tab.srcName); CRF.Dir(srcName, p.tab.srcDir);
-	COPY(frameDir, p.tab.frameDir); COPY(lastFrameDir, p.tab.lastFrameDir);
-	IF i > 0 THEN COPY(module, p.tab.moduleName); p.tab.moduleArg := TRUE END;
-	IF input # "" THEN p.tab.input := in; p.tab.inputArg := TRUE END;
-	IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;
-	p.tab.SetDDT(ddt);
-	p.dfa := DFA.New(p.tab, e);
-	p.pgen := ParserGen.New(p.tab, p.dfa, src, e);
-	p.Parse;
-	p.tab.WriteTrace;  (* PLAN.md D7.6 *)
-	IF e.count = 0 THEN p.tab.WriteOutputs END;  (* the parser and the scanner *)
-	RETURN e.count = 0
+  IF e = NIL THEN e := NewErrors(srcName) END;
+  e.count := 0;
+  i := 0; WHILE (i < LEN(module)) & (module[i] # 0X) DO INC(i) END;
+  IF (i > 0) & ((i >= CRF.pathLength) OR ~Tab.IsIdent(module)) THEN
+    msg := "-module needs an identifier: "; Tab.Append(msg, module); e.Error(0, 0, -1, msg);
+    RETURN FALSE
+  END;
+  IF (input # "") & ~Tab.InputSetting(input, in) THEN
+    msg := "-input takes bytes, utf8 or detect: "; Tab.Append(msg, input); e.Error(0, 0, -1, msg);
+    RETURN FALSE
+  END;
+  IF (encoding # "") & (encoding # "latin1") & (encoding # "utf8") THEN
+    msg := "-encoding takes latin1 or utf8: "; Tab.Append(msg, encoding); e.Error(0, 0, -1, msg);
+    RETURN FALSE
+  END;
+  src := CocoS.OpenFile(srcName);
+  IF src = NIL THEN
+    msg := "cannot read "; Tab.Append(msg, srcName); e.Error(0, 0, -1, msg);
+    RETURN FALSE
+  END;
+  IF encoding # "" THEN src.SetUtf8(encoding = "utf8") END;  (* PLAN.md D8.4 *)
+  Texts.OpenWriter(w); Texts.WriteString(w, srcName); Texts.Append(Oberon.Log, w.buf);
+  s := CocoS.NewScanner(src); p := CocoP.NewParser(s);
+  p.errors := e; s.errors := e;
+  p.tab := Tab.New(e);
+  COPY(srcName, p.tab.srcName); CRF.Dir(srcName, p.tab.srcDir);
+  COPY(frameDir, p.tab.frameDir); COPY(lastFrameDir, p.tab.lastFrameDir);
+  IF i > 0 THEN COPY(module, p.tab.moduleName); p.tab.moduleArg := TRUE END;
+  IF input # "" THEN p.tab.input := in; p.tab.inputArg := TRUE END;
+  IF outDir = "" THEN COPY(p.tab.srcDir, p.tab.outDir) ELSE COPY(outDir, p.tab.outDir) END;
+  p.tab.SetDDT(ddt);
+  p.dfa := DFA.New(p.tab, e);
+  p.pgen := ParserGen.New(p.tab, p.dfa, src, e);
+  p.Parse;
+  p.tab.WriteTrace;  (* PLAN.md D7.6 *)
+  IF e.count = 0 THEN p.tab.WriteOutputs END;  (* the parser and the scanner *)
+  RETURN e.count = 0
 END Compile;
 
 END Coco.
