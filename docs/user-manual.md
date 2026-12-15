@@ -45,6 +45,7 @@ chapter here points to its sections, written "RM §3.14".
   - [12.3 Names: a small symbol table](#123-names-a-small-symbol-table)
   - [12.4 What it does not check](#124-what-it-does-not-check)
   - [12.5 Its tests](#125-its-tests)
+  - [12.6 Error recovery](#126-error-recovery)
 - [13. A syntax tree: Taste again](#13-a-syntax-tree-taste-again)
   - [13.1 The tree, in a module of its own](#131-the-tree-in-a-module-of-its-own)
   - [13.2 Building it with output attributes](#132-building-it-with-output-attributes)
@@ -61,6 +62,7 @@ chapter here points to its sections, written "RM §3.14".
   - [15.2 Casts](#152-casts)
   - [15.3 Checks in attributes](#153-checks-in-attributes)
   - [15.4 Its output and its tests](#154-its-output-and-its-tests)
+  - [15.5 Error recovery](#155-error-recovery)
 - [16. Where next](#16-where-next)
 
 ## 1. Introduction
@@ -1260,12 +1262,53 @@ fewer than `oberon2 -strict`, which reports every one it finds.
 `examples/oberon2` has a module with no extension, `Plain.Mod`; one
 for those poc's parser finds, `Syntax.Mod`; external declarations and
 literals, `Foreign.Mod`; the names, `Names.Mod`; a program's own
-names, `Own.Mod`; and errors of syntax, `Bad.Mod`. `make test` runs
+names, `Own.Mod`; errors of syntax, `Bad.Mod`; and errors it gets
+past, `Recover.Mod` (§12.6). `make test` runs
 each with and without `-strict`, and checks the output against
 `expected.txt`, which agrees with `poc -strict`. It then parses
 pococo's sources and, if it finds them, poc's, in `../Peaseblossom/src`
 or the directory `make test POCSRC=dir` names, which must give no
 message.
+
+### 12.6 Error recovery
+
+Like `c` (§14.5), `oberon2` has `SYNC`s, so that after a syntax error
+it gets back in step and finds the errors after it. One follows each
+declaration in a `CONST`, `TYPE` or `VAR` section, one each section or
+procedure, and one each statement:
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+  StatementSeq = Statement SYNC { ";" Statement SYNC }.
+```
+
+After a statement the parser skips to a `;`, or to a token that can
+end the sequence, such as `END`, `ELSE` or `UNTIL`. A statement can be
+empty, so in `j := 3 4;` the error is the `SYNC`'s own, at the `4`:
+`this symbol not expected in StatementSeq`.
+
+Two more are not in an iteration, so they can skip as soon as the
+parser reaches them: one in front of a module's declarations, and one
+in front of a procedure's:
+
+<!-- file: examples/oberon2/Oberon2.ATG -->
+```
+    ";" [ ImportList ] SYNC DeclSeq
+```
+
+There it skips to a token that can start a declaration, or `BEGIN` or
+`END`, so an error in the `IMPORT` list or in a procedure's heading
+does not lose what follows.
+
+`Recover.Mod` has thirteen errors, and `oberon2` reports each; without
+the `SYNC`s it reports only the first, in the `IMPORT` list. On modules
+with two errors at least four lines apart, it found the second in 290
+of 328, where it found 122; on 2,784 modules with one token deleted,
+doubled or replaced, it gave 3,750 messages, where it gave 2,776. Most
+of the pairs it still misses have an `END` too many or too few, as
+when a `RECORD` is lost: the module then ends at the wrong `END`, and
+as the grammar does not ask for the end of the file after it
+(`$checkEOF=false`), the rest is not read.
 
 ## 13. A syntax tree: Taste again
 
@@ -1839,7 +1882,7 @@ and `javaparse -d` prints for it
 
 `make test` checks the whole of it, and the errors in `badmods.java`
 (modifiers), `badstats.java` (expressions that are not statements)
-and `badsyntax.java`. For `badmods.java`:
+`badsyntax.java` and `recover.java` (§15.5). For `badmods.java`:
 
 <!-- file: examples/java/expected-errors.txt -->
 ```
@@ -1851,6 +1894,63 @@ examples/java/badmods.java:5:9: (pos 106) modifier(s) final not allowed here
 examples/java/badmods.java:9:17: (pos 146) modifier(s) private not allowed here
 status 1
 ```
+
+### 15.5 Error recovery
+
+`javaparse` has `SYNC`s after each declaration at the top level, each
+member of a class or interface, and each statement in a block:
+
+<!-- file: examples/java/Java.ATG -->
+```
+Block = "{" {BlockStatement SYNC} "}".
+```
+
+After an error in a class's heading, or a `}` that ends its body too
+soon, what follows is members outside any class. With the `SYNC`s
+alone, the parser skipped to each modifier at the top level and
+expected `class` after it, with an error at each member. So at the
+top level a member is parsed as in a class, and a `}` is reported:
+
+<!-- file: examples/java/Java.ATG -->
+```
+TypeDeclaration                   (. VAR m: SET; .)
+= ";"
+|                                 (. Error("'}' without its '{'") .)
+  "}"
+|                                 (. m := {} .)
+  {Modifier<m>}                   (. Stray .)
+  ( Body
+  | MemberDecl<m>
+  )
+.
+```
+
+`Stray` reports the first such member, and no more until the next
+class or interface:
+
+<!-- file: examples/java/Java.ATG -->
+```oberon
+  PROCEDURE Stray;
+  BEGIN
+    IF (la.kind = classSym) OR (la.kind = interfaceSym) THEN stray := FALSE
+    ELSIF ~stray THEN Error("'class' or 'interface' expected"); stray := TRUE
+    END
+  END Stray;
+```
+
+A class at the top level now has its modifiers read by `Modifier`, so
+`native class A { }` gives `modifier(s) native not allowed here`, not
+a syntax error.
+
+`recover.java` has twelve errors, and `javaparse` reports each;
+without these changes it stops after the third, at the `2` in
+`int c = 1 2;`. On Java files with two errors at least four lines
+apart, it found the second in 225 of 231, where it found 140. The
+price is more messages: on 2,881 files with one token deleted, doubled
+or replaced, it gave 6,501, where it gave 3,244, and 9,910 with the
+`SYNC`s but without the members at the top level. Most come after a
+`}` too soon in a method, when the rest of its statements are taken
+for members, each with an error.
 
 ## 16. Where next
 

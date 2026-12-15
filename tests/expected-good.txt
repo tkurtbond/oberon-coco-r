@@ -37,12 +37,12 @@ examples/ast/Taste.ATG:120:3: (pos 3982) warning: LL1 warning in Stat: "else" is
 status 0
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 examples/oberon2/Oberon2.ATG checking
-examples/oberon2/Oberon2.ATG:165:3: (pos 6285) warning: DeclSeq deletable
-examples/oberon2/Oberon2.ATG:244:3: (pos 9928) warning: StatementSeq deletable
-examples/oberon2/Oberon2.ATG:238:3: (pos 9778) warning: FieldList deletable
-examples/oberon2/Oberon2.ATG:245:3: (pos 9974) warning: Statement deletable
-examples/oberon2/Oberon2.ATG:261:3: (pos 10588) warning: Case deletable
-examples/oberon2/Oberon2.ATG:284:3: (pos 11511) warning: Elements deletable
+examples/oberon2/Oberon2.ATG:169:3: (pos 6460) warning: DeclSeq deletable
+examples/oberon2/Oberon2.ATG:248:3: (pos 10128) warning: StatementSeq deletable
+examples/oberon2/Oberon2.ATG:242:3: (pos 9978) warning: FieldList deletable
+examples/oberon2/Oberon2.ATG:249:3: (pos 10184) warning: Statement deletable
+examples/oberon2/Oberon2.ATG:265:3: (pos 10798) warning: Case deletable
+examples/oberon2/Oberon2.ATG:288:3: (pos 11721) warning: Elements deletable
  +parser +scanner generated
 0 errors detected
 status 0
@@ -54,14 +54,14 @@ examples/c/C.ATG:427:28: (pos 14305) warning: LL1 warning in Stat: "else" is sta
 status 0
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 examples/java/Java.ATG checking
-examples/java/Java.ATG:418:1: (pos 13360) warning: Java deletable
-examples/java/Java.ATG:472:1: (pos 15212) warning: BracketsOpt deletable
-examples/java/Java.ATG:484:1: (pos 15462) warning: VariableDeclaratorRest deletable
-examples/java/Java.ATG:546:1: (pos 17289) warning: VariableDeclaratorsRest deletable
-examples/java/Java.ATG:682:1: (pos 21082) warning: SwitchBlockStatementGroups deletable
-examples/java/Java.ATG:676:1: (pos 20935) warning: MoreStatementExpressions deletable
-examples/java/Java.ATG:743:1: (pos 22929) warning: ArgumentsOpt deletable
-examples/java/Java.ATG:636:32: (pos 19789) warning: LL1 warning in Statement: "else" is start & successor of deletable structure
+examples/java/Java.ATG:433:1: (pos 14042) warning: Java deletable
+examples/java/Java.ATG:496:1: (pos 16117) warning: BracketsOpt deletable
+examples/java/Java.ATG:508:1: (pos 16367) warning: VariableDeclaratorRest deletable
+examples/java/Java.ATG:570:1: (pos 18199) warning: VariableDeclaratorsRest deletable
+examples/java/Java.ATG:706:1: (pos 22002) warning: SwitchBlockStatementGroups deletable
+examples/java/Java.ATG:700:1: (pos 21855) warning: MoreStatementExpressions deletable
+examples/java/Java.ATG:767:1: (pos 23849) warning: ArgumentsOpt deletable
+examples/java/Java.ATG:660:32: (pos 20704) warning: LL1 warning in Statement: "else" is start & successor of deletable structure
  +parser +scanner generated
 0 errors detected
 status 0

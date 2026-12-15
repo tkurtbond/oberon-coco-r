@@ -1889,6 +1889,44 @@ a token no declaration can start, as in `int k = 3 3;`. Decided
 - **Documentation**: User Manual §14.5, "Error recovery", linked from
   chapter 6.
 
+### Enhancement E15: Error recovery for the Java and Oberon-2 grammars
+
+Done. As `examples/c` did before E14, `examples/java` and
+`examples/oberon2` had no `SYNC` or `WEAK`, and stopped at the first
+token the parser could not fit: Java at the `2` of `int c = 1 2;`,
+Oberon-2 at an error in its `IMPORT` list, or at `j := 3 4;`.
+Decided (2026-12-15), measured as E14 was:
+
+- **Oberon-2**: a `SYNC` after each declaration in a `CONST`, `TYPE`
+  or `VAR` section, after each section or procedure, and after each
+  statement, `Statement SYNC { ";" Statement SYNC }`; and, not in an
+  iteration, before a module's or a procedure's `DeclSeq`, so that an
+  error in the `IMPORT` list or a procedure's heading does not lose
+  what follows. That last gained the most after the statements: the
+  second of two errors was found in 290 of 328 pairs (122 before; 241
+  without the two). Messages from 2,784 single errors: 3,750 (2,776
+  before). Most pairs still missed have an `END` too many or too few.
+- **Java**: a `SYNC` after each top-level declaration, each member of
+  a class or interface, and each block statement. With those alone
+  the messages tripled (9,910 against 3,244), as after an error in a
+  class's heading or an early `}` the members were at the top level,
+  each an error. So `TypeDeclaration` now parses a member there as in
+  a class, and `Stray` reports the first of them, until the next class
+  or interface; a `}` there is reported. A top-level class's modifiers
+  are now `Modifier`s, so `native class` is a modifier error, not a
+  syntax error. Second error found in 225 of 231 pairs (140 before);
+  6,501 messages.
+- **No `WEAK`**: as in E14, `WEAK ";"` between Oberon-2 statements
+  changed nothing: with the `;` missing, the `SYNC` after the
+  statement comes first, and skips to the next `;`.
+- **Measured** with a scratch script, on `Plain.Mod`, `Own.Mod` and a
+  70-line module, and on `Shapes.java` and a 70-line Java file. No
+  input made either parser loop or trap. The existing outputs, and the
+  parse of pococo's and poc's sources, are unchanged.
+- **Tests**: `examples/java/recover.java` (twelve errors) and
+  `examples/oberon2/Recover.Mod` (thirteen), each error reported.
+- **Documentation**: User Manual §12.6 and §15.5.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path

@@ -18,6 +18,19 @@ examples/java/badstats.java:11:20: (pos 155) not a statement
 status 1
 examples/java/badsyntax.java:3:18: (pos 45) dot expected
 status 1
+examples/java/recover.java:4:11: (pos 121) invalid VariableInitializer
+examples/java/recover.java:5:9: (pos 131) invalid MethodOrFieldRest
+examples/java/recover.java:6:13: (pos 146) ';' expected
+examples/java/recover.java:8:16: (pos 177) invalid Primary
+examples/java/recover.java:9:13: (pos 191) invalid Primary
+examples/java/recover.java:10:13: (pos 205) invalid Primary
+examples/java/recover.java:11:11: (pos 224) ';' expected
+examples/java/recover.java:15:11: (pos 268) lpar expected
+examples/java/recover.java:16:32: (pos 311) rpar expected
+examples/java/recover.java:20:10: (pos 343) rpar expected
+examples/java/recover.java:22:3: (pos 361) 'class' or 'interface' expected
+examples/java/recover.java:25:11: (pos 410) invalid VariableInitializer
+status 1
 cannot read examples/java/nofile.java
 status 2
 usage: javaparse [-d] file ...

@@ -412,7 +412,7 @@ test: $(COCO) test-target
 	cd $(BUILDDIR)/java && ../pococo -frames ../../frames Java.ATG > /dev/null
 	cd $(BUILDDIR)/java && $(POC) $(POCFLAGS) -o javaparse JavaMain.Mod
 	$(BUILDDIR)/java/javaparse -d examples/java/Shapes.java | diff examples/java/expected.txt -
-	for j in Shapes.java badmods.java badstats.java badsyntax.java nofile.java ""; do \
+	for j in Shapes.java badmods.java badstats.java badsyntax.java recover.java nofile.java ""; do \
 	  $(BUILDDIR)/java/javaparse $${j:+examples/java/$$j} 2>&1; echo "status $$?"; \
 	done | diff examples/java/expected-errors.txt -
 	# the User Manual's examples
@@ -433,7 +433,7 @@ test: $(COCO) test-target
 	cp examples/oberon2/Oberon2.ATG examples/oberon2/Oberon2Main.Mod $(BUILDDIR)/ex-oberon2/
 	cd $(BUILDDIR)/ex-oberon2 && ../pococo -frames ../../frames Oberon2.ATG > /dev/null
 	cd $(BUILDDIR)/ex-oberon2 && $(POC) $(POCFLAGS) -o main Oberon2Main.Mod
-	for f in Plain Syntax Foreign Names Own Bad; do \
+	for f in Plain Syntax Foreign Names Own Bad Recover; do \
 	  for m in "" -strict; do \
 	    echo "== $$f$${m:+ $$m}"; \
 	    $(BUILDDIR)/ex-oberon2/main $$m examples/oberon2/$$f.Mod 2>&1; echo "status $$?"; \

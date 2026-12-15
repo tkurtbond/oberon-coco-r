@@ -9,7 +9,11 @@ COMPILER Oberon2
    names a program declares that are also poc's extensions, and the
    name it imports SYSTEM as, so that HUGEINT, ASSERT, VAL, the
    unsigned types and SYSTEM.INT32 and its kind are reported only when
-   they are poc's, not the program's own. *)
+   they are poc's, not the program's own.
+
+   SYNCs after each declaration and statement, and before each
+   declaration sequence, let it go on after a syntax error and find the
+   errors after it (PLAN.md E15). *)
 $checkEOF=false
   CONST maxNames = 64;  (* names declared that are also extensions *)
   VAR
@@ -154,7 +158,7 @@ PRODUCTIONS
   Oberon2                         (. VAR name: ARRAY 256 OF CHAR; .)
   =                               (. nDeclared := 0; sys := "" .)
     "MODULE" Ident                (. COPY(t.val^, name) .)
-    ";" [ ImportList ] DeclSeq
+    ";" [ ImportList ] SYNC DeclSeq
     [ "BEGIN" StatementSeq ]
     "END" Ident                   (. CheckEnd(name) .)
     ".".
@@ -165,13 +169,13 @@ PRODUCTIONS
   DeclSeq                         (. VAR afterProc: BOOLEAN; .)
   =                               (. afterProc := FALSE .)
     { ( "CONST"                   (. IF afterProc THEN Ext(t, "a CONST, TYPE or VAR section after a procedure") END .)
-        { ConstDecl ";" }
+        { ConstDecl ";" SYNC }
       | "TYPE"                    (. IF afterProc THEN Ext(t, "a CONST, TYPE or VAR section after a procedure") END .)
-        { TypeDecl ";" }
+        { TypeDecl ";" SYNC }
       | "VAR"                     (. IF afterProc THEN Ext(t, "a CONST, TYPE or VAR section after a procedure") END .)
-        { VarDecl ";" }
+        { VarDecl ";" SYNC }
       | ProcDecl ";"              (. afterProc := TRUE .)
-      )
+      ) SYNC
     }.
   ConstDecl                       (. VAR name: ARRAY 256 OF CHAR; .)
   = IdentDef <name>               (. Declare(name) .)
@@ -202,7 +206,7 @@ PRODUCTIONS
       ]
       IdentDef <name>             (. IF ~bound THEN Declare(name) END;
                                      mark := nDeclared; Declare(rname) .)
-      [ FormalPars ] ";"
+      [ FormalPars ] ";" SYNC
       DeclSeq
       [ "BEGIN" StatementSeq ]
       "END" Ident                 (. CheckEnd(name); nDeclared := mark .)
@@ -241,7 +245,7 @@ PRODUCTIONS
         Expr
       ]
     ].
-  StatementSeq = Statement { ";" Statement }.
+  StatementSeq = Statement SYNC { ";" Statement SYNC }.
   Statement
   = [ Designator [ ":=" Expr ]
     | "IF" Expr "THEN" StatementSeq

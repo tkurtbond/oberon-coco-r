@@ -68,3 +68,33 @@ examples/oberon2/Bad.Mod:9:1: (pos 130) ')' expected
 examples/oberon2/Bad.Mod:9:5: (pos 134) the name after END is not the one declared
 examples/oberon2/Bad.Mod:13:1: (pos 175) ident expected
 status 1
+== Recover
+examples/oberon2/Recover.Mod:4:12: (pos 126) ';' expected
+examples/oberon2/Recover.Mod:6:11: (pos 146) invalid Factor
+examples/oberon2/Recover.Mod:7:31: (pos 185) ':' expected
+examples/oberon2/Recover.Mod:8:23: (pos 220) invalid Type
+examples/oberon2/Recover.Mod:10:23: (pos 245) ')' expected
+examples/oberon2/Recover.Mod:10:39: (pos 261) ';' expected
+examples/oberon2/Recover.Mod:12:11: (pos 280) invalid Factor
+examples/oberon2/Recover.Mod:13:10: (pos 291) invalid Factor
+examples/oberon2/Recover.Mod:19:14: (pos 376) ')' expected
+examples/oberon2/Recover.Mod:20:10: (pos 387) this symbol not expected in StatementSeq
+examples/oberon2/Recover.Mod:21:17: (pos 406) invalid Factor
+examples/oberon2/Recover.Mod:22:27: (pos 440) ':' expected
+examples/oberon2/Recover.Mod:26:8: (pos 472) invalid Factor
+status 1
+== Recover -strict
+examples/oberon2/Recover.Mod:4:12: (pos 126) ';' expected
+examples/oberon2/Recover.Mod:6:11: (pos 146) invalid Factor
+examples/oberon2/Recover.Mod:7:31: (pos 185) ':' expected
+examples/oberon2/Recover.Mod:8:23: (pos 220) invalid Type
+examples/oberon2/Recover.Mod:10:23: (pos 245) ')' expected
+examples/oberon2/Recover.Mod:10:39: (pos 261) ';' expected
+examples/oberon2/Recover.Mod:12:11: (pos 280) invalid Factor
+examples/oberon2/Recover.Mod:13:10: (pos 291) invalid Factor
+examples/oberon2/Recover.Mod:19:14: (pos 376) ')' expected
+examples/oberon2/Recover.Mod:20:10: (pos 387) this symbol not expected in StatementSeq
+examples/oberon2/Recover.Mod:21:17: (pos 406) invalid Factor
+examples/oberon2/Recover.Mod:22:27: (pos 440) ':' expected
+examples/oberon2/Recover.Mod:26:8: (pos 472) invalid Factor
+status 1

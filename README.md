@@ -107,12 +107,14 @@ traces and the exit status. Errors and warnings are reported as
   actions check each declaration's modifiers and that an expression
   used as a statement does something; with `-d` it prints the
   declarations. Java.ATG's defects in those checks are fixed, and
-  `assert` added.
+  `assert` added. `SYNC`s let it go on after a syntax error and find
+  the errors after it (E15).
 - `examples/oberon2/`: a parser for poc's Oberon-2 (E7), `oberon2
   [-strict] file ...`; with `-strict` it reports each of poc's
   extensions with `poc -strict`'s message. `make test` also has it
   read pococo's sources and poc's (`POCSRC`, default
-  `../Peaseblossom/src`).
+  `../Peaseblossom/src`). `SYNC`s let it go on after a syntax error
+  and find the errors after it (E15).
 - `examples/first/`, `scanner/`, `errors/`, `recovery/`,
   `resolvers/`, `ignorecase/`: the User Manual's examples (a first
   grammar, a scanner alone, a main module with its own `Errors`, SYNC

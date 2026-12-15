@@ -25,7 +25,11 @@ COMPILER Java
      "static" by itself, so that "static static int x;" is a repeated
      modifier, not a syntax error, and "final { }" an initializer with
      a modifier it may not have;
-   - with -d, the parser prints each declaration (the field showDecls).
+   - with -d, the parser prints each declaration (the field showDecls);
+   - SYNCs after each declaration and block statement let the parser go
+     on after a syntax error and find the errors after it, and at the
+     top level a member outside a class, or a "}" without its "{", is
+     parsed and reported, where Java.ATG stopped (PLAN.md E15).
    Not changed: an interface's methods are checked against the
    modifiers an interface may have, so that "private void f();" in an
    interface is not reported. *)
@@ -56,6 +60,7 @@ IMPORT Out;
 
   VAR
     depth: INTEGER;  (* how deep the declarations are nested *)
+    stray: BOOLEAN;  (* a member outside a class has been reported *)
 
   (* a semantic error at la, as Java.ATG reports them *)
   PROCEDURE Error(msg: ARRAY OF CHAR);
@@ -63,6 +68,15 @@ IMPORT Out;
     IF errDist >= minErrDist THEN p.errors.SemErr(la.line, la.col, la.pos, msg) END;
     errDist := 0
   END Error;
+
+  (* At the top level, a member outside a class: reported once, until
+     the next class or interface *)
+  PROCEDURE Stray;
+  BEGIN
+    IF (la.kind = classSym) OR (la.kind = interfaceSym) THEN stray := FALSE
+    ELSIF ~stray THEN Error("'class' or 'interface' expected"); stray := TRUE
+    END
+  END Stray;
 
   (* ---------- modifiers ---------- *)
 
@@ -374,6 +388,7 @@ TOKENS
   byte    = "byte".
   char    = "char".
   class   = "class".
+  interface = "interface".
   double  = "double".
   false   = "false".
   final   = "final".
@@ -416,10 +431,10 @@ PRODUCTIONS
 (*---------- Compilation units ----------*)
 
 Java
-=                                 (. depth := 0 .)
+=                                 (. depth := 0; stray := FALSE .)
   ["package" Qualident ";"]
   {ImportDeclaration}
-  {TypeDeclaration}               (. IF la.kind # EOFSym THEN Error("'class' or 'interface' expected") END .)
+  {TypeDeclaration SYNC}          (. IF la.kind # EOFSym THEN Error("'class' or 'interface' expected") END .)
 .
 
 Qualident = ident {"." ident}.
@@ -428,7 +443,16 @@ ImportDeclaration = "import" ident QualifiedImport ";".
 
 QualifiedImport = "." (ident [QualifiedImport] | "*").
 
-TypeDeclaration = ClassOrInterfaceDeclaration | ";".
+TypeDeclaration                   (. VAR m: SET; .)
+= ";"
+|                                 (. Error("'}' without its '{'") .)
+  "}"
+|                                 (. m := {} .)
+  {Modifier<m>}                   (. Stray .)
+  ( Body
+  | MemberDecl<m>
+  )
+.
 
 ClassOrInterfaceDeclaration       (. VAR m: SET; .)
 =                                 (. m := {} .)
@@ -498,7 +522,7 @@ ClassDeclaration<m: SET>
 
 ClassBody
 = "{"                             (. INC(depth) .)
-  {ClassBodyDeclaration}
+  {ClassBodyDeclaration SYNC}
   "}"                             (. DEC(depth) .)
 .
 
@@ -582,7 +606,7 @@ InterfaceDeclaration<m: SET>
 
 InterfaceBody
 = "{"                             (. INC(depth) .)
-  {InterfaceBodyDeclaration}
+  {InterfaceBodyDeclaration SYNC}
   "}"                             (. DEC(depth) .)
 .
 
@@ -650,7 +674,7 @@ Statement                         (. VAR dummy: INTEGER; .)
 | StatementExpression ";"
 .
 
-Block = "{" {BlockStatement} "}".
+Block = "{" {BlockStatement SYNC} "}".
 
 BlockStatement
 = IF(IsLocalVarDecl(FALSE)) LocalVariableDeclaration ";"
