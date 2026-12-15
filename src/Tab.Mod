@@ -124,7 +124,12 @@ TYPE
   Graph* = POINTER TO GraphDesc;
   GraphDesc* = RECORD
     l*: Node;  (* left end *)
-    r*: Node  (* right end: the list of nodes to link to what follows *)
+    r*: Node;  (* right end: the list of nodes to link to what follows *)
+    (* where MakeAlternative's walks resumed last time, so a production of
+       n alternatives is built in time linear in n (PLAN.md E20): lastAlt
+       is on the down list from altHead, lastEnd on the next list from
+       endHead; each is used only while g.l and g.r are still those heads *)
+    altHead, lastAlt, endHead, lastEnd: Node
   END;
 
   CharClass* = POINTER TO CharClassDesc;
@@ -787,11 +792,15 @@ BEGIN
   g2.l.col := g2.l.sub.col; g2.l.beg := g2.l.sub.beg;
   g2.l.up := TRUE;
   g2.r.up := TRUE;
-  p := g.l; WHILE p.down # NIL DO p := p.down END;
+  IF g.altHead = g.l THEN p := g.lastAlt ELSE p := g.l END;
+  WHILE p.down # NIL DO p := p.down END;
   p.down := g2.l;
-  p := g.r; WHILE p.next # NIL DO p := p.next END;
+  g.altHead := g.l; g.lastAlt := g2.l;
+  IF g.endHead = g.r THEN p := g.lastEnd ELSE p := g.r END;
+  WHILE p.next # NIL DO p := p.next END;
   p.next := g2.l;  (* append the alternative to g's end list *)
-  g2.l.next := g2.r  (* append g2's end list to g's *)
+  g2.l.next := g2.r;  (* append g2's end list to g's *)
+  g.endHead := g.r; g.lastEnd := g2.l
 END MakeAlternative;
 
 (* append g2 to g; the result is in g *)
@@ -837,7 +846,8 @@ BEGIN
   WHILE p # NIL DO
     q := p.next; p.next := NIL;
     p := q
-  END
+  END;
+  g.endHead := NIL  (* MakeAlternative's lastEnd is off the list now *)
 END Finish;
 
 (* drop the nodes of the token declarations, which the DFA holds now *)
@@ -1024,9 +1034,43 @@ END AddEdge;
 
 (* ---------- Symbol sets ---------- *)
 
+PROCEDURE ^ (tab: Tab) First0 (p: Node; mark: BitSet.Set): BitSet.Set;
+
+(* the first set of the alternatives from the alt node p down, for First0,
+   which then goes on to p.next if del, which is DelNode(p). C#'s First0
+   recurses on each alternative's alt node and asks DelNode of each, which
+   looks at all the alternatives below it: time in n squared for n
+   alternatives. This computes DelNode of every alt node in one pass from
+   the bottom, and visits the same nodes, so the set is the same
+   (PLAN.md E20) *)
+PROCEDURE (tab: Tab) FirstAlts (p: Node; mark: BitSet.Set; VAR del: BOOLEAN): BitSet.Set;
+  VAR fs: BitSet.Set; q: Node; a: Nodes; d: POINTER TO ARRAY OF BOOLEAN; n, k: LONGINT;
+BEGIN
+  n := 0; q := p; WHILE q # NIL DO INC(n); q := q.down END;
+  NEW(a, n); NEW(d, n);
+  k := 0; q := p; WHILE q # NIL DO a[k] := q; INC(k); q := q.down END;
+  (* d[k] = DelNode(a[k]), as DelNode and DelSubGraph compute it *)
+  k := n - 1;
+  WHILE k >= 0 DO
+    d[k] := DelSubGraph(a[k].sub)
+      OR (k + 1 < n) & d[k + 1] & (a[k + 1].up OR DelSubGraph(a[k + 1].next));
+    DEC(k)
+  END;
+  fs := tab.First0(p.sub, mark);
+  k := 1;
+  WHILE (k < n) & ~mark.Get(a[k].n) DO
+    mark.Set(a[k].n, TRUE);
+    fs.Or(tab.First0(a[k].sub, mark));
+    IF d[k] THEN fs.Or(tab.First0(a[k].next, mark)) END;
+    INC(k)
+  END;
+  del := d[0];
+  RETURN fs
+END FirstAlts;
+
 (* the first set of the graph from p; mark holds the nodes seen *)
 PROCEDURE (tab: Tab) First0 (p: Node; mark: BitSet.Set): BitSet.Set;
-  VAR fs: BitSet.Set;
+  VAR fs: BitSet.Set; del: BOOLEAN;
 BEGIN
   fs := BitSet.New(tab.terminals.count);
   WHILE (p # NIL) & ~mark.Get(p.n) DO
@@ -1038,11 +1082,12 @@ BEGIN
       END
     | t, wt: fs.Set(p.sym.n, TRUE)
     | any: fs.Or(p.set)
-    | alt: fs.Or(tab.First0(p.sub, mark)); fs.Or(tab.First0(p.down, mark))
+    | alt: fs.Or(tab.FirstAlts(p, mark, del))
     | iter, opt: fs.Or(tab.First0(p.sub, mark))
     ELSE
     END;
-    IF ~DelNode(p) THEN RETURN fs END;
+    IF p.typ # alt THEN del := DelNode(p) END;
+    IF ~del THEN RETURN fs END;
     p := p.next
   END;
   RETURN fs

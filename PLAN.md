@@ -2035,7 +2035,38 @@ grammar, and their results, traces and messages are unchanged.
 - **Not changed**: `MakeAlternative` walks to the end of the
   alternatives already built for each one it adds, as C#'s does, so
   one production of n alternatives takes time in n²: 2,000 take 30
-  seconds. The repo's grammars are unaffected.
+  seconds. The repo's grammars are unaffected. (E20 later fixed it.)
+
+### Enhancement E20: Productions with many alternatives
+
+Done. E19 left a production of n alternatives (`A = B | C | ...`)
+taking time in n²: 2,000 alternatives took 28 seconds. Two places
+caused it, and both are linear now; the results, traces and messages
+are unchanged.
+
+- **`MakeAlternative`** walked down the alternatives built so far, and
+  along the graph's list of open ends, for each one it added, as C#'s
+  does. The graph now remembers where each walk stopped (`lastAlt`,
+  `lastEnd`), and the next one resumes there while the graph's ends
+  are still the same nodes. `Finish` forgets `lastEnd`, since it cuts
+  that list.
+- **`First0`** recursed on each alternative's alt node and asked
+  `DelNode` of each, and `DelNode` of an alt node looks at every
+  alternative below it. The new `FirstAlts` computes `DelNode` of all
+  the alt nodes in one pass from the bottom, then visits the same
+  nodes First0 did, so the first set is the same.
+- **Checks**: the old and new builds' traces (`-trace AFGSX`) and
+  generated modules are identical for the 49 grammars in the repo, for
+  400 random grammars with nested and empty alternatives, options and
+  iterations (365 generating a parser, 333 with LL(1) warnings), and
+  for productions of 500 and 1,000 alternatives.
+- **Timings**: 1,000 alternatives, 3.3 seconds before and 0.22 after;
+  2,000, 28 seconds before and 1.5 after.
+- **Not changed**: what remains at 2,000 comes from the test grammar's
+  2,000 tokens, all starting with the same character: the scanner's
+  `AddAction` keeps one state's actions in a sorted list, and the LL(1)
+  checks do a set operation over all the terminals for each
+  alternative.
 
 ## Bug Fixes
 
