@@ -53,7 +53,7 @@ TYPE
 		tokens: Token;  (*tokens already peeked at; the first is a dummy*)
 		pt: Token;  (*the current peek token*)
 		tval: String;  (*text of the current token, grown as needed*)
-		tlen: LONGINT  (*its length*)
+-->casing1		tlen: LONGINT  (*its length*)
 	END;
 
 VAR
@@ -175,8 +175,8 @@ BEGIN
 		(*a CR not followed by an LF is a line end too*)
 		IF (s.ch = CR) & (s.buffer.Peek() # EOL) THEN s.ch := EOL END;
 		IF s.ch = EOL THEN INC(s.line); s.col := 0 END
-	END
-END NextCh;
+	END;
+-->casing2END NextCh;
 
 PROCEDURE (s: Scanner) AddCh;
 	VAR new: String; i: LONGINT;
@@ -187,7 +187,7 @@ BEGIN
 		s.tval := new
 	END;
 	IF s.ch # EOF THEN
-		s.tval[s.tlen] := CHR(s.ch); INC(s.tlen);
+		s.tval[s.tlen] := CHR(s.-->casing3); INC(s.tlen);
 		s.NextCh
 	END
 END AddCh;
@@ -200,8 +200,6 @@ END CommentNotClosed;
 
 -->comment
 PROCEDURE (s: Scanner) CheckLiteral;
-BEGIN
-	s.tval[s.tlen] := 0X;
 -->literals
 END CheckLiteral;
 

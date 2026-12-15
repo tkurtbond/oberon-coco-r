@@ -20,7 +20,10 @@
    - MakeDeterministic forgets the melted states of an earlier run, as
      their sets are in state numbers that DeleteRedundantStates has
      since changed.
-   - IGNORE CASE is not yet in the scanner: WriteScanner says so.
+   - With IGNORECASE the scanner lowers only A .. Z, as Coco.ATG does
+     in sets and literals: it reads bytes, not characters, until D8.
+     CheckLiteral compares a lowered copy of the token, in an array as
+     long as the longest literal, where C# lowers t.val (PLAN.md D5.2a).
    - Traces go to tab.trace, as Tab's do. *)
 MODULE DFA;
 
@@ -78,7 +81,7 @@ TYPE
 	DFADesc* = RECORD
 		tab*: Tab.Tab;
 		errors*: CocoS.Errors;
-		ignoreCase*: BOOLEAN;  (* IGNORE CASE: the scanner maps letters to lower case *)
+		ignoreCase*: BOOLEAN;  (* IGNORECASE: the scanner maps A .. Z to lower case *)
 		hasCtxMoves*: BOOLEAN;  (* some token has a CONTEXT clause *)
 		maxStates: INTEGER;
 		lastStateNr: INTEGER;  (* the highest state number *)
@@ -887,14 +890,17 @@ BEGIN
 	dfa.PutS("END Comment"); dfa.PutI(i); dfa.PutS(";$$")
 END GenComment;
 
-(* the literals, sorted, in a CASE on their first character. A literal
-   is compared as a string in double quotes, or in single quotes if it
-   holds a double quote; if it holds both quotes, or characters a
-   string cannot hold, character by character (PLAN.md D5.1) *)
+(* the body of CheckLiteral: the literals, sorted, in a CASE on their
+   first character. A literal is compared as a string in double quotes,
+   or in single quotes if it holds a double quote; if it holds both
+   quotes, or characters a string cannot hold, character by character
+   (PLAN.md D5.1). With IGNORECASE the token is lowered first, into lit,
+   unless it is longer than every literal (D5.2a). *)
 PROCEDURE (dfa: DFA) GenLiterals;
 	VAR key: POINTER TO ARRAY OF Tab.Codes; klen: POINTER TO ARRAY OF LONGINT;
 		knr: POINTER TO ARRAY OF INTEGER;
-		i, j, k, n: INTEGER; ch: LONGINT; name: Tab.String;
+		i, j, k, n: INTEGER; ch, maxLen: LONGINT; name: Tab.String;
+		lit: ARRAY 8 OF CHAR;  (* what holds the token: "s.tval" or "lit" *)
 
 	(* whether a < b, compared character by character *)
 	PROCEDURE Less (a: Tab.Codes; alen: LONGINT; b: Tab.Codes; blen: LONGINT): BOOLEAN;
@@ -935,13 +941,14 @@ PROCEDURE (dfa: DFA) GenLiterals;
 		END;
 		IF plain & ~(double & single) THEN
 			IF double THEN q := "'" ELSE q := 22X END;
-			dfa.PutS("s.tval^ = "); Texts.Write(dfa.out, q);
+			dfa.PutS(lit); IF lit = "s.tval" THEN dfa.PutS("^") END;
+			dfa.PutS(" = "); Texts.Write(dfa.out, q);
 			FOR i := 0 TO len - 1 DO Texts.Write(dfa.out, CHR(val[i])) END;
 			Texts.Write(dfa.out, q)
 		ELSE
 			dfa.PutS("(s.tlen = "); dfa.PutI(len); dfa.PutS(")");
 			FOR i := 0 TO len - 1 DO
-				dfa.PutS(" & (s.tval["); dfa.PutI(i); dfa.PutS("] = "); dfa.PutC(CHR(val[i])); dfa.PutS(")")
+				dfa.PutS(" & ("); dfa.PutS(lit); dfa.PutS("["); dfa.PutI(i); dfa.PutS("] = "); dfa.PutC(CHR(val[i])); dfa.PutS(")")
 			END
 		END
 	END PutTest;
@@ -951,10 +958,28 @@ BEGIN
 	NEW(key, n); NEW(klen, n); NEW(knr, n); k := 0;
 	FOR i := 0 TO dfa.tab.terminals.count - 1 DO Add(dfa.tab.terminals.Get(i)) END;
 	FOR i := 0 TO dfa.tab.pragmas.count - 1 DO Add(dfa.tab.pragmas.Get(i)) END;
+	lit := "s.tval";
+	IF dfa.ignoreCase & (k > 0) THEN
+		maxLen := 0;
+		FOR i := 0 TO k - 1 DO IF klen[i] > maxLen THEN maxLen := klen[i] END END;
+		dfa.PutS("	VAR lit: ARRAY "); dfa.PutI(maxLen + 1); dfa.PutS(" OF CHAR; i: LONGINT;$");
+		dfa.PutS("BEGIN$");
+		dfa.PutS("	IF s.tlen > "); dfa.PutI(maxLen); dfa.PutS(" THEN RETURN END;$");
+		dfa.PutS("	FOR i := 0 TO s.tlen - 1 DO$");
+		dfa.PutS("		lit[i] := s.tval[i];$");
+		dfa.PutS('		IF (lit[i] >= "A") & (lit[i] <= "Z") THEN lit[i] := CHR(ORD(lit[i]) + 32) END$');
+		dfa.PutS("	END;$");
+		dfa.PutS("	lit[s.tlen] := 0X;$");
+		lit := "lit"
+	ELSE
+		dfa.PutS("BEGIN$");
+		dfa.PutS("	s.tval[s.tlen] := 0X;$")
+	END;
 	IF k > 0 THEN
-		dfa.PutS("	IF (s.tval[0] >= "); dfa.PutC(CHR(key[0, 0])); dfa.PutS(") & (s.tval[0] <= ");
+		dfa.PutS("	IF ("); dfa.PutS(lit); dfa.PutS("[0] >= "); dfa.PutC(CHR(key[0, 0]));
+		dfa.PutS(") & ("); dfa.PutS(lit); dfa.PutS("[0] <= ");
 		dfa.PutC(CHR(key[k-1, 0])); dfa.PutS(") THEN$");
-		dfa.PutS("		CASE s.tval[0] OF$");
+		dfa.PutS("		CASE "); dfa.PutS(lit); dfa.PutS("[0] OF$");
 		i := 0;
 		WHILE i < k DO
 			ch := key[i, 0];
@@ -1043,9 +1068,6 @@ PROCEDURE (dfa: DFA) WriteScanner*;
 		name: ARRAY CRF.pathLength OF CHAR;
 BEGIN
 	IF dfa.dirtyDFA THEN dfa.MakeDeterministic END;
-	IF dfa.ignoreCase THEN
-		dfa.errors.Warning(0, 0, 0, "IGNORE CASE is not yet in the scanner (PLAN.md D4.4)")
-	END;
 	t := dfa.tab.OpenFrame("Scanner.FRM");
 	IF t = NIL THEN RETURN END;
 	Texts.OpenReader(dfa.fram, t, 0);
@@ -1056,6 +1078,16 @@ BEGIN
 	dfa.CopyFramePart("-->declarations");
 	dfa.PutS("	maxT = "); dfa.PutI(dfa.tab.terminals.count - 1);
 	dfa.PutS("; noSym = "); dfa.PutI(dfa.tab.noSym.n); dfa.PutS(";");
+	(* IGNORECASE: s.ch is lowered, s.valCh is what was read (D5.2a) *)
+	dfa.CopyFramePart("-->casing1");
+	IF dfa.ignoreCase THEN dfa.PutS("		valCh: LONGINT;  (*ch before it was lowered, for t.val*)$") END;
+	dfa.CopyFramePart("-->casing2");
+	IF dfa.ignoreCase THEN
+		dfa.PutS("	s.valCh := s.ch;$");
+		dfa.PutS('	IF (s.ch >= ORD("A")) & (s.ch <= ORD("Z")) THEN INC(s.ch, 32) END$')
+	END;
+	dfa.CopyFramePart("-->casing3");
+	IF dfa.ignoreCase THEN dfa.PutS("valCh") ELSE dfa.PutS("ch") END;
 	dfa.CopyFramePart("-->comment");
 	com := dfa.firstComment; i := 0;
 	WHILE com # NIL DO dfa.GenComment(com, i); com := com.next; INC(i) END;

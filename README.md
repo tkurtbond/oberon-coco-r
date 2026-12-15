@@ -63,6 +63,14 @@ toward Coco/R for C#'s (PLAN.md D5). So far:
 - Identifiers may contain `_`.
 - A literal is the same token however it is written: `"a"`, `'a'` and
   `"\u0061"` are one.
+- `IGNORECASE`, after IMPORT, GLOBAL and FIELDS and before
+  CHARACTERS, makes the scanner and the grammar's literals and
+  character sets ignore case: `A .. Z` are lowered, and a token's
+  `val` is as written. V2.2's `IGNORE CASE` still works, with a
+  warning, if it comes before the other sections.
+- The sections should come in C#'s order, CHARACTERS, TOKENS, PRAGMAS,
+  COMMENTS, IGNORE, each of the first three once; others are read with
+  a warning.
 - Actions are read with the same tokens, so an Oberon string holding
   a backslash, `"\"`, is not ended where Oberon ends it: write `5CX`.
 

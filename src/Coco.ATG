@@ -10,11 +10,13 @@
    which V2.2 Coco generated its scanner and parser from until D4.7;
    since then coco generates them itself, as src/CocoS.Mod and
    src/CocoP.Mod. D5 adds C#'s notation: D5.1 its characters ('x'),
-   escapes, ranges and _ in names. Until D5.5 rewrites this grammar in
-   the new notation, it uses only the range in printable, and writes a
-   backslash as CHR(92). The parts of C#'s grammar
-   still left out are IGNORECASE, option pragmas and resolvers; IMPORT,
-   GLOBAL, FIELDS, CHR(n) and IGNORE CASE are V2.2's. *)
+   escapes, ranges and _ in names, D5.2 IGNORECASE and the order of the
+   sections. Until D5.5 rewrites this grammar in the new notation, it
+   uses only the range in printable, and writes a backslash as CHR(92).
+   The parts of C#'s grammar still left out are option pragmas and
+   resolvers; IMPORT, GLOBAL, FIELDS, CHR(n) and IGNORE CASE are V2.2's,
+   and so are sections in any order, which C# does not take: they give
+   a warning (PLAN.md D5.2b). *)
 
 COMPILER Coco
 
@@ -28,6 +30,7 @@ VAR
   genScanner: BOOLEAN;
   tokenString: CocoS.String;  (* the literal a token is declared as, NIL, or noString *)
   noString: CocoS.String;  (* the token is not a single literal *)
+  section: INTEGER;  (* the last section in C#'s order given so far (Section) *)
 
 PROCEDURE Log(s: ARRAY OF CHAR);
 BEGIN Texts.WriteString(w, s); Texts.Append(Oberon.Log, w.buf)
@@ -106,6 +109,37 @@ BEGIN
   RETURN Tab.Escape(val, len)
 END Literal;
 
+(* section n begins: 1 CHARACTERS, 2 TOKENS, 3 PRAGMAS, 4 COMMENTS,
+   5 IGNORE, C#'s order. One out of that order, or a second CHARACTERS,
+   TOKENS or PRAGMAS, which C# does not take, gives a warning *)
+PROCEDURE Section(n: INTEGER);
+  VAR msg: ARRAY 64 OF CHAR;
+
+  PROCEDURE Add(str: ARRAY OF CHAR);
+    VAR i, j: INTEGER;
+  BEGIN
+    i := 0; WHILE msg[i] # 0X DO INC(i) END;
+    j := 0; WHILE str[j] # 0X DO msg[i] := str[j]; INC(i); INC(j) END;
+    msg[i] := 0X
+  END Add;
+
+  PROCEDURE AddName(n: INTEGER);
+  BEGIN
+    CASE n OF
+    | 1: Add("CHARACTERS") | 2: Add("TOKENS") | 3: Add("PRAGMAS")
+    | 4: Add("COMMENTS") | 5: Add("IGNORE")
+    END
+  END AddName;
+
+BEGIN
+  msg := "";
+  IF n < section THEN AddName(n); Add(" should come before "); AddName(section)
+  ELSIF (n = section) & (n <= 3) THEN AddName(n); Add(" should be given once")
+  END;
+  IF msg # "" THEN Warning(msg) END;
+  IF n > section THEN section := n END
+END Section;
+
 (* sym is declared at tok *)
 PROCEDURE SymAt(sym: Tab.Symbol; tok: CocoS.Token);
 BEGIN sym.line := tok.line; sym.col := tok.col; sym.beg := tok.pos
@@ -133,8 +167,6 @@ CHARACTERS
   charCh    = ANY - "'" - backslash - eol.
   printable = CHR(32) .. CHR(126).
 
-IGNORE eol + cr + tab + CHR(28)
-
 
 TOKENS
   ident     = letter {letter | digit}.
@@ -151,6 +183,8 @@ PRAGMAS
 
 COMMENTS FROM "(*" TO "*)" NESTED
 
+IGNORE eol + cr + tab + CHR(28)
+
 (*-------------------------------------------------------------------------*)
 PRODUCTIONS
 
@@ -158,7 +192,8 @@ Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: 
                                        beg, line: LONGINT; undef, noAttrs: BOOLEAN; .)
 =
   "COMPILER"                    (. Texts.OpenWriter(w);
-                                   genScanner := TRUE; noString := CocoS.NewString("-none-") .)
+                                   genScanner := TRUE; noString := CocoS.NewString("-none-");
+                                   section := 0 .)
   ident                         (. gramName := t.val;
                                    beg := la.pos; line := la.line .)
   { "IMPORT"                    (. beg := la.pos .)
@@ -175,6 +210,8 @@ Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: 
                                    p.pgen.fieldsPos := Tab.NewPosition(beg, beg, la.col, line) .)
     {ANY}                       (. IF t.pos > beg THEN p.pgen.fieldsPos.end := t.pos + LEN(t.val^) - 1 END .)
   }
+  [ "IGNORECASE"                (. p.dfa.ignoreCase := TRUE .)
+  ]
   { Declaration }
                                 SYNC
   "PRODUCTIONS"                 (. IF genScanner THEN p.dfa.MakeDeterministic END;
@@ -241,18 +278,26 @@ Coco                            (. VAR sym: Tab.Symbol; g: Tab.Graph; gramName: 
 (*------------------------------------------------------------------------------------*)
 Declaration                     (. VAR g1, g2: Tab.Graph; nested: BOOLEAN; s: CharSet.Set; .)
 =
-  "CHARACTERS" { SetDecl }
-| "TOKENS"     { TokenDecl <Tab.t> }
-| "PRAGMAS"    { TokenDecl <Tab.pr> }
-| "COMMENTS"
+  "CHARACTERS"                  (. Section(1) .)
+  { SetDecl }
+| "TOKENS"                      (. Section(2) .)
+  { TokenDecl <Tab.t> }
+| "PRAGMAS"                     (. Section(3) .)
+  { TokenDecl <Tab.pr> }
+| "COMMENTS"                    (. Section(4) .)
   "FROM" TokenExpr <g1>
   "TO" TokenExpr <g2>
   ( "NESTED"                    (. nested := TRUE .)
   |                             (. nested := FALSE .)
   )                             (. p.dfa.NewComment(g1.l, g2.l, nested) .)
 | "IGNORE"
-  ( "CASE"                      (. p.dfa.ignoreCase := TRUE .)
-  | Set <s>                     (. p.tab.ignored.Or(s) .)
+  ( "CASE"                      (. IF section > 0 THEN  (* what came before was read with case *)
+                                     SemErr("IGNORE CASE must come before CHARACTERS, TOKENS, PRAGMAS, COMMENTS and IGNORE")
+                                   ELSE Warning("use IGNORECASE")
+                                   END;
+                                   p.dfa.ignoreCase := TRUE .)
+  |                             (. Section(5) .)
+    Set <s>                     (. p.tab.ignored.Or(s) .)
   )
 .
 (*------------------------------------------------------------------------------------*)

@@ -567,7 +567,7 @@ Where it differs from C# and V2.2:
   whose sets hold state numbers that `DeleteRedundantStates` has
   since changed.
 - IGNORE CASE is read but not yet in the scanner: `WriteScanner` warns
-  that it is not. It comes with D5.2a.
+  that it is not. It came with D5.2a, which removed the warning.
 - The states trace goes to `Oberon.Log`, as Tab's traces do (D4.6).
 
 #### Phase D4.5: ParserGen
@@ -748,48 +748,67 @@ Done. `_` in identifiers.
 
 #### Phase D5.2: Declarations
 
-Open.
+Done (2026-12-14). D5.2c to D5.2g came with the port of C#'s grammar
+and DFA in D4.1 and D4.4; D5.2 checked them against C# and added
+`tests/decls.ATG`, a grammar that uses them with IGNORECASE, whose
+scanner `tests/DeclsTest.Mod` runs on `tests/decls.txt`
+(`expected-decls-scan.txt`), and `tests/order.ATG`, the warnings and
+errors of D5.2a and D5.2b. Decided:
+- **Order**: V2.2's sections in any order are still read, but one out
+  of C#'s order gives a warning, `TOKENS should come before IGNORE`,
+  as does a second CHARACTERS, TOKENS or PRAGMAS section, `PRAGMAS
+  should be given once`. `Coco.ATG` was put in order.
+- **`IGNORE CASE`** is still read, with the warning `use IGNORECASE`,
+  but it is an error after CHARACTERS, TOKENS, PRAGMAS, COMMENTS or
+  IGNORE, which were read with case.
+- **Lowering** is of `A .. Z` only, in sets, literals and the scanner,
+  as the scanner reads bytes; C# lowers every letter. See D8.
+- **IGNORECASE goes where C# has it**: after the semantic
+  declarations, here IMPORT, GLOBAL and FIELDS, and before CHARACTERS.
 
 ##### D5.2a: IGNORECASE
 
-Open. `IGNORECASE`, one keyword placed right after the COMPILER name,
-in place of V2.2's `IGNORE CASE` among the declarations. It makes
-literals case-insensitive, and character sets too. The scanner side
-comes with it: C#'s `valCh`, which lowers the case of the character
-the automaton sees, and the literals in lower case in `CheckLiteral`.
-Until then, D4.4's `WriteScanner` warns that IGNORE CASE is not in
-the scanner.
+Done. `IGNORECASE`, a keyword after the declarations, in place of
+V2.2's `IGNORE CASE`. It makes literals case-insensitive, and
+character sets too: `Coco.ATG` lowers them as it reads them. The
+generated scanner has C#'s `valCh`, the character as read, for
+`t.val`, and lowers `s.ch`, which the automaton sees (the frame's
+`-->casing1` to `-->casing3`). `CheckLiteral` compares a lowered copy
+of the token, in an array as long as the longest literal, and returns
+at once for a longer token; C# lowers the whole of `t.val`. Without
+IGNORECASE the scanner is as it was.
 
 ##### D5.2b: Fixed section order
 
-Open. The sections come in a fixed order: `[IGNORECASE] [CHARACTERS]
+Done, as warnings (above). C#'s order: `[IGNORECASE] [CHARACTERS]
 [TOKENS] [PRAGMAS] {COMMENTS} {IGNORE}`.
 
 ##### D5.2c: Named literal tokens
 
-Open. `name = "literal".` in TOKENS, so a production can name the token
+Done. `name = "literal".` in TOKENS, so a production can name the token
 or spell out the literal. Literals that only appear in productions stay
 unnamed.
 
 ##### D5.2d: Fixed tokens
 
-Open. Tokens such as `'a' ('b' | 'c')`, which have more than one
+Done. Tokens such as `'a' ('b' | 'c')`, which have more than one
 spelling but are not a character class (C#'s `fixedToken`).
 
 ##### D5.2e: Token checks
 
-Open. The errors "literal tokens must not contain blanks", "empty token
-not allowed" and "token might be empty". All three are reported
-already (`Coco.ATG`'s `Literal` since D5.1, `DFA`'s
-`ConvertToStates`); what is left is to check them against C#'s.
+Done. The errors "literal tokens must not contain blanks", "empty token
+not allowed" and "token might be empty", reported by `Coco.ATG`'s
+`Literal` and `DFA`'s `ConvertToStates` (`tests/errors.ATG`,
+`tests/badchars.ATG`, `tests/dfa.ATG`).
 
 ##### D5.2f: Comment delimiters
 
-Open. The check that comment delimiters are one or two characters long.
+Done (`DFA.CommentStr`, `tests/dfa.ATG`). The check that comment delimiters are one or two characters long.
 
 ##### D5.2g: Pragmas in character classes
 
-Open. A pragma that matches a terminal class is allowed.
+Done. A pragma that matches a terminal class is allowed: it is a
+`litToken`, found by `CheckLiteral` (`trace` in `tests/decls.ATG`).
 
 #### Phase D5.3: Attributes and actions
 
@@ -939,6 +958,14 @@ plan: `Buffer` decodes UTF-8 to code points in LONGINT; character
 classes and the DFA use the range sets of D4.2a; a token's `val` holds
 the UTF-8 bytes. Without a byte order mark, input is read as Latin-1
 bytes. V2.2's mapping of everything above `7FX` to a blank ends.
+
+Still to decide:
+- Whether the reading is chosen when the scanner is generated, by an
+  option (`$utf8=true`, D5.4) or a command-line flag, so that a
+  grammar can still have a byte scanner, smaller and as now, rather
+  than each scanner choosing by the byte order mark as C#'s does.
+- IGNORECASE lowers only `A .. Z` until then (D5.2); a scanner that
+  reads code points can lower every letter, as C#'s `char.ToLower`.
 
 ### Development D9: Examples, tests and documentation
 

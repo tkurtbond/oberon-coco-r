@@ -1,0 +1,9 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/order.ATG
+tests/order.ATG:5:8: (pos 203) warning: use IGNORECASE
+tests/order.ATG:10:1: (pos 271) warning: CHARACTERS should come before TOKENS
+tests/order.ATG:14:1: (pos 331) warning: PRAGMAS should be given once
+tests/order.ATG:17:1: (pos 375) warning: COMMENTS should come before IGNORE
+tests/order.ATG:18:8: (pos 409) IGNORE CASE must come before CHARACTERS, TOKENS, PRAGMAS, COMMENTS and IGNORE
+
+status 1

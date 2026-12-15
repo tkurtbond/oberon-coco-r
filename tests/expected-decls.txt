@@ -1,0 +1,27 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/decls.ATG checking +parser +scanner generated
+Symbol Table:
+------------
+
+ nr name          typ  hasAt graph  del    line tokenKind
+  0 EOF            t    false                 0 fixedToken
+  1 ident          t    false                12 classLitToken
+  2 number         t    false                13 classToken
+  3 while          t    false                14 litToken
+  4 sign           t    false                15 fixedToken
+  5 arrow          t    false                16 fixedToken
+  6 "end"          t    false                23 litToken
+  7 "do"           t    false                24 litToken
+  8 ???            t    false                 0 fixedToken
+  9 option         pr   false                18 classToken
+ 10 trace          pr   false                19 litToken
+  0 Decls          nt   false     1 false    23 fixedToken
+  1 Item           nt   false     8 false    24 fixedToken
+
+Literal Tokens:
+--------------
+_while = "while".
+_trace = "trace".
+
+
+status 0

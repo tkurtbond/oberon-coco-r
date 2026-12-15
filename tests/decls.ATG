@@ -1,0 +1,25 @@
+(* Declarations (PLAN.md D5.2): IGNORECASE, a literal token with a
+   name, used by name and by its spelling, tokens with a fixed
+   spelling, and a pragma that the class ident also matches. $6 prints
+   the symbol table; DeclsTest runs the scanner on decls.txt *)
+COMPILER Decls
+$6
+IGNORECASE
+CHARACTERS
+  letter = 'A' .. 'Z' + "_".
+  digit = "0123456789".
+TOKENS
+  ident = letter {letter | digit}.
+  number = digit {digit}.
+  while = "WHILE".
+  sign = '#' ('+' | '-').
+  arrow = "-" ">".
+PRAGMAS
+  option = "$" letter.
+  trace = "Trace".
+COMMENTS FROM "(*" TO "*)" NESTED
+IGNORE CHR(9) + CHR(10) + CHR(13)
+PRODUCTIONS
+  Decls = while {Item} "End" "WHILE".
+  Item = ident | number | sign | arrow | "Do".
+END Decls.
