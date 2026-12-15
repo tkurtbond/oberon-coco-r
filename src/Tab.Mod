@@ -362,19 +362,39 @@ BEGIN
   RETURN i
 END Length;
 
+(* ch continues a character in UTF-8, in which names are kept *)
+PROCEDURE Continues (ch: CHAR): BOOLEAN;
+BEGIN RETURN (ch >= 80X) & (ch < 0C0X)
+END Continues;
+
+(* the columns s takes: its characters, not its bytes (PLAN.md B5) *)
+PROCEDURE Width (s: ARRAY OF CHAR): LONGINT;
+  VAR i, n: LONGINT;
+BEGIN
+  i := 0; n := 0;
+  WHILE (i < LEN(s)) & (s[i] # 0X) DO
+    IF ~Continues(s[i]) THEN INC(n) END;
+    INC(i)
+  END;
+  RETURN n
+END Width;
+
 (* s left-justified in n columns, cut to n characters (C#'s Name is n = 12) *)
 PROCEDURE WriteName* (VAR w: Texts.Writer; s: ARRAY OF CHAR; n: LONGINT);
-  VAR i: LONGINT;
+  VAR i, col: LONGINT;
 BEGIN
-  i := 0;
-  WHILE (i < n) & (i < LEN(s)) & (s[i] # 0X) DO Texts.Write(w, s[i]); INC(i) END;
-  Spaces(w, n - i)
+  i := 0; col := 0;
+  WHILE (i < LEN(s)) & (s[i] # 0X) & ((col < n) OR Continues(s[i])) DO
+    IF ~Continues(s[i]) THEN INC(col) END;
+    Texts.Write(w, s[i]); INC(i)
+  END;
+  Spaces(w, n - col)
 END WriteName;
 
 (* s left-justified in at least n columns *)
 PROCEDURE WriteLeft (VAR w: Texts.Writer; s: ARRAY OF CHAR; n: LONGINT);
 BEGIN
-  Texts.WriteString(w, s); Spaces(w, n - Length(s))
+  Texts.WriteString(w, s); Spaces(w, n - Width(s))
 END WriteLeft;
 
 (* the number of p, "-" before it if up, right-justified in 5 columns (C#'s Ptr) *)
@@ -425,7 +445,7 @@ BEGIN
   FOR i := 0 TO tab.terminals.count - 1 DO
     sym := tab.terminals.elem[i];
     IF s.Get(sym.n) THEN
-      len := Length(sym.text^);
+      len := Width(sym.text^);
       IF col + len >= 80 THEN
         Texts.WriteLn(tab.w);
         col := 1; WHILE col < indent DO Texts.Write(tab.w, " "); INC(col) END

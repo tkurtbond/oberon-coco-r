@@ -1,0 +1,13 @@
+(* Trace columns count characters, not bytes (PLAN.md B5). This
+   grammar is in Latin-1, so each י is read as one character, and is
+   two bytes of UTF-8 in the traces; the long literal is cut to 12
+   characters in the symbol table, not in the middle of one *)
+COMPILER Widths
+$016
+CHARACTERS
+  letter = "abcיt".
+TOKENS
+  id = letter {letter}.
+PRODUCTIONS
+  Widths = id | "יtי" | "י" | "ייייייייייייי".
+END Widths.

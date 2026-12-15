@@ -103,7 +103,8 @@ EXAMPLES = first scanner errors recovery resolvers ignorecase
 CHECKED = open-comment sections syntax errors noprod unreach circular \
 	underiv ll1 trace dfa states parser chars badchars decls order actions \
 	open-action open-attrs open-string options after-end \
-	resolvers open-resolver uni latin1 input semantic noscanner nogram sync
+	resolvers open-resolver uni latin1 input semantic noscanner nogram sync \
+	widths
 
 # The tests find no installed frames, unless a test says otherwise
 test: export POCOCO_FRAMES =

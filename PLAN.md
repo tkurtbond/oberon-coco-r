@@ -1691,8 +1691,8 @@ own:
 - the literal display, the duplicate string, and C#'s second `if`
   terminal, above;
 - in `tests/latin1.ATG`'s traces, the columns after a name with `é`:
-  the traces hold names in UTF-8, and pococo pads them by bytes,
-  where C# pads by characters.
+  the traces hold names in UTF-8, and pococo padded them by bytes,
+  where C# pads by characters. B5 fixed it.
 
 "Tokens X and Y cannot be distinguished" comes twice for each pair in
 `tests/errors.ATG` from C# as from pococo (D4.4).
@@ -1764,3 +1764,14 @@ nothing on disk, and returns a file even when none can be made; the
 runtime halts when the file is first written to. `CRF.Store` now makes
 the file first with `Platform.New`, and gives `ok = FALSE` if it
 cannot. Found by D9.2; `expected-cmdline.txt` tests it.
+
+### Bug B5: Traces pad names by bytes
+
+Fixed. The traces hold names in UTF-8, and Tab's `WriteName`,
+`WriteLeft` and `PrintSet` counted their bytes, so a name with a
+character above `7FX`, as `"été"`, took fewer columns than it should,
+and the columns after it did not line up; `WriteName` could also cut
+a name in the middle of a character. They now count characters, as
+C# does, through Tab's `Width`, and `WriteName` cuts after a whole
+character. Found by E9.2 (`tests/latin1.ATG`); `tests/widths.ATG`
+tests it.

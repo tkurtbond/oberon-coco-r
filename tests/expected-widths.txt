@@ -1,0 +1,37 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/widths.ATG checking +parser +scanner generated
+trace output is in build/out/WidthsTrace.txt
+0 errors detected
+status 0
+-- WidthsTrace.txt
+
+First & follow symbols:
+----------------------
+
+Widths
+first:   id "été" "é" "ééééééééééééé" 
+follow:  EOF 
+
+
+---------- states ----------
+                 0: letter   1
+E(id          )  1: letter   1
+
+---------- character classes ----------
+letter    : 'a'..'c' 't' 233 
+
+Symbol Table:
+------------
+
+ nr name          typ  hasAt graph  del    line tokenKind
+  0 EOF            t    false                 0 fixedToken
+  1 id             t    false                10 classLitToken
+  2 "été"          t    false                12 litToken
+  3 "é"            t    false                12 litToken
+  4 "ééééééééééé   t    false                12 litToken
+  5 ???            t    false                 0 fixedToken
+  0 Widths         nt   false     3 false    12 fixedToken
+
+Literal Tokens:
+--------------
+
