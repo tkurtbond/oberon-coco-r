@@ -180,6 +180,14 @@ test: $(COCO) test-target
 	# and as UTF-8 after a byte order mark
 	cd $(OUT) && ln -sf ../../tests/UniTest.Mod . && $(POC) $(POCFLAGS) -o unitest UniTest.Mod
 	($(OUT)/unitest tests/uni.txt 2>&1; echo "status $$?") | diff tests/expected-uni-scan.txt -
+	# the same from a Source that gives a few bytes at a time, splitting
+	# characters, tokens and CR LF, and from standard input (PLAN.md E12)
+	sed 's/$$/\r/' tests/uni.txt > $(OUT)/uni-crlf.txt
+	for f in tests/uni.txt $(OUT)/uni-crlf.txt; do \
+	  $(OUT)/unitest $$f > $(OUT)/uni-whole.txt 2>&1 && \
+	  for n in 1 2 3 5; do $(OUT)/unitest $$f $$n 2>&1 | diff $(OUT)/uni-whole.txt - || exit 1; done && \
+	  cat $$f | $(OUT)/unitest - 2>&1 | diff $(OUT)/uni-whole.txt - || exit 1; \
+	done
 	rm -rf $(BUILDDIR)/uni && mkdir -p $(BUILDDIR)/uni/raw $(BUILDDIR)/uni/det
 	$(COCO) -frames frames -o $(BUILDDIR)/uni/raw tests/uni-raw.ATG > /dev/null
 	for m in UniS UniP; do cmp $(OUT)/$$m.Mod $(BUILDDIR)/uni/raw/$$m.Mod || exit 1; done
@@ -189,6 +197,14 @@ test: $(COCO) test-target
 	printf '\357\273\277' | cat - tests/uni.txt > $(BUILDDIR)/uni/bom.txt
 	( echo "-- no byte order mark"; $(BUILDDIR)/uni/det/dettest tests/uni.txt; \
 	  echo "-- byte order mark"; $(BUILDDIR)/uni/det/dettest $(BUILDDIR)/uni/bom.txt ) 2>&1 \
+	  | diff tests/expected-uni-detect.txt -
+	# a byte order mark split between reads, and one in standard input
+	# (PLAN.md E12)
+	( echo "-- no byte order mark"; $(BUILDDIR)/uni/det/dettest tests/uni.txt 1; \
+	  echo "-- byte order mark"; $(BUILDDIR)/uni/det/dettest $(BUILDDIR)/uni/bom.txt 1 ) 2>&1 \
+	  | diff tests/expected-uni-detect.txt -
+	( echo "-- no byte order mark"; cat tests/uni.txt | $(BUILDDIR)/uni/det/dettest -; \
+	  echo "-- byte order mark"; cat $(BUILDDIR)/uni/bom.txt | $(BUILDDIR)/uni/det/dettest - ) 2>&1 \
 	  | diff tests/expected-uni-detect.txt -
 	# -input overrides $$input, with a warning; -encoding utf8 reads a
 	# Latin-1 grammar as UTF-8, which it is not; values they do not take
@@ -328,6 +344,21 @@ test: $(COCO) test-target
 	  ($(BUILDDIR)/calc/calcmain examples/calc/$$f.txt 2>&1; echo "status $$?") \
 	    | diff examples/calc/expected-$$f.txt - || exit 1; \
 	done
+	# the same from standard input, through a pipe, where the messages
+	# have no file name; and an input longer than the buffer starts
+	# with, and one typed a line at a time (PLAN.md E12)
+	for f in in in-crlf in-cr; do \
+	  cat examples/calc/$$f.txt | $(BUILDDIR)/calc/calcmain | diff examples/calc/expected.txt - || exit 1; \
+	done
+	for f in in-nul open bad big; do \
+	  sed "s|^examples/calc/$$f.txt:||" examples/calc/expected-$$f.txt > $(BUILDDIR)/calc/expected-$$f.txt && \
+	  (cat examples/calc/$$f.txt | $(BUILDDIR)/calc/calcmain 2>&1; echo "status $$?") \
+	    | diff $(BUILDDIR)/calc/expected-$$f.txt - || exit 1; \
+	done
+	for i in $$(seq 100); do cat examples/calc/expected.txt; done > $(BUILDDIR)/calc/expected-long.txt
+	for i in $$(seq 100); do cat examples/calc/in.txt; done | $(BUILDDIR)/calc/calcmain \
+	  | diff $(BUILDDIR)/calc/expected-long.txt -
+	tests/interactive.sh $(BUILDDIR)/calc/calcmain | diff tests/expected-interactive.txt -
 	ln -sf ../../$(TARGET)/PeekTest.Mod $(BUILDDIR)/calc/
 	cd $(BUILDDIR)/calc && $(POC) $(POCFLAGS) -o peektest PeekTest.Mod
 	$(BUILDDIR)/calc/peektest | diff $(TARGET)/expected-peek.txt -

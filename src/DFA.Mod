@@ -1122,8 +1122,15 @@ PROCEDURE (dfa: DFA) WriteBufferProcs;
 BEGIN
   dfa.PutS("(*The code point at pos, moving pos past it; invalid UTF-8 is U+FFFD*)$");
   dfa.PutS("PROCEDURE (b: Buffer) Decode(VAR pos: LONGINT): Char;$");
-  dfa.PutS("  VAR r: Utf8.Rune; ok: BOOLEAN;$");
-  dfa.PutS("BEGIN ok := Utf8.Decode(b.buf^, pos, r); RETURN r$");
+  dfa.PutS("  VAR r: Utf8.Rune; ok: BOOLEAN; n: LONGINT;$");
+  dfa.PutS("BEGIN$");
+  (* from a Source, read as far as the sequence the lead byte starts, and
+     no further, which a terminal may not have yet (PLAN.md E12) *)
+  dfa.PutS("  IF b.src # NIL THEN$");
+  dfa.PutS("    IF b.buf[pos] >= 0F0X THEN n := 4 ELSIF b.buf[pos] >= 0E0X THEN n := 3 ELSE n := 2 END;$");
+  dfa.PutS("    IF pos + n > b.len THEN b.Need(pos + n) END$");
+  dfa.PutS("  END;$");
+  dfa.PutS("  ok := Utf8.Decode(b.buf^, pos, r); RETURN r$");
   dfa.PutS("END Decode;$$");
   dfa.PutS("(*The code point at b.pos, not moving past it*)$");
   dfa.PutS("PROCEDURE (b: Buffer) PeekDecode(): Char;$");
@@ -1137,6 +1144,9 @@ BEGIN
   dfa.PutS("PROCEDURE (b: Buffer) Start;$");
   dfa.PutS("BEGIN$");
   IF dfa.tab.input = Tab.utf8Input THEN dfa.PutS("  b.utf8 := TRUE;$") ELSE dfa.PutS("  b.utf8 := FALSE;$") END;
+  (* from a Source, read three bytes only if the first may start a byte
+     order mark, so that a terminal is not waited on (PLAN.md E12) *)
+  dfa.PutS("  b.Need(1); IF (b.len >= 1) & (b.buf[0] = 0EFX) THEN b.Need(3) END;$");
   dfa.PutS("  IF (b.len >= 3) & (b.buf[0] = 0EFX) & (b.buf[1] = 0BBX) & (b.buf[2] = 0BFX) THEN$");
   dfa.PutS("    b.pos := 3; b.utf8 := TRUE$");
   dfa.PutS("  END$");
@@ -1191,6 +1201,8 @@ BEGIN
   dfa.CopyFramePart("-->open");
   IF cp THEN dfa.PutS("  b.Start;$") END;
   dfa.CopyFramePart("-->open");
+  IF cp THEN dfa.PutS("  b.Start;$") END;
+  dfa.CopyFramePart("-->open");  (* OpenSource's (PLAN.md E12) *)
   IF cp THEN dfa.PutS("  b.Start;$") END;
   dfa.CopyFramePart("-->read");
   IF cp THEN dfa.PutS("  ELSIF b.utf8 & (b.buf[b.pos] >= 80X) THEN ch := b.Decode(b.pos)$") END;

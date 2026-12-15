@@ -25,6 +25,7 @@ chapter here points to its sections, written "RM §3.14".
   - [4.2 Productions become procedures](#42-productions-become-procedures)
   - [4.3 Oberon for the parser: IMPORT, GLOBAL, FIELDS](#43-oberon-for-the-parser-import-global-fields)
   - [4.4 Running it](#44-running-it)
+  - [4.5 Reading standard input](#45-reading-standard-input)
 - [5. Reporting errors your own way](#5-reporting-errors-your-own-way)
 - [6. Error recovery: SYNC and WEAK](#6-error-recovery-sync-and-weak)
 - [7. LL(1) conflicts and resolvers](#7-ll1-conflicts-and-resolvers)
@@ -451,8 +452,8 @@ module (RM
 
 ### 4.4 Running it
 
-The main module, `CalcMain.Mod`, is `ListMain` with the names changed.
-On
+The main module, `CalcMain.Mod`, is `ListMain` with the names
+changed, and reads standard input when it is given no file (4.5). On
 
 <!-- file: examples/calc/in.txt -->
 ```
@@ -483,6 +484,36 @@ examples/calc/bad.txt:2:7: (pos 12) ')' expected
 the token found, `;`. The parser goes on after it, with `v` as it
 was, so it prints values for the lines with errors too: a compiler
 would check `p.errors.count` before using what it computed.
+
+### 4.5 Reading standard input
+
+`OpenFile` reads all of a file before the scanner starts, and cannot
+read a pipe. `OpenInput` gives a buffer that reads standard input as
+the scanner asks for it, a line at a time, so `calcmain` with no file
+works on a pipe and at a terminal:
+
+<!-- file: examples/calc/CalcMain.Mod -->
+```oberon
+  IF Args.argc > 1 THEN
+    Args.Get(1, name); b := CalcS.OpenFile(name);
+    IF b = NIL THEN Err.String("calcmain: cannot read "); Err.String(name); Err.Ln; HALT(2) END
+  ELSE
+    b := CalcS.OpenInput()
+  END;
+```
+
+Typed at a terminal, `1 + 2;` prints `3` as soon as the line is
+entered. The parser always reads one token ahead, so an action runs
+when the token after it has been read: here the `;` that ends `Expr`.
+Messages about standard input have no file name, as `errors.fileName`
+is left NIL.
+
+To read from anything else, a socket or a file a part at a time,
+extend `CalcS.Source`, override its `Read`, and open the buffer with
+`CalcS.OpenSource`; `tests/UniTest.Mod` has one that reads a file a
+few bytes at a time. The buffer keeps what it has read, so tokens'
+positions and `GetString` work as with a file (RM
+[§4.3](reference-manual.md#43-procedures)).
 
 ## 5. Reporting errors your own way
 

@@ -747,8 +747,8 @@ tabs and line ends ignored.
 ### 4.1 The module
 
 For a grammar `X`, the scanner is the module `XS` (or
-`prefixScanner`), in `XS.Mod`. It imports `Files` and `Err` (and
-pounicode's modules, §4.5), and needs no module of pococo's.
+`prefixScanner`), in `XS.Mod`. It imports `Files`, `Err` and `In`
+(and pounicode's modules, §4.5), and needs no module of pococo's.
 
 ### 4.2 Constants and types
 
@@ -774,7 +774,10 @@ TYPE
     next*: Token      (* the tokens Peek has read *)
   END;
 
-  Buffer* = POINTER TO BufferDesc;    (* the input, all of it in memory *)
+  Buffer* = POINTER TO BufferDesc;    (* the input, or what has been read of it *)
+
+  Source* = POINTER TO SourceDesc;    (* where OpenSource reads; extend it *)
+  SourceDesc* = RECORD END;
 
   Errors* = POINTER TO ErrorsDesc;
   ErrorsDesc* = RECORD
@@ -803,6 +806,8 @@ module declares the same constants (§5.2).
 PROCEDURE NewString*(s: ARRAY OF CHAR): String;
 PROCEDURE OpenFile*(name: ARRAY OF CHAR): Buffer;   (* NIL if it cannot be read *)
 PROCEDURE OpenString*(s: ARRAY OF CHAR): Buffer;    (* s up to its 0X *)
+PROCEDURE OpenSource*(src: Source): Buffer;         (* read from src as needed *)
+PROCEDURE OpenInput*(): Buffer;                     (* standard input, a line at a time *)
 PROCEDURE NewErrors*(): Errors;
 PROCEDURE NewScanner*(b: Buffer): Scanner;          (* with a new Errors *)
 
@@ -811,6 +816,8 @@ PROCEDURE (b: Buffer) Peek*(): Char;      (* the next character, not read *)
 PROCEDURE (b: Buffer) Pos*(): LONGINT;       (* byte position of the next one *)
 PROCEDURE (b: Buffer) SetPos*(pos: LONGINT);
 PROCEDURE (b: Buffer) GetString*(beg, end: LONGINT): String;  (* bytes beg to end-1 *)
+
+PROCEDURE (src: Source) Read*(VAR buf: ARRAY OF CHAR; beg, max: LONGINT): LONGINT;
 
 PROCEDURE (e: Errors) WritePos*(line, col, pos: LONGINT);
 PROCEDURE (e: Errors) Error*(line, col, pos: LONGINT; msg: ARRAY OF CHAR);
@@ -822,7 +829,19 @@ PROCEDURE (s: Scanner) ResetPeek*;
 ```
 
 - `OpenFile` reads the whole file into memory. Any byte may be in it,
-  `0X` included.
+  `0X` included. It cannot read a pipe, whose length is not known.
+- `OpenSource` reads `src` only when the scanner needs more, and keeps
+  all it has read, so `Pos`, `SetPos` and `GetString` work as they do
+  on a file. `src.Read(buf, beg, max)` puts up to `max` bytes into
+  `buf[beg]` onwards and returns how many, 0 at the end of the input;
+  it may give fewer, and should return once it has some, so that
+  typed input is scanned as it comes. `Source`'s own `Read` returns
+  0. The buffer stops reading where a character, or a CR LF, needs
+  no more bytes, and reads a byte order mark's other two bytes only
+  if the first byte may start one.
+- `OpenInput` reads standard input through `In`, giving `Read` a line
+  at a time. The parser reads a token ahead, so at a terminal an
+  action runs once the token after it has been typed.
 - `Scan` returns the next token, pragmas included; it is the parser
   that skips them. At the end it returns tokens of kind `EOFSym`.
 - `Peek` returns the token after the last one it returned, or after
@@ -1007,7 +1026,7 @@ replaces it.
 | `-->buffer` | the code-point buffer's fields |
 | `-->casing1` | the field holding the lowered character, with IGNORECASE |
 | `-->bufferprocs` | the code-point buffer's procedures |
-| `-->open` (twice) | the start of reading, in `OpenFile` and `OpenString` |
+| `-->open` (three times) | the start of reading, in `OpenFile`, `OpenString` and `OpenSource` |
 | `-->read` | decoding UTF-8 in `Read` |
 | `-->peek` | decoding UTF-8 in `Peek` |
 | `-->casing2` | lowering the character, with IGNORECASE |

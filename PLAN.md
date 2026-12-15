@@ -1770,6 +1770,50 @@ pococo generates indent with two spaces too, and `CocoS.Mod` and
 `CocoP.Mod` were generated again. `GNUmakefile`, `oberon-text/`,
 `tests/testsuite/` and the Taste programs keep their tabs.
 
+### Enhancement E12: A Buffer that reads a stream
+
+Done. A generated compiler could read only a whole file (`OpenFile`)
+or a string (`OpenString`): D3 left reading from a stream for later,
+and poc's `Files` works from a file's length, so `OpenFile` reads
+nothing from a pipe. Decided (2026-12-15):
+
+- **A `Source` in the scanner frame**: `Source` has a method
+  `Read(VAR buf, beg, max): LONGINT` to extend, which gives up to
+  `max` bytes and returns 0 at the end; `OpenSource(src)` makes a
+  buffer that calls it when the scanner needs more. `OpenInput()` is
+  one for standard input, read through poc's `In` a line at a time,
+  so every scanner imports `In`.
+- **The buffer keeps all it has read**, growing as it fills, as C#'s
+  does for a stream it cannot seek: `Pos`, `SetPos` and `GetString`
+  work as on a file, and `SetPos` and `GetString` past what has been
+  read read on.
+- **No waiting on a terminal**: `Read` and `Peek` call the source only
+  when the buffer has no next byte; a code-point scanner's `Decode`
+  reads only as far as the sequence its lead byte starts, and `Start`
+  reads a byte order mark's other two bytes only after a first
+  `0EFX`. A CR at the end of a part still makes `Peek` read the next
+  byte, but `OpenInput` ends a part only at a LF.
+- **`calcmain` reads standard input** when given no file. `make test`
+  runs `in`, `in-crlf`, `in-cr`, `in-nul`, `open`, `bad` and `big`
+  through a pipe (the messages without a file name), and 100 copies
+  of `in.txt`, past the buffer's first 1024 bytes;
+  `tests/interactive.sh` checks that it prints the first line's value
+  before the second line is written. `UniTest` reads `uni.txt`, and
+  the same with CR LF, through a `Source` that gives 1, 2, 3 or 5
+  bytes at a time, and from standard input, and must give what
+  `OpenFile` gives; `DetTest` does the same with a byte order mark
+  split between reads.
+- **pococo does not read its grammar from standard input**: it needs
+  the grammar's directory for the frames and its output, and a file
+  name for its messages.
+- **Documentation**: User Manual §4.5 and Reference Manual §4.1, §4.2,
+  §4.3 and the frame markers' table.
+
+A scanner frame now needs a third `-->open`, in `OpenSource`; with an
+older frame pococo reports "incomplete or corrupt frame file ...:
+-->open not found" and writes nothing. `CocoS.Mod` was generated
+again from the new frame.
+
 ## Bug Fixes
 
 ### Bug B1: A missing frame file stops coco without its path

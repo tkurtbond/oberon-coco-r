@@ -81,7 +81,8 @@ traces and the exit status. Errors and warnings are reported as
 ## Examples
 
 - `examples/calc/`: a calculator, a grammar using `GLOBAL` and
-  `FIELDS`, a main module, and the input it is tested on.
+  `FIELDS`, a main module, and the input it is tested on. With no
+  file it reads standard input a line at a time (`OpenInput`, E12).
 - `examples/context/`: a grammar with a `CONTEXT` token.
 - `examples/include/`: the calculator with an `include "file"`
   statement, whose action parses the file with a parser of its own.
