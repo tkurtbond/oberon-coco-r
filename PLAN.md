@@ -678,14 +678,16 @@ D4.6. Decided (2026-12-14):
 
 ### Development D5: The grammar notation of Coco/R 2014
 
-Open. What the C# `Coco.atg` accepts and V2.2's CR.ATG does not. Each
+Done (2026-12-14). What the C# `Coco.atg` accepts and V2.2's CR.ATG does not. Each
 item comes with a test grammar, and with error tests where it adds an
 error.
 
 Decided (2026-12-14): comments in grammars stay `(* *)` only, nested,
 since grammars carry Oberon code; C#'s `//` and `/* */` are not taken
-over. V2.2's `CHR(n)` and `IGNORE CASE` are still accepted, with a
-warning that names the new form, so old grammars keep working.
+over. V2.2's `CHR(n)` and `IGNORE CASE` are still accepted, so old
+grammars keep working; `IGNORE CASE` gives a warning that names the
+new form. `CHR(n)` was to give one too, but D5.5 decided it stays
+legal without a warning.
 
 #### Phase D5.1: Characters and sets
 
@@ -698,8 +700,7 @@ gives the errors and warnings. Decided:
   `use "..." for a string`, so that V2.2 grammars keep working. An
   empty `''`, or a longer one beside `..`, is "unacceptable character
   value", as C#'s `Char` reports it.
-- **`CHR(n)`** is accepted without a warning until D5.5, which
-  rewrites Coco.ATG, the examples and the tests in the new notation.
+- **`CHR(n)`** is accepted without a warning, and stays so (D5.5).
   It may begin or end a range: `CHR(1) .. CHR(31)`.
 - **One name per literal**: `Sym` makes a literal's name the escaped
   form of its characters in double quotes (`Tab.Escape` of
@@ -854,9 +855,21 @@ and ParseTest on `tests/parse-eof.txt`.
 
 #### Phase D5.5: Coco.ATG in the new notation
 
-Open. Once D5.1–D5.4 work, rewrite Coco.ATG with them, for example
-`letter = 'A'..'Z' + 'a'..'z' + '_'.`, and regenerate. This is the
-point after which V2.2 Coco can no longer build the new one.
+Done (2026-12-14). Coco.ATG's character sets are written with
+characters, escapes and ranges: `letter = 'A' .. 'Z' + 'a' .. 'z' +
+'_'`, `digit = '0' .. '9'`, `eol = '\n'`, `cr = '\r'`, `tab = '\t'`,
+`backslash = '\\'`, `printable = ' ' .. '~'`. V2.2 Coco can no longer
+build it. Decided:
+- **`CHR(n)` stays legal, without a warning**, in place of the
+  warning D5 planned.
+- **The examples and tests use both forms**: `eol = '\n'` beside
+  `cr = CHR(13)`, `'\t'` beside `CHR(32)` in IGNORE, and so on in
+  `parser.ATG`, `states.ATG` and `decls.ATG`. `chars.ATG`,
+  `badchars.ATG` and `errors.ATG` test `CHR(n)` itself, and are as
+  they were.
+- **`CHR(28)` left Coco.ATG's IGNORE**: 1CX was V2.2's Oberon-text
+  element marker, and grammars are read as bytes. It is the only
+  change to the generated `CocoS.Mod`; `CocoP.Mod` is unchanged.
 
 ### Development D6: Grammar analysis
 

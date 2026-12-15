@@ -9,7 +9,7 @@ IMPORT Out;
 CHARACTERS
   letter = "abcdefghijklmnopqrstuvwxyz".
   digit = "0123456789".
-  eol = CHR(10).
+  eol = '\n'.
   cr = CHR(13).
 TOKENS
   ident = letter {letter | digit}.
@@ -17,7 +17,7 @@ TOKENS
 PRAGMAS
   option = "$" letter.      (. Out.String("option "); Out.String(la.val^); Out.Ln .)
 COMMENTS FROM "(*" TO "*)" NESTED
-IGNORE eol + cr + CHR(9)
+IGNORE eol + cr + '\t'
 PRODUCTIONS
   Prog = { Stat } "end".
   Stat                      (. VAR n: LONGINT; .)

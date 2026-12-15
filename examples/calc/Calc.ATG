@@ -9,12 +9,12 @@ FIELDS
   results*: LONGINT;  (* the values printed *)
 CHARACTERS
   digit = "0123456789".
-  eol = CHR(10).
+  eol = '\n'.
   cr = CHR(13).
 TOKENS
   number = digit {digit}.
 COMMENTS FROM "(*" TO "*)" NESTED
-IGNORE eol + cr + CHR(9) + CHR(32)
+IGNORE eol + cr + '\t' + CHR(32)
 PRODUCTIONS
   Calc                    (. VAR v: LONGINT; .)
   =                       (. p.results := 0 .)

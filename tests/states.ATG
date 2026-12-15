@@ -5,7 +5,7 @@ CHARACTERS
   letter = "abcdefghijklmnopqrstuvwxyz".
   digit = "0123456789".
   hex = digit + "ABCDEF".
-  eol = CHR(10).
+  eol = '\n'.
   noEol = ANY - eol.
 TOKENS
   ident = letter {letter | digit}.
@@ -19,7 +19,7 @@ PRAGMAS
   option = "$" {letter}.
 COMMENTS FROM "(*" TO "*)" NESTED
 COMMENTS FROM "//" TO eol
-IGNORE CHR(9) + CHR(10) + CHR(13)
+IGNORE '\t' + CHR(10) + '\r'
 PRODUCTIONS
   States = { ident | number | real | range | dots | arrow | str
     | "if" | "-" | "." | "<" | "<<=" | "->>" }.

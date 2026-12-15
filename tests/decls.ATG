@@ -18,7 +18,7 @@ PRAGMAS
   option = "$" letter.
   trace = "Trace".
 COMMENTS FROM "(*" TO "*)" NESTED
-IGNORE CHR(9) + CHR(10) + CHR(13)
+IGNORE CHR(9) + '\n' + CHR(13)
 PRODUCTIONS
   Decls = while {Item} "End" "WHILE".
   Item = ident | number | sign | arrow | "Do".

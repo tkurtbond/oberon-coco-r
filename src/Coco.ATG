@@ -6,18 +6,20 @@
    A. Woess, with improvements by Pat Terry. GPL v2 or later, with the
    Coco/R exceptions: see COPYING and README.md.
 
-   It is written in, and describes, the notation of V2.2's CR.ATG,
+   It was written in, and described, the notation of V2.2's CR.ATG,
    which V2.2 Coco generated its scanner and parser from until D4.7;
    since then coco generates them itself, as src/CocoS.Mod and
    src/CocoP.Mod. D5 adds C#'s notation: D5.1 its characters ('x'),
    escapes, ranges and _ in names, D5.2 IGNORECASE and the order of the
    sections, D5.3 errors for actions and attributes the end of the
-   file cuts off, D5.4 option pragmas and C#'s trace letters. Until D5.5
-   rewrites this grammar in the new notation, it uses only the range in
-   printable, and writes a backslash as CHR(92).
-   The part of C#'s grammar still left out is resolvers; IMPORT, GLOBAL, FIELDS, CHR(n) and IGNORE CASE are V2.2's,
-   and so are sections in any order, which C# does not take: they give
-   a warning (PLAN.md D5.2b). *)
+   file cuts off, D5.4 option pragmas and C#'s trace letters. Since
+   D5.5 this grammar is written in that notation, so V2.2 Coco can no
+   longer build it.
+   The part of C#'s grammar still left out is resolvers. IMPORT,
+   GLOBAL, FIELDS, CHR(n) and IGNORE CASE are V2.2's, and so are
+   sections in any order, which C# does not take. Sections out of
+   order and IGNORE CASE give a warning (PLAN.md D5.2); CHR(n) stays
+   legal without one. *)
 
 COMPILER Coco
 
@@ -236,15 +238,15 @@ FIELDS
 
 (*-------------------------------------------------------------------------*)
 CHARACTERS
-  letter    = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_".
-  digit     = "0123456789".
-  eol       = CHR(10).
-  cr        = CHR(13).
-  tab       = CHR(9).
-  backslash = CHR(92).
+  letter    = 'A' .. 'Z' + 'a' .. 'z' + '_'.
+  digit     = '0' .. '9'.
+  eol       = '\n'.
+  cr        = '\r'.
+  tab       = '\t'.
+  backslash = '\\'.
   stringCh  = ANY - '"' - backslash - eol.
   charCh    = ANY - "'" - backslash - eol.
-  printable = CHR(32) .. CHR(126).
+  printable = ' ' .. '~'.
 
 
 TOKENS
@@ -264,7 +266,7 @@ PRAGMAS
 
 COMMENTS FROM "(*" TO "*)" NESTED
 
-IGNORE eol + cr + tab + CHR(28)
+IGNORE eol + cr + tab
 
 (*-------------------------------------------------------------------------*)
 PRODUCTIONS

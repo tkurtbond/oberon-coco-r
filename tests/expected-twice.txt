@@ -1,6 +1,6 @@
 -- examples/calc/Calc.ATG
 examples/calc/Calc.ATG checking
-examples/calc/Calc.ATG:19:3: (pos 490) warning: Calc deletable
+examples/calc/Calc.ATG:19:3: (pos 485) warning: Calc deletable
  +parser +scanner generated
 ok
 -- tests/syntax.ATG
@@ -10,7 +10,7 @@ tests/syntax.ATG:3:13: (pos 34) invalid SimSet
 failed
 -- tests/parser.ATG
 tests/parser.ATG checking
-tests/parser.ATG:40:5: (pos 1528) warning: LL1 warning in Cmd: ident is start of several alternatives
+tests/parser.ATG:40:5: (pos 1523) warning: LL1 warning in Cmd: ident is start of several alternatives
  +parser
 frame file tests/nowhere/Parser.FRM not found; give the frame files' directory with -frames
 
@@ -20,13 +20,13 @@ cannot read tests/nowhere.ATG
 failed
 -- src/Coco.ATG
 src/Coco.ATG checking
-src/Coco.ATG:473:1: (pos 21433) warning: Expression deletable
-src/Coco.ATG:481:1: (pos 21826) warning: Term deletable
+src/Coco.ATG:475:1: (pos 21410) warning: Expression deletable
+src/Coco.ATG:483:1: (pos 21803) warning: Term deletable
  +parser +scanner generated
 ok
 -- examples/calc/Calc.ATG
 examples/calc/Calc.ATG checking
-examples/calc/Calc.ATG:19:3: (pos 490) warning: Calc deletable
+examples/calc/Calc.ATG:19:3: (pos 485) warning: Calc deletable
  +parser +scanner generated
 ok
 status 0

@@ -4,12 +4,12 @@ COMPILER Ctx
 IMPORT Out;
 CHARACTERS
   digit = "0123456789".
-  eol = CHR(10).
+  eol = '\n'.
   cr = CHR(13).
 TOKENS
   number = digit {digit} | digit {digit} CONTEXT("..").
   real = digit {digit} "." {digit}.
-IGNORE eol + cr + CHR(9) + CHR(32)
+IGNORE eol + cr + '\t' + CHR(32)
 PRODUCTIONS
   Ctx = { Item }.
   Item

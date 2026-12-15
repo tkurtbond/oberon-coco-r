@@ -85,7 +85,7 @@ make clean
 - **Line ends: the grammar is read as bytes, frames as Oberon texts.**
   Coco reads the grammar with `CocoS.OpenFile` into a `CocoS.Buffer`;
   the scanners (`EOL = 0AX`) make a lone CR an LF and give CR LF as CR
-  then LF, so grammars say `eol = CHR(10)` and put `CHR(13)` in
+  then LF, so grammars say `eol = '\n'` and put `'\r'` in
   `IGNORE`. Frames are read with `CRF.Open` (through `Tab.OpenFrame`),
   which makes every line end a CR, and output written with
   `CRF.Store`, which makes CRs LFs: read them through CRF, never with
@@ -114,6 +114,9 @@ make clean
   do not apply. `HALT(n)` exits with status n.
 - The size model is poc's default, `-O2` (INTEGER 16 bits), matching
   the Oberon system's (PLAN.md E4).
+- **Coco.ATG is in D5's notation** (D5.5): `'\n'`, `'A' .. 'Z'`.
+  V2.2 Coco can no longer build it; `CHR(n)` is still legal, and the
+  examples and tests use both.
 - **A backslash in an action** must not be in an Oberon string:
   actions are scanned with Coco.ATG's tokens, where `\` escapes, so
   `"\"` does not end. Write `5CX` (PLAN.md D5.1).

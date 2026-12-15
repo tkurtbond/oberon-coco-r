@@ -1,6 +1,6 @@
 Coco/R - Compiler-Compiler (Oberon, after the C# version)
 tests/states.ATG checking
-tests/states.ATG:24:3: (pos 584) warning: States deletable
+tests/states.ATG:24:3: (pos 576) warning: States deletable
  +parser +scanner
 
 ---------- states ----------

@@ -283,7 +283,7 @@ PROCEDURE (s: Scanner) NextToken(): Token;
 		(*recKind, recLen: the longest token seen so far, to go back to (PLAN.md D4.4)*)
 BEGIN
 	LOOP
-		WHILE (s.ch = 32) OR ((s.ch>=9) & (s.ch<=10) OR (s.ch=13) OR (s.ch=28)) DO s.NextCh END;
+		WHILE (s.ch = 32) OR ((s.ch>=9) & (s.ch<=10) OR (s.ch=13)) DO s.NextCh END;
 		IF ~(((s.ch = ORD("(")) & s.Comment0())) THEN EXIT END
 	END;
 	NEW(t); t.pos := s.pos; t.col := s.col; t.line := s.line; s.t := t;

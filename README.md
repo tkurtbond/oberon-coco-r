@@ -63,8 +63,9 @@ Options are pragmas `$name=value`:
 An unknown option, or a value `$checkEOF` does not take, gives a
 warning.
 
-The grammar notation is V2.2's (`oberon-text/Coco.Tool`), moving
-toward Coco/R for C#'s (PLAN.md D5). So far:
+The grammar notation is Coco/R for C#'s, and still takes V2.2's
+(`oberon-text/Coco.Tool`) (PLAN.md D5); `src/Coco.ATG` is written in
+it. What it adds to V2.2's:
 - `'x'` is a character and `"..."` a string; both take the escapes
   `\\ \' \" \r \n \t \0 \a \b \f \v`, and `\uXXXX` or `\xXXXX`
   with exactly four hex digits. A `'...'` of more than one character
@@ -102,7 +103,7 @@ closed, through its `errors` (`XS.Errors`, which writes
 `Warning` take `line, col, pos, msg`). Input may contain any
 byte, `0X` included. Lines may end in LF, CR LF or CR. A lone CR
 reaches the grammar as LF, but a CR LF as CR then LF, so a grammar
-declares `eol = CHR(10)` and ignores CHR(13).
+declares `eol = '\n'` and ignores `'\r'`.
 
 The parser module `XP` has a parser object: `XP.NewParser(scanner)`
 makes one, with its `errors` (`XP.Errors`, which extends `XS.Errors`
