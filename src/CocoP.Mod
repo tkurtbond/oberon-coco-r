@@ -274,6 +274,25 @@ BEGIN
   IF n > section THEN section := n END
 END Section;
 
+(* the token ANY took in an action or attributes is an unknown one
+   that starts with a quote: a string the end of the file cut off
+   (PLAN.md D5.3) *)
+PROCEDURE OpenString(msg: ARRAY OF CHAR);
+BEGIN
+  IF (t.kind = maxT) & ((t.val[0] = '"') OR (t.val[0] = "'")) THEN SemErr(msg) END
+END OpenString;
+
+(* the action or attributes opened by open are not closed when the end
+   of the file (kind 0) comes: report it at open, as the scanner does
+   a comment, and not the closing symbol expected at the end *)
+PROCEDURE NotClosed(open: CocoS.Token; msg: ARRAY OF CHAR);
+BEGIN
+  IF la.kind = 0 THEN
+    IF errDist >= minErrDist THEN p.errors.SemErr(open.line, open.col, open.pos, msg) END;
+    errDist := 0
+  END
+END NotClosed;
+
 (* sym is declared at tok *)
 PROCEDURE SymAt(sym: Tab.Symbol; tok: CocoS.Token);
 BEGIN sym.line := tok.line; sym.col := tok.col; sym.beg := tok.pos
@@ -533,32 +552,36 @@ END NodeAt;
   END Declaration;
 
   PROCEDURE AttrDecl(sym: Tab.Symbol);
-    VAR beg, col, line: LONGINT;  
+    VAR beg, col, line: LONGINT; open: CocoS.Token;  
   BEGIN
     IF (la.kind = 32) THEN
       Get;
-      beg := la.pos; col := la.col; line := la.line ;
+      open := t; beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(8)  DO
         IF StartOf(9)  THEN
           Get;
+          OpenString("bad string in attributes") ;
         ELSE
           Get;
           SemErr("bad string in attributes") ;
         END ;
       END ;
+      NotClosed(open, "attributes not closed") ;
       Expect(33);
       IF t.pos > beg THEN sym.attrPos := Tab.NewPosition(beg, t.pos, col, line) END ;
     ELSIF (la.kind = 34) THEN
       Get;
-      beg := la.pos; col := la.col; line := la.line ;
+      open := t; beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(10)  DO
         IF StartOf(11)  THEN
           Get;
+          OpenString("bad string in attributes") ;
         ELSE
           Get;
           SemErr("bad string in attributes") ;
         END ;
       END ;
+      NotClosed(open, "attributes not closed") ;
       Expect(35);
       IF t.pos > beg THEN sym.attrPos := Tab.NewPosition(beg, t.pos, col, line) END ;
     ELSE SynErr(51)
@@ -566,13 +589,14 @@ END NodeAt;
   END AttrDecl;
 
   PROCEDURE SemText(VAR pos: Tab.Position);
-    VAR beg, col, line: LONGINT;  
+    VAR beg, col, line: LONGINT; open: CocoS.Token;  
   BEGIN
     Expect(44);
-    beg := la.pos; col := la.col; line := la.line ;
+    open := t; beg := la.pos; col := la.col; line := la.line ;
     WHILE StartOf(12)  DO
       IF StartOf(13)  THEN
         Get;
+        OpenString("bad string in semantic action") ;
       ELSIF (la.kind = 4) THEN
         Get;
         SemErr("bad string in semantic action") ;
@@ -581,6 +605,7 @@ END NodeAt;
         SemErr("missing end of previous semantic action") ;
       END ;
     END ;
+    NotClosed(open, "semantic action not closed") ;
     Expect(45);
     pos := Tab.NewPosition(beg, t.pos, col, line) ;
   END SemText;
@@ -851,32 +876,36 @@ END NodeAt;
   END Factor;
 
   PROCEDURE Attribs(n: Tab.Node);
-    VAR beg, col, line: LONGINT;  
+    VAR beg, col, line: LONGINT; open: CocoS.Token;  
   BEGIN
     IF (la.kind = 32) THEN
       Get;
-      beg := la.pos; col := la.col; line := la.line ;
+      open := t; beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(8)  DO
         IF StartOf(9)  THEN
           Get;
+          OpenString("bad string in attributes") ;
         ELSE
           Get;
           SemErr("bad string in attributes") ;
         END ;
       END ;
+      NotClosed(open, "attributes not closed") ;
       Expect(33);
       IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END ;
     ELSIF (la.kind = 34) THEN
       Get;
-      beg := la.pos; col := la.col; line := la.line ;
+      open := t; beg := la.pos; col := la.col; line := la.line ;
       WHILE StartOf(10)  DO
         IF StartOf(11)  THEN
           Get;
+          OpenString("bad string in attributes") ;
         ELSE
           Get;
           SemErr("bad string in attributes") ;
         END ;
       END ;
+      NotClosed(open, "attributes not closed") ;
       Expect(35);
       IF t.pos > beg THEN n.pos := Tab.NewPosition(beg, t.pos, col, line) END ;
     ELSE SynErr(59)

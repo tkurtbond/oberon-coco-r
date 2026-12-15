@@ -812,9 +812,22 @@ Done. A pragma that matches a terminal class is allowed: it is a
 
 #### Phase D5.3: Attributes and actions
 
-Open. `<. .>` attributes, which may contain `>`. Report an unterminated
-string inside an attribute or an action (`badString`) at that string,
-not at the end of the file.
+Done (2026-12-14). `<. .>` attributes, which may contain `>`, and the
+`badString` token, which reports a string a line end cuts off at that
+string, came with the port of C#'s grammar in D4.1; `tests/parser.ATG`
+now has `Show <. n, n > 9 .>`, which ParseTest runs. Decided, beyond
+C#, which reports these at the end of the file:
+- **A string the end of the file cuts off** in an action or in
+  attributes, with no line end after it, is reported at the string:
+  the scanner gives an unknown token that starts with a quote, which
+  `ANY` would take silently (`Coco.ATG`'s `OpenString`).
+- **An action or attributes not closed** at the end of the file are
+  reported where they start, "semantic action not closed" or
+  "attributes not closed", as the scanner reports a comment
+  (`NotClosed`); the error at the end of the file is not reported.
+
+Tested by `tests/actions.ATG` (bad strings), `open-action.ATG`,
+`open-attrs.ATG` and `open-string.ATG`.
 
 #### Phase D5.4: Options
 
@@ -1002,10 +1015,43 @@ should produce, covering every Coco error and warning.
 #### Phase D9.3: Documentation
 
 Open. README: the notation, the generated interface, the command line,
-and how this version differs from C# Coco/R. This closes E5. The C#
+and how this version differs from C# Coco/R. The C#
 user manual (UserManual.pdf on the home page) describes the notation;
 the README gives the Oberon differences. AGENTS.md: the new modules
-and the bootstrap.
+and the bootstrap. D9.4 and D9.5 replace the pointer to C#'s manual
+with manuals of our own; the README then points to them.
+
+#### Phase D9.4: Reference Manual
+
+Open. A Reference Manual that documents this Coco/R completely, on its
+own, without C#'s manual beside it:
+- the grammar notation: every section and token, characters, strings
+  and escapes, sets and ranges, tokens, pragmas, comments, IGNORE and
+  IGNORECASE, productions, attributes and actions, ANY, SYNC, WEAK,
+  resolvers, the options, and what V2.2 notation is still read and
+  the warning it gives;
+- every error and warning coco gives, what it means, and how to fix
+  it (D9.2's tests cover each one);
+- the command line: every option, the frame files and where they are
+  looked for, the traces and what each shows;
+- the generated scanner and parser: the modules, types and
+  procedures they export, `Buffer`, `Scanner`, `Token`, `Errors`,
+  `Parser`, Peek, how to use several at once, and the frames'
+  `-->name` markers for writing frames of one's own;
+- `Coco.Compile`, the library interface;
+- the differences from Coco/R for C# and from V2.2, each with its
+  reason (the "Decided" entries of D4 to D8).
+
+#### Phase D9.5: User Manual
+
+Open. A User Manual that shows how to use this Coco/R, with examples
+that build and run (and that `make test` checks, so they stay right):
+writing a first grammar, a scanner alone, a calculator with
+attributes and actions, a main module with its own `Errors`, error
+recovery with SYNC and WEAK, resolving LL(1) conflicts, CONTEXT
+tokens, a parser run from an action (include files), IGNORECASE, and
+the Taste compiler of D9.1 as the larger example. It refers to the
+Reference Manual for the details. This closes E5.
 
 ## Enhancements
 
@@ -1049,6 +1095,7 @@ Open. `oberon-text/Coco.Tool` (`src/Coco.Tool` until D4.7) is the only guide in 
 the Oberon system. Write a plain guide to the notation and to writing a
 main module for a generated compiler, or find Coco.Report and point to
 it.
+D9.4 (Reference Manual) and D9.5 (User Manual) do this.
 
 ### Enhancement E6: Byte position in error messages
 

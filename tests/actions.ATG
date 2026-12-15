@@ -1,0 +1,15 @@
+(* Strings cut off in actions and attributes (PLAN.md D5.3): by a line
+   end, each reported at the string, and the last by the end of the
+   file, with no line end after it. *)
+COMPILER A
+PRODUCTIONS
+B <s, t: ARRAY OF CHAR> = "c".
+C <. s, t: ARRAY OF CHAR .> = "d".
+A                   (. VAR s: ARRAY 8 OF CHAR; .)
+= "a"               (. s := "abc
+                    .)
+  B <s, "def
+    >
+  C <. s, 'g
+    .>
+  "b"               (. s := "no end

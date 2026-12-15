@@ -1,5 +1,6 @@
-option $x
 print 6
+option $x
+print 15 (big)
 error 4:12: ',' expected
 list of 4
 list of 0

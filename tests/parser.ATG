@@ -1,8 +1,9 @@
 (* The parser (PLAN.md D4.5): ParseTest runs the parser made from it on
    parse.txt. Stat is a CASE (more than five alternatives, no overlap),
    Cmd an IF chain (more than five, overlapping: an LL(1) warning); the
-   ANY in "skip" leaves out the other alternatives and what follows; List has a WEAK separator,
-   Expr attributes, and the pragma an action. *)
+   ANY in "skip" leaves out the other alternatives and what follows;
+   List has a WEAK separator, Expr attributes, Show attributes in <. .>
+   with a ">" in them (PLAN.md D5.3), and the pragma an action. *)
 COMPILER Prog
 IMPORT Out;
 CHARACTERS
@@ -21,7 +22,7 @@ PRODUCTIONS
   Prog = { Stat } "end".
   Stat                      (. VAR n: LONGINT; .)
   = SYNC
-    ( "print" Expr <n> ";"  (. Out.String("print "); Out.Int(n, 0); Out.Ln .)
+    ( "print" Expr <n> Show <. n, n > 9 .>
     | "list" List
     | "skip"
       { number              (. Out.String("skip number "); Out.String(t.val^); Out.Ln .)
@@ -45,6 +46,9 @@ PRODUCTIONS
     [ Expr <n>              (. INC(k) .)
       { WEAK "," Expr <n>   (. INC(k) .)
       } ] ")" ";"           (. Out.String("list of "); Out.Int(k, 0); Out.Ln .).
+  Show <. n: LONGINT; big: BOOLEAN .>
+  = ";"                     (. Out.String("print "); Out.Int(n, 0);
+                               IF big THEN Out.String(" (big)") END; Out.Ln .).
   Expr <VAR n: LONGINT>     (. VAR m: LONGINT; .)
   = Term <n> { "+" Term <m> (. n := n + m .) }.
   Term <VAR n: LONGINT>     (. VAR i: INTEGER; .)

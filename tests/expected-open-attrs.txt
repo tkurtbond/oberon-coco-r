@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/open-attrs.ATG
+tests/open-attrs.ATG:6:3: (pos 131) attributes not closed
+
+status 1

@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/open-string.ATG
+tests/open-string.ATG:5:21: (pos 146) bad string in attributes
+
+status 1

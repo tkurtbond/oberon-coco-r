@@ -28,7 +28,9 @@ make clean
     grammars that must read cleanly (`expected-good.txt`), a grammar
     per check of Tab's and DFA's, `trace.ATG`, the automaton of
     `states.ATG`, `parser.ATG`, and the notation of `chars.ATG`,
-    `badchars.ATG`, `decls.ATG` and `order.ATG`;
+    `badchars.ATG`, `decls.ATG` and `order.ATG`, and the errors of
+    actions and attributes cut off, `actions.ATG`, `open-action.ATG`,
+    `open-attrs.ATG` and `open-string.ATG`;
   - `tests/ScanTest.Mod` on `states.txt`, with the scanner made from
     `states.ATG` (`expected-scan.txt`), and `tests/ParseTest.Mod` on
     `parse.txt`, with the parser made from `parser.ATG`

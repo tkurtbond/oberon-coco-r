@@ -1,0 +1,7 @@
+(* Attributes the end of the file cuts off are reported where they
+   start (PLAN.md D5.3). *)
+COMPILER A
+PRODUCTIONS
+A = "a" B.
+B <VAR n: INTEGER = "b".
+END A.

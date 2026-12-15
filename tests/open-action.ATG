@@ -1,0 +1,7 @@
+(* An action the end of the file cuts off is reported where it starts
+   (PLAN.md D5.3). *)
+COMPILER A
+PRODUCTIONS
+A = "a"             (. Out.String("a");
+  "b".
+END A.

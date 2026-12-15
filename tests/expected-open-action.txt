@@ -1,0 +1,5 @@
+Coco/R - Compiler-Compiler (Oberon, after the C# version)
+tests/open-action.ATG
+tests/open-action.ATG:5:21: (pos 135) semantic action not closed
+
+status 1

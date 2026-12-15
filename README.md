@@ -71,6 +71,11 @@ toward Coco/R for C#'s (PLAN.md D5). So far:
 - The sections should come in C#'s order, CHARACTERS, TOKENS, PRAGMAS,
   COMMENTS, IGNORE, each of the first three once; others are read with
   a warning.
+- Attributes are written `<...>`, or `<. ... .>` when they hold a
+  `>`, as in `Show <. n, n > 9 .>`. A string in an action or in
+  attributes that a line end or the end of the file cuts off is
+  reported at the string, and an action or attributes not closed by
+  the end of the file where they start.
 - Actions are read with the same tokens, so an Oberon string holding
   a backslash, `"\"`, is not ended where Oberon ends it: write `5CX`.
 

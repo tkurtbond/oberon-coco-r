@@ -1,0 +1,5 @@
+(* A string in attributes the end of the file cuts off is reported
+   at the string (PLAN.md D5.3). *)
+COMPILER A
+PRODUCTIONS
+A = "a" B <. 1 > 0, "b
